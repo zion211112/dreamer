@@ -9,6 +9,8 @@ import { createBenbenosRouter } from './benbenos/router';
 import { createWorkbenchRouter } from './workbench/routes';
 import { createStudioRouter } from './studio/routes';
 import { isTrustedRequestOrigin, parseTrustedOrigins } from './trusted-origins';
+import { maturityAfterAcceptance, maturityAfterSupportedReport, standingAfterReview } from '../../libs/domain/src/work-state';
+import { computeReportHash } from './report-hash';
 
 const app = express();
 app.disable('x-powered-by');
@@ -227,7 +229,7 @@ app.post('/api/undertaking-offers/:offerId/decision', async (req, res) => {
   const result = await db.transaction(async (tx) => {
     const [person] = await tx.select({ id: aptPersons.id }).from(aptPersons).where(eq(aptPersons.authUserId, session.user.id)).limit(1);
     if (!person) return { kind: 'forbidden' as const };
-    const [offer] = await tx.select({ offer: undertakingOffers, organizationId: undertakings.organizationId, status: undertakings.status }).from(undertakingOffers)
+    const [offer] = await tx.select({ offer: undertakingOffers, organizationId: undertakings.organizationId, status: undertakings.status, maturity: undertakings.maturity }).from(undertakingOffers)
       .innerJoin(undertakings, eq(undertakings.id, undertakingOffers.undertakingId)).where(eq(undertakingOffers.id, req.params['offerId'])).limit(1);
     if (!offer || offer.offer.offeredToPersonId !== person.id) return { kind: 'unavailable' as const };
     if (offer.status === 'closed') return { kind: 'closed' as const };
@@ -237,7 +239,13 @@ app.post('/api/undertaking-offers/:offerId/decision', async (req, res) => {
     if (!changed) return { kind: 'conflict' as const };
     if (decision === 'accepted') {
       await tx.insert(undertakingParticipants).values({ undertakingId: offer.offer.undertakingId, personId: person.id, offerId: offer.offer.id }).onConflictDoNothing();
-      await tx.update(undertakings).set({ status: 'active' }).where(eq(undertakings.id, offer.offer.undertakingId));
+      // Four-axis state: acceptance is a recorded lifecycle event that also
+      // makes the work real (planned -> prototype). Server-set, idempotent.
+      const maturity = maturityAfterAcceptance(offer.maturity);
+      await tx.update(undertakings).set({ status: 'active', maturity }).where(eq(undertakings.id, offer.offer.undertakingId));
+      if (maturity !== offer.maturity) {
+        await tx.insert(auditEvents).values({ organizationId: offer.organizationId, actorPersonId: person.id, action: 'undertaking.maturity_advanced', subjectType: 'undertaking', subjectId: offer.offer.undertakingId, details: { from: offer.maturity, to: maturity, reason: 'offer_accepted' } });
+      }
     }
     await tx.insert(auditEvents).values({ organizationId: offer.organizationId, actorPersonId: person.id, action: `undertaking.offer_${decision}`, subjectType: 'offer', subjectId: offer.offer.id });
     return { kind: 'decided' as const, data: changed };
@@ -259,7 +267,17 @@ app.post('/api/undertakings/:undertakingId/reports', async (req, res) => {
     const [participation] = person ? await tx.select({ organizationId: undertakings.organizationId, status: undertakings.status }).from(undertakingParticipants).innerJoin(undertakings, eq(undertakings.id, undertakingParticipants.undertakingId)).where(and(eq(undertakingParticipants.undertakingId, req.params['undertakingId']), eq(undertakingParticipants.personId, person.id))).limit(1) : [];
     if (!person || !participation) return { kind: 'forbidden' as const };
     if (participation.status === 'closed') return { kind: 'closed' as const };
-    const [created] = await tx.insert(workReports).values({ undertakingId: req.params['undertakingId'], authorPersonId: person.id, report: report.trim() }).returning();
+    // The canonical timestamp is fixed at insert (never the DB default) so
+    // the stored hash anchor can be recomputed exactly by the Phase 6 verifier.
+    const occurredAt = new Date();
+    const [created] = await tx.insert(workReports).values({
+      undertakingId: req.params['undertakingId'],
+      authorPersonId: person.id,
+      report: report.trim(),
+      standing: 'reported',
+      hashAnchor: computeReportHash({ undertakingId: req.params['undertakingId'], authorPersonId: person.id, report: report.trim(), createdAt: occurredAt.toISOString() }),
+      createdAt: occurredAt,
+    }).returning();
     await tx.insert(auditEvents).values({ organizationId: participation.organizationId, actorPersonId: person.id, action: 'undertaking.report_submitted', subjectType: 'report', subjectId: created.id });
     return { kind: 'created' as const, data: created };
   });
@@ -274,16 +292,40 @@ app.post('/api/organizations/:organizationId/reports/:reportId/reviews', async (
   const { decision, rationale } = req.body as { decision?: unknown; rationale?: unknown };
   if (!['accepted', 'disputed', 'needs_revision'].includes(String(decision)) || typeof rationale !== 'string' || !rationale.trim() || rationale.length > 4_000) return res.status(400).json({ error: 'invalid_review' });
   const result = await withOrganizationAuthorization(session.user.id, req.params['organizationId'], 'undertaking:decide', async (tx, membership) => {
-    const [report] = await tx.select({ report: workReports, undertakingOrganizationId: undertakings.organizationId }).from(workReports).innerJoin(undertakings, eq(undertakings.id, workReports.undertakingId)).where(eq(workReports.id, req.params['reportId'])).limit(1);
+    const [report] = await tx.select({ report: workReports, undertakingOrganizationId: undertakings.organizationId, undertakingId: undertakings.id, undertakingStatus: undertakings.status, undertakingMaturity: undertakings.maturity }).from(workReports).innerJoin(undertakings, eq(undertakings.id, workReports.undertakingId)).where(eq(workReports.id, req.params['reportId'])).limit(1);
     if (!report || report.undertakingOrganizationId !== membership.organizationId) return { kind: 'not_found' as const };
-    if (report.report.authorPersonId === membership.personId) return { kind: 'self_review' as const };
+    // A closed undertaking accepts no new review (canReviewReport status term):
+    // axis mutations never fire on a concluded record.
+    if (report.undertakingStatus === 'closed') return { kind: 'closed' as const };
+    if (report.report.authorPersonId === membership.personId) {
+      // The refusal itself is on the record: separation of duties is audited.
+      await tx.insert(auditEvents).values({ organizationId: membership.organizationId, actorPersonId: membership.personId, action: 'undertaking.review_denied_self_review', subjectType: 'report', subjectId: report.report.id, details: { reason: 'author_cannot_review_own_report' } });
+      return { kind: 'self_review' as const };
+    }
     const [review] = await tx.insert(workReviews).values({ reportId: report.report.id, reviewerPersonId: membership.personId, decision: decision as 'accepted' | 'disputed' | 'needs_revision', rationale: rationale.trim() }).onConflictDoNothing().returning();
     if (!review) return { kind: 'already_reviewed' as const };
+    // Four-axis state: the appended review decision deterministically moves
+    // the report's evidence standing (one review per report, so at most once).
+    const standing = standingAfterReview(decision as 'accepted' | 'disputed' | 'needs_revision');
+    if (standing !== report.report.standing) {
+      await tx.update(workReports).set({ standing }).where(eq(workReports.id, report.report.id));
+      await tx.insert(auditEvents).values({ organizationId: membership.organizationId, actorPersonId: membership.personId, action: 'report.standing_changed', subjectType: 'report', subjectId: report.report.id, details: { from: report.report.standing, to: standing, decision } });
+    }
+    // An accepted review is the first assessment showing the work functioning
+    // (prototype -> operational only; planned -> operational is forbidden).
+    if (decision === 'accepted') {
+      const maturity = maturityAfterSupportedReport(report.undertakingMaturity);
+      if (maturity !== report.undertakingMaturity) {
+        await tx.update(undertakings).set({ maturity }).where(eq(undertakings.id, report.undertakingId));
+        await tx.insert(auditEvents).values({ organizationId: membership.organizationId, actorPersonId: membership.personId, action: 'undertaking.maturity_advanced', subjectType: 'undertaking', subjectId: report.undertakingId, details: { from: report.undertakingMaturity, to: maturity, reason: 'report_supported' } });
+      }
+    }
     await tx.insert(auditEvents).values({ organizationId: membership.organizationId, actorPersonId: membership.personId, action: `undertaking.review_${decision}`, subjectType: 'report', subjectId: report.report.id });
     return { kind: 'created' as const, data: review };
   });
   if (!result.authorized) return res.status(403).json({ error: 'forbidden' });
   if (result.value.kind === 'not_found') return res.status(404).json({ error: 'report_not_found' });
+  if (result.value.kind === 'closed') return res.status(409).json({ error: 'undertaking_closed' });
   if (result.value.kind === 'self_review') return res.status(403).json({ error: 'author_cannot_review_own_report' });
   if (result.value.kind === 'already_reviewed') return res.status(409).json({ error: 'report_already_reviewed' });
   return res.status(201).json({ data: result.value.data });

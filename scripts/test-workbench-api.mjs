@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 const baseUrl = process.env['APT_API_URL'] ?? 'http://127.0.0.1:3000';
 const origin = process.env['BETTER_AUTH_URL'] ?? 'http://localhost:4200';
@@ -117,6 +118,10 @@ assert.equal(participantDetail.data.status, 'active', 'acceptance moves the unde
 assert.equal(participantDetail.data.position.isParticipant, true);
 assert.equal(participantDetail.data.position.pendingOffer, null);
 assert.equal(participantDetail.data.actions.canReport, true, 'accepted participant may report delivery');
+// Four-axis state (docs/design/undertaking-state-axes.md): acceptance is a
+// recorded lifecycle event that also makes the work real.
+assert.equal(participantDetail.data.maturity, 'prototype', 'acceptance advances maturity planned -> prototype');
+assert.ok(participantDetail.data.events.some((event) => event.action === 'undertaking.maturity_advanced'), 'the maturity advance is appended to the audit trail');
 assert.equal(participantDetail.data.participants[0].name, participantDetail.data.position.role === null ? participantDetail.data.participants[0].name : '', 'participant roster carries a human name');
 const managerDetail = await commissioner.request(`/api/undertakings/${undertakingId}`, { expected: 200 });
 assert.equal(managerDetail.data.actions.canClose, true);
@@ -127,6 +132,8 @@ assert.equal(workbenchAfterAccept.data.counts.needsYou, 0, 'an interest with an 
 const report = await participant.request(`/api/undertakings/${undertakingId}/reports`, {
   method: 'POST', body: { report: 'Participant reports completion of the bounded scope.' }, expected: 201,
 });
+assert.equal(report.data.standing, 'reported', 'a new report enters at reported standing');
+assert.match(report.data.hashAnchor, /^[0-9a-f]{64}$/, 'a report stores its SHA-256 hash anchor at write time');
 const workbenchAfterReport = await commissioner.request('/api/workbench', { expected: 200 });
 assert.equal(workbenchAfterReport.data.needsYou[0].kind, 'report', 'an unreviewed report appears in Needs you');
 const ownReview = await participant.request(`/api/organizations/${organizationId}/reports/${report.data.id}/reviews`, {
@@ -153,11 +160,55 @@ const refreshedParticipantView = await participant.request(`/api/undertakings/${
 assert.equal(refreshedParticipantView.data.reports[0].id, report.data.id, 'report persists across independent HTTP requests');
 assert.equal(refreshedParticipantView.data.reports[0].review.decision, 'accepted', 'separate review is attached to the report it judges');
 assert.ok(refreshedParticipantView.data.events.some((event) => event.action === 'undertaking.report_submitted'), 'the undertaking carries its own audit history');
+// Four-axis state: the appended review decision deterministically moves the
+// report's standing, and an accepted review advances the undertaking only
+// from prototype (planned -> operational is forbidden).
+assert.equal(refreshedParticipantView.data.reports[0].standing, 'supported', 'an accepted review moves the report to supported standing');
+assert.equal(refreshedParticipantView.data.maturity, 'operational', 'a supported report advances the undertaking prototype -> operational');
+assert.ok(refreshedParticipantView.data.events.some((event) => event.action === 'report.standing_changed'), 'the standing move is itself an audited event');
+// Further review decisions exercise the rest of the Phase 2 reachable set.
+const revisionReport = await participant.request(`/api/undertakings/${undertakingId}/reports`, {
+  method: 'POST', body: { report: 'Participant reports follow-up after a revision request.' }, expected: 201,
+});
+await commissioner.request(`/api/organizations/${organizationId}/reports/${revisionReport.data.id}/reviews`, {
+  method: 'POST', body: { decision: 'needs_revision', rationale: 'Scope delivered; documentation incomplete.' }, expected: 201,
+});
+const disputedReport = await participant.request(`/api/undertakings/${undertakingId}/reports`, {
+  method: 'POST', body: { report: 'Participant reports a contested delivery claim.' }, expected: 201,
+});
+await commissioner.request(`/api/organizations/${organizationId}/reports/${disputedReport.data.id}/reviews`, {
+  method: 'POST', body: { decision: 'disputed', rationale: 'Contested: the claim lacks supporting detail.' }, expected: 201,
+});
+const axisDetail = await commissioner.request(`/api/undertakings/${undertakingId}`, { expected: 200 });
+assert.equal(axisDetail.data.reports.find((row) => row.id === revisionReport.data.id).standing, 'reported', 'a needs_revision review leaves standing unchanged');
+assert.equal(axisDetail.data.reports.find((row) => row.id === disputedReport.data.id).standing, 'disputed', 'a disputed review moves the report to disputed standing');
+assert.equal(axisDetail.data.maturity, 'operational', 'disputed reports never demote undertaking maturity');
+// The stored hash anchor recomputes exactly from the visible record fields
+// (canonical JSON: authorPersonId, createdAt, report, undertakingId).
+const stored = axisDetail.data.reports.find((row) => row.id === report.data.id);
+const canonical = `"authorPersonId":${JSON.stringify(stored.authorPersonId)},"createdAt":${JSON.stringify(new Date(stored.createdAt).toISOString())},"report":${JSON.stringify(report.data.report)},"undertakingId":${JSON.stringify(undertakingId)}`;
+assert.equal(createHash('sha256').update(`{${canonical}}`, 'utf8').digest('hex'), stored.hashAnchor, 'the hash anchor recomputes from the visible record');
 const participantActivity = await participant.request('/api/records', { expected: 200 });
 assert.ok(participantActivity.data.events.some((event) => event.action === 'undertaking.interest_submitted'), 'participant can see their own interest activity');
 assert.equal(participantActivity.data.events.some((event) => event.action === 'undertaking.offer_issued'), false, 'participant feed does not disclose another actor’s offer activity');
 const finalAudit = await commissioner.request(`/api/undertakings/${undertakingId}`, { expected: 200 });
 assert.equal(finalAudit.data.interests.length, 1);
+// Separation of duties also binds inside the organization: once the same
+// person is both a managing member and the report author, their own review
+// attempt is refused with a distinct error, and the refusal itself is audited.
+await commissioner.request(`/api/organizations/${organizationId}/members`, {
+  method: 'POST', body: { email: `participant-${suffix}@example.test`, role: 'manager' }, expected: 201,
+});
+const memberReport = await participant.request(`/api/undertakings/${undertakingId}/reports`, {
+  method: 'POST', body: { report: 'Managing member reports their own delivery account.' }, expected: 201,
+});
+const memberSelfReview = await participant.request(`/api/organizations/${organizationId}/reports/${memberReport.data.id}/reviews`, {
+  method: 'POST', body: { decision: 'accepted', rationale: 'Self-review must be denied for members too.' },
+});
+assert.equal(memberSelfReview.status, 403, 'a member author cannot review their own report');
+assert.equal(memberSelfReview.error, 'author_cannot_review_own_report', 'the member self-review denial is distinct from the authorization denial');
+const deniedView = await commissioner.request(`/api/undertakings/${undertakingId}`, { expected: 200 });
+assert.ok(deniedView.data.events.some((event) => event.action === 'undertaking.review_denied_self_review'), 'the refused self-review is itself on the audit record');
 
 const triageWork = await commissioner.request(`/api/organizations/${organizationId}/undertakings`, {
   method: 'POST', body: { title: `Triage undertaking ${suffix}`, scope: 'A second scope used to exercise interest triage.' }, expected: 201,
@@ -194,6 +245,10 @@ const closedAgain = await commissioner.request(`/api/organizations/${organizatio
 assert.equal(closedAgain.status, 409, 'an undertaking is closed once');
 const lateReport = await participant.request(`/api/undertakings/${undertakingId}/reports`, { method: 'POST', body: { report: 'Must be rejected after close.' } });
 assert.equal(lateReport.status, 409, 'a closed undertaking accepts no new report');
+const lateReview = await commissioner.request(`/api/organizations/${organizationId}/reports/${memberReport.data.id}/reviews`, {
+  method: 'POST', body: { decision: 'accepted', rationale: 'Review after close must be refused.' },
+});
+assert.equal(lateReview.status, 409, 'a closed undertaking accepts no new review');
 const closedDetail = await participant.request(`/api/undertakings/${undertakingId}`, { expected: 200 });
 assert.equal(closedDetail.data.status, 'closed');
 assert.equal(closedDetail.data.actions.canReport, false, 'a closed undertaking offers no delivery action');

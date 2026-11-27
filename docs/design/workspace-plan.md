@@ -20,7 +20,7 @@ follow the repo convention: `VERIFIED`, `PROTOTYPE`, `TARGET`, `PLANNED`, `UNKNO
 
 ## 2. Open — needs your decision before dependent phases
 
-1. **Four-axis ontology definition** (blocks Phase 2 schema migration). A grounded draft now exists at `docs/design/undertaking-state-axes.md` (lifecycle, maturity, evidence standing, access classification — each derived from existing ontology/policy vocabulary, not invented). Status: awaiting fresh-context ontology review of its open points Q1–Q4 before any migration is written.
+1. ~~Four-axis ontology definition~~ **Resolved.** `docs/design/undertaking-state-axes.md` was ontology-reviewed (two rounds; round-2 APPROVE) and is implemented — migration `0006_work-state-axes`, server transitions, hash anchors, and regression cases are in the tree.
 2. **Signing-key custody** (blocks Phase 6). The prototype stores Ed25519 private keys as plaintext PEM in SQLite. That is rejected here. Options: a server-held secret from the environment or secret store, or a KMS. Choosing one needs an ADR; it is not decided.
 3. **Dev personas** (optional for demos). Whether to ship a seeded set of dev accounts through Better Auth for demos. Default: yes, dev-only, never in a production build.
 
@@ -95,15 +95,18 @@ previous gate is met.
 - Status: Implemented in Preact (`preact/src/shell.tsx`, `preact/src/shell.css`, `preact/src/workspace.tsx`);
   verified against the Phase 1 gate.
 
-### Phase 2 — Undertaking core with real state
-- Introduce the state axes in the server schema with a migration. Derive them from `libs/ontology`
-  and add server-side transitions. The four-axis spec is not yet defined in the repo; the definition
-  is an ontology change and needs its own review before code.
-- Hash evidence with canonical JSON and SHA-256 at write time. Store the hash, not only the text.
-- Enforce separation of duties on the server: the reporter cannot review their own report. Existing
-  `test:workbench-api` must still pass; add cases for same-person review and cross-organization reads.
-- Gate: API regression suites pass; a two-account browser check; the audit trail records each
-  transition.
+### Phase 2 — Undertaking core with real state (IMPLEMENTED)
+- State axes live in the server schema (`0006_work-state-axes`: `undertakings.maturity`,
+  `work_reports.standing` + `hash_anchor`), derived from `libs/ontology` via
+  `libs/domain/src/work-state.ts`; the definition was ontology-reviewed before code (§2 item 1).
+- Hash evidence with canonical JSON and SHA-256 at write time (`src/server/report-hash.ts`;
+  canonical `{authorPersonId, createdAt, report, undertakingId}`, server-generated ISO-8601 UTC).
+- Separation of duties enforced on the server; the member self-review denial is itself audited
+  (`undertaking.review_denied_self_review`). `test:workbench-api` covers standing/maturity
+  transitions, the denial path, and anchor recomputation.
+- Gate: API regression suites pass; the audit trail records each transition. A distillation of
+  the standalone prototype's superior kernel logic is at `docs/design/workspace-kernel-distillation.md`
+  (its obligation/execution axes need their own ontology review — do not fold them in silently).
 
 ### Phase 3 — Studio publishes, Operate enforces
 - A published definition (workflow, authority rule, evidence standard) becomes the rule Operate

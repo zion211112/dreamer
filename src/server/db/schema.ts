@@ -101,10 +101,16 @@ export const undertakings = pgTable('undertakings', {
   title: varchar('title', { length: 200 }).notNull(),
   scope: text('scope').notNull(),
   status: varchar('status', { length: 24 }).notNull().default('open'),
+  // Four-axis state (docs/design/undertaking-state-axes.md): maturity is
+  // server-set from appended events, never client-supplied. Legacy rows
+  // backfill open -> planned, active/closed -> prototype (migration
+  // 0006_work-state-axes).
+  maturity: varchar('maturity', { length: 24 }).notNull().default('planned'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index('undertakings_org_status_idx').on(table.organizationId, table.status),
   check('undertakings_status_check', sql`${table.status} in ('open', 'active', 'closed')`),
+  check('undertakings_maturity_check', sql`${table.maturity} in ('planned', 'prototype', 'operational', 'retired')`),
 ]);
 
 export const undertakingInterests = pgTable('undertaking_interests', {
@@ -149,8 +155,19 @@ export const workReports = pgTable('work_reports', {
   undertakingId: uuid('undertaking_id').notNull().references(() => undertakings.id, { onDelete: 'restrict' }),
   authorPersonId: uuid('author_person_id').notNull().references(() => aptPersons.id, { onDelete: 'restrict' }),
   report: text('report').notNull(),
+  // Evidence standing of this report's claim (axis 3, migration
+  // 0006_work-state-axes). The check admits the full ontology union; the
+  // server transition layer keeps the Phase 2 reachable set to
+  // reported | supported | disputed.
+  standing: varchar('standing', { length: 24 }).notNull().default('reported'),
+  // SHA-256 over the canonical report JSON (integrity anchor, not truth).
+  // Null only for rows written before migration 0007.
+  hashAnchor: text('hash_anchor'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [index('work_reports_undertaking_idx').on(table.undertakingId, table.createdAt)]);
+}, (table) => [
+  index('work_reports_undertaking_idx').on(table.undertakingId, table.createdAt),
+  check('work_reports_standing_check', sql`${table.standing} in ('unassessed', 'reported', 'supported', 'verified', 'disputed', 'rejected', 'expired')`),
+]);
 
 export const workReviews = pgTable('work_reviews', {
   id: uuid('id').primaryKey().defaultRandom(),

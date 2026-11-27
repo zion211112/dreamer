@@ -63,9 +63,11 @@ export function canReviewReport(input: {
   reviewerPersonId: string;
   authorPersonId: string;
   reviewerRole: OrganizationRole | null;
+  undertakingStatus: UndertakingStatus;
   alreadyReviewed: boolean;
 }): boolean {
-  return isManagingRole(input.reviewerRole)
+  return input.undertakingStatus !== 'closed'
+    && isManagingRole(input.reviewerRole)
     && input.reviewerPersonId !== input.authorPersonId
     && !input.alreadyReviewed;
 }

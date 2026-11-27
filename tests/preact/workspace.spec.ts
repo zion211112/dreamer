@@ -11,7 +11,7 @@ const network = {
   members: [{ id: 'person-2', name: 'Amina Builder', organizationId: 'org-1', organizationName: organization.name, role: 'member' }],
 };
 const detail = {
-  ...undertaking, createdByPersonId: 'person-1', createdByName: 'Wanjiku',
+  ...undertaking, maturity: 'prototype', createdByPersonId: 'person-1', createdByName: 'Wanjiku',
   position: { role: null, isMember: false, isParticipant: false, hasInterest: false, pendingOffer: null, canReview: false },
   actions: { canPostWork: false, canTriageInterests: false, canIssueOffer: false, canClose: false, canRegisterInterest: true, canAcceptPendingOffer: false, canReport: false, canReflect: false },
   myReflection: null, reflections: [], interests: [], offers: [], participants: [], reports: [], events: [],

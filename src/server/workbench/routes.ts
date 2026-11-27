@@ -247,6 +247,7 @@ export function createWorkbenchRouter(): Router {
       title: undertakings.title,
       scope: undertakings.scope,
       status: undertakings.status,
+      maturity: undertakings.maturity,
       createdAt: undertakings.createdAt,
       createdByPersonId: undertakings.createdByPersonId,
       createdByName: aptPersons.displayName,
@@ -307,7 +308,7 @@ export function createWorkbenchRouter(): Router {
       .from(undertakingParticipants).innerJoin(aptPersons, eq(aptPersons.id, undertakingParticipants.personId))
       .where(eq(undertakingParticipants.undertakingId, record.id)).orderBy(undertakingParticipants.joinedAt) : [];
 
-    const reports = isMember || isParticipant ? await db.select({ id: workReports.id, authorPersonId: workReports.authorPersonId, authorName: aptPersons.displayName, report: workReports.report, createdAt: workReports.createdAt })
+    const reports = isMember || isParticipant ? await db.select({ id: workReports.id, authorPersonId: workReports.authorPersonId, authorName: aptPersons.displayName, report: workReports.report, standing: workReports.standing, hashAnchor: workReports.hashAnchor, createdAt: workReports.createdAt })
       .from(workReports).innerJoin(aptPersons, eq(aptPersons.id, workReports.authorPersonId))
       .where(eq(workReports.undertakingId, record.id)).orderBy(desc(workReports.createdAt)) : [];
     const reportIds = reports.map((report) => report.id);

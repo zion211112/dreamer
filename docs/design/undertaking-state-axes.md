@@ -74,7 +74,8 @@ Revisit only when a genuinely per-record access override is needed (Phase 3+).
 
 ## 3. Initial states and backfill
 
-Migration `0007_work-state-axes` (single migration, strict drizzle-kit mode):
+Migration `0006_work-state-axes` (drizzle-kit journal numbering; single migration, strict mode,
+with the legacy backfill appended to the generated SQL):
 
 1. `ALTER TABLE undertakings ADD COLUMN maturity varchar(24) NOT NULL DEFAULT 'planned'`
    + check `undertakings_maturity_check in ('planned','prototype','operational','retired')`.
@@ -106,7 +107,10 @@ Migration `0007_work-state-axes` (single migration, strict drizzle-kit mode):
 - Every transition writes an append-only `audit_events` row (`VERIFIED` — the audit trail already
   records each transition; Phase 2 adds `subjectType` values for the axis moves, not a new table).
 - Actions are derived, never stored (`workActions()` remains the single authority answer).
-- A `closed` undertaking accepts no new interest, offer, report, or review (`VERIFIED`).
+- A `closed` undertaking accepts no new interest, offer, report, or review (`TARGET` at the time
+  of writing: reports were already guarded, but the review route gained its explicit closed guard
+  only during Phase 2 implementation, together with the `canReviewReport` status term and a
+  post-close regression case — the spec's earlier `VERIFIED` label for this line was inaccurate).
 
 ### 4.2 Undertaking maturity (server-set, event-driven)
 
@@ -226,14 +230,15 @@ in through the maturity/standing migration.
 
 | Round | Reviewer | Verdict | Outcome |
 |-------|----------|---------|---------|
-| 1 | Fresh-context ontology review (delegated, GLM 5.3 Flash) | REVISE | 5 required revisions: Q1 retirement trigger removed; Q4 backfill rule revised; B14-point-6 citation corrected to workspace-plan §4; "evidence point 16" phantom citation replaced with test assertions; §4.3 scoping notes added. All applied. The review also confirmed: no invented vocabulary, orthogonality sound, transitions consistent with the evidence spec, no silent overwrites (`work_reviews_report_unique` + 409), append-only audit compliant with ontology §6, hash rules consistent with A5/B14, migration numbering `0007` correct, no B13/B15/A7 violations. |
+| 1 | Fresh-context ontology review (delegated, GLM 5.3 Flash) | REVISE | 5 required revisions: Q1 retirement trigger removed; Q4 backfill rule revised; B14-point-6 citation corrected to workspace-plan §4; "evidence point 16" phantom citation replaced with test assertions; §4.3 scoping notes added. All applied. The review also confirmed: no invented vocabulary, orthogonality sound, transitions consistent with the evidence spec, no silent overwrites (`work_reviews_report_unique` + 409), append-only audit compliant with ontology §6, hash rules consistent with A5/B14, migration slot correct (generated as `0006_work-state-axes` by journal idx), no B13/B15/A7 violations. |
 | 2 | Fresh-context ontology review (delegated, GLM 5.3 Flash) | APPROVE | All five round-1 revisions resolved; no new contradictions. Backfill confirmed to assert no assessments; no orphan close-retirement references; pinned ISO-8601 UTC serialization confirmed implementable (note: the insert path must supply the canonical timestamp itself rather than relying on `defaultNow()`); scoping notes verified against the evidence spec. All round-1 citations re-verified against ground truth. |
+| 3 | Fresh-context implementation review (delegated, GLM 5.3 Flash) | REVISE → fixed | One required fix: the review route had no closed-undertaking guard (pre-existing gap that Phase 2's axis mutations made live) — added the route guard (409 `undertaking_closed`), the `canReviewReport` status term, and a post-close review regression case; the §4.1 `VERIFIED` label corrected to reflect this. Cosmetic: schema comments pointed at the wrong migration number. Everything else passed: schema/migration/backfill, transition functions vs §4, hash-anchor timestamptz round-trip, no payload leaks (standing/hashAnchor are member-or-participant reads only; Studio report set exposes neither), UI copy does not overstate hash or standing. |
 
 ---
 
 ## 8. Phase 2 acceptance gate (mirrors `workspace-plan.md` §6 Phase 2)
 
-- `npm run db:migrate` applies `0007` cleanly on the local Postgres; `test:workbench-api` and
+- `npm run db:migrate` applies `0006_work-state-axes` cleanly on the local Postgres; `test:workbench-api` and
   `test:studio-api` still pass.
 - New API cases: same-person review denial (§4.4), report standing observed through the detail
   payload, undertaking maturity transitions after acceptance and after an accepted review,

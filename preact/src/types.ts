@@ -93,6 +93,7 @@ export interface UndertakingDetail {
   title: string;
   scope: string;
   status: UndertakingStatus;
+  maturity: string;
   createdAt: string;
   createdByPersonId: string;
   createdByName: string;
@@ -110,7 +111,7 @@ export interface UndertakingDetail {
   interests: Array<{ id: string; personId: string; personName: string; message: string; createdAt: string; declined: boolean }>;
   offers: Array<{ id: string; offeredToPersonId: string; offeredToPersonName: string; issuedByName: string; proposal: string; status: 'pending' | 'accepted' | 'declined'; createdAt: string; decidedAt: string | null }>;
   participants: Array<{ personId: string; name: string; joinedAt: string }>;
-  reports: Array<{ id: string; authorPersonId: string; authorName: string; report: string; createdAt: string; review: UndertakingReview | null }>;
+  reports: Array<{ id: string; authorPersonId: string; authorName: string; report: string; standing: string; hashAnchor: string | null; createdAt: string; review: UndertakingReview | null }>;
   events: Array<{ id: string; actorName: string; action: string; subjectType: string; subjectId: string; occurredAt: string }>;
 }
 
