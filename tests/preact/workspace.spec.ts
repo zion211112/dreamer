@@ -71,14 +71,52 @@ test('workspace destinations render authorized live-data shapes', async ({ page 
   }
 });
 
-test('mobile shell has no horizontal overflow and keeps all five destinations', async ({ page }) => {
+test('environment shell keeps five Operate destinations and follows Studio and Connect routes', async ({ page }) => {
+  await page.goto('/workspace');
+  await expect(page.getByRole('navigation', { name: 'Operating environments' }).getByRole('button', { name: 'Operate' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('link')).toHaveCount(5);
+  await expect(page.getByRole('link', { name: 'My desk' })).toBeVisible();
+  await page.goto('/workspace/studio');
+  await expect(page.getByRole('navigation', { name: 'Operating environments' }).getByRole('button', { name: 'Studio' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Explore the record' })).toBeVisible();
+  await page.goto('/workspace/reference');
+  await expect(page).toHaveURL(/\/workspace\/studio$/);
+  await page.goto('/workspace/connect');
+  await expect(page.getByRole('navigation', { name: 'Operating environments' }).getByRole('button', { name: 'Connect' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Exchange, with boundaries' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Planned Connect capabilities' }).getByText('Partner portals', { exact: true })).toBeVisible();
+});
+
+test('mobile environment shell has no horizontal overflow and keeps navigation reachable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/workspace/network/people');
   await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('link')).toHaveCount(5);
+  await expect(page.getByRole('navigation', { name: 'Operating environments' }).getByRole('button')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole('link', { name: 'Workbench' }).click();
   await expect(page).toHaveURL(/\/workspace\/workbench$/);
   await expect(page.getByRole('heading', { name: /Work that has someone accountable/ })).toBeVisible();
+});
+
+test('theme toggle switches and persists the chosen theme', async ({ page }) => {
+  await page.goto('/workspace');
+  const toggle = page.getByRole('button', { name: 'Switch to light theme' });
+  await toggle.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('command palette opens on Ctrl+K and navigates to Studio', async ({ page }) => {
+  await page.goto('/workspace');
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog', { name: 'Go to' })).toBeVisible();
+  await page.getByPlaceholder('Search environments and destinations').fill('Studio');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/workspace\/studio$/);
+  await page.keyboard.press('g');
+  await page.keyboard.press('w');
+  await expect(page).toHaveURL(/\/workspace\/workbench$/);
 });
 
 test('graph mode lists and selects authorized records accessibly', async ({ page }) => {

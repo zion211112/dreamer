@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APT-LABS workspace shell — A · Ledger</title>
+<style>
+  :root {
+    --paper: #faf8f2;
+    --surface: #ffffff;
+    --raised: #f4f1e9;
+    --sunken: #efebe1;
+    --line: #e4dfd2;
+    --line-strong: #d4cdbb;
+    --ink: #14130d;
+    --body: #2a2720;
+    --muted: #6b6456;
+    --faint: #8f8775;
+    --forest: #2e4a3a;
+    --forest-hover: #3d5e4a;
+    --forest-wash: #e6ece7;
+    --brass: #ad8b55;
+    --brass-wash: #f5efe2;
+    --danger: #9b3b2f;
+    --ok: #2f6a45;
+    --focus: #2e4a3a;
+    --r-sm: 4px;
+    --r-md: 8px;
+    --r-lg: 12px;
+    --shadow-1: 0 1px 2px rgba(20,19,13,.06);
+    --shadow-2: 0 12px 32px rgba(20,19,13,.14);
+    --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+    --rail: 240px;
+    --insp: 328px;
+    --top: 56px;
+    --status: 28px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--body);
+    font: 13px/1.45 var(--sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* ── Frame: top / body / status ─────────────────────────── */
+  .frame {
+    display: grid;
+    grid-template-rows: var(--top) 1fr var(--status);
+    height: 100vh;
+  }
+
+  /* ── Top bar ────────────────────────────────────────────── */
+  .topbar {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 16px;
+    padding: 0 16px 0 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    min-width: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mark {
+    width: 28px; height: 28px; border-radius: 7px; background: var(--forest);
+    position: relative; flex: none;
+  }
+  .mark::before, .mark::after {
+    content: ""; position: absolute; background: #eef4ec; border-radius: 1px;
+  }
+  .mark::before { left: 7px; top: 7px; width: 3px; height: 14px; }
+  .mark::after { left: 12px; top: 7px; width: 9px; height: 3px; box-shadow: 0 6px 0 0 #eef4ec; }
+  .wordmark { font: 600 14px/1 var(--serif); color: var(--ink); letter-spacing: .02em; white-space: nowrap; }
+  .wordmark span { color: var(--brass); }
+  .org {
+    display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 6px;
+    border: 1px solid var(--line); border-radius: var(--r-md); background: var(--paper);
+    max-width: 260px; min-width: 0;
+  }
+  .org-badge {
+    width: 22px; height: 22px; border-radius: 5px; background: var(--forest-wash); color: var(--forest);
+    display: grid; place-items: center; font: 600 10px/1 var(--mono); flex: none;
+  }
+  .org-name { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .org-meta { font: 10.5px var(--mono); color: var(--faint); white-space: nowrap; }
+  .top-center { display: flex; justify-content: center; min-width: 0; }
+  .palette-trigger {
+    display: flex; align-items: center; gap: 10px; width: min(520px, 100%); height: 34px;
+    padding: 0 8px 0 12px; border: 1px solid var(--line); border-radius: var(--r-md);
+    background: var(--paper); color: var(--muted); text-align: left;
+  }
+  .palette-trigger:hover { border-color: var(--line-strong); }
+  .palette-trigger .grow { flex: 1; }
+  .kbd {
+    font: 10.5px var(--mono); color: var(--muted); border: 1px solid var(--line-strong);
+    border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; background: var(--surface);
+  }
+  .top-right { display: flex; align-items: center; gap: 4px; }
+  .icon-btn {
+    width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-md);
+    border: 1px solid transparent; background: transparent; color: var(--muted); position: relative;
+  }
+  .icon-btn:hover { background: var(--raised); color: var(--ink); }
+  .icon-btn[aria-pressed="true"] { background: var(--forest-wash); color: var(--forest); }
+  .badge-dot {
+    position: absolute; top: 5px; right: 5px; min-width: 15px; height: 15px; padding: 0 4px;
+    border-radius: 8px; background: var(--brass); color: #fff; font: 600 9px/15px var(--mono); text-align: center;
+  }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 50%; background: var(--sunken); color: var(--body);
+    display: grid; place-items: center; font: 600 11px var(--sans); margin-left: 6px; border: 1px solid var(--line-strong);
+  }
+  .menu-btn { display: none; }
+
+  /* ── Body: rail / main / inspector ──────────────────────── */
+  .body {
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr) var(--insp);
+    min-height: 0;
+    transition: grid-template-columns .2s ease;
+  }
+  .frame.rail-collapsed .body { grid-template-columns: 64px minmax(0, 1fr) var(--insp); }
+  .frame.insp-hidden .body { grid-template-columns: var(--rail) minmax(0, 1fr) 0; }
+  .frame.rail-collapsed.insp-hidden .body { grid-template-columns: 64px minmax(0, 1fr) 0; }
+
+  /* Left rail */
+  .rail {
+    border-right: 1px solid var(--line);
+    background: var(--surface);
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .rail-scroll { flex: 1; overflow-y: auto; padding: 14px 10px; }
+  .rail-label {
+    font: 600 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+    color: var(--faint); padding: 14px 10px 8px;
+  }
+  .rail-label:first-child { padding-top: 4px; }
+  .nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .nav a {
+    position: relative; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px;
+    border-radius: var(--r-md); color: var(--body); text-decoration: none; white-space: nowrap;
+  }
+  .nav a:hover { background: var(--raised); }
+  .nav a[aria-current="page"] { background: var(--forest-wash); color: var(--forest); font-weight: 600; }
+  .nav a[aria-current="page"]::before {
+    content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px;
+    background: var(--brass); border-radius: 0 2px 2px 0;
+  }
+  .nav .label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .nav .count { font: 10.5px var(--mono); color: var(--faint); }
+  .nav .key { font: 10px var(--mono); color: var(--faint); }
+  .rail-foot { border-top: 1px solid var(--line); padding: 10px; display: grid; gap: 2px; }
+  .rail-status {
+    margin: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md);
+    background: var(--paper); font-size: 11.5px; color: var(--muted);
+  }
+  .rail-status strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
+  .collapse-label { white-space: nowrap; }
+
+  .frame.rail-collapsed .rail-label,
+  .frame.rail-collapsed .nav .label,
+  .frame.rail-collapsed .nav .count,
+  .frame.rail-collapsed .nav .key,
+  .frame.rail-collapsed .collapse-label,
+  .frame.rail-collapsed .rail-status { display: none; }
+  .frame.rail-collapsed .rail-label { display: block; height: 1px; background: var(--line); padding: 0; margin: 10px 8px; font-size: 0; }
+  .frame.rail-collapsed .rail-scroll { padding: 14px 8px; }
+  .frame.rail-collapsed .nav a { justify-content: center; padding: 0; }
+  .frame.rail-collapsed .nav a[aria-current="page"]::before { left: -8px; }
+
+  /* Main column */
+  .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--paper); }
+  .section-head {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end;
+    padding: 20px 28px 0; border-bottom: 1px solid var(--line); background: var(--paper);
+  }
+  .crumbs { display: flex; align-items: center; gap: 6px; font: 11px var(--mono); color: var(--faint); margin-bottom: 8px; min-width: 0; }
+  .crumbs span:last-child { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title { font: 600 24px/1.15 var(--serif); color: var(--ink); margin: 0 0 14px; letter-spacing: -.01em; }
+  .tabs { display: flex; gap: 22px; }
+  .tabs button {
+    background: none; border: 0; padding: 0 0 12px; color: var(--muted); position: relative; font-weight: 500;
+  }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+  .tabs button[aria-selected="true"]::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--forest);
+  }
+  .head-tools { display: flex; gap: 8px; align-items: center; padding-bottom: 12px; }
+  .btn {
+    height: 32px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong);
+    background: var(--surface); color: var(--body); display: inline-flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap;
+  }
+  .btn:hover { background: var(--raised); }
+  .btn-primary { background: var(--forest); border-color: var(--forest); color: #fff; }
+  .btn-primary:hover { background: var(--forest-hover); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-md); overflow: hidden; background: var(--surface); }
+  .seg button { border: 0; background: transparent; height: 32px; padding: 0 10px; color: var(--muted); font-size: 12px; }
+  .seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); font-weight: 600; }
+  .seg button + button { border-left: 1px solid var(--line); }
+
+  /* Work surface */
+  .surface { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 24px 28px 32px; }
+  .surface-inner { position: relative; min-height: 100%; }
+  .grid-guides { display: none; position: absolute; inset: 24px 28px 32px; pointer-events: none; z-index: 2; }
+  .frame.guides .grid-guides { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+  .grid-guides i { background: rgba(173,139,85,.10); border-left: 1px solid rgba(173,139,85,.35); border-right: 1px solid rgba(173,139,85,.35); }
+  .placeholder {
+    border: 1px dashed var(--line-strong); border-radius: var(--r-lg); background: var(--surface);
+    padding: 28px; display: grid; gap: 14px; position: relative; z-index: 1;
+  }
+  .placeholder h2 { font: 600 16px var(--serif); margin: 0; color: var(--ink); }
+  .placeholder p { margin: 0; color: var(--muted); max-width: 60ch; }
+  .skeleton-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .skeleton {
+    height: 96px; border-radius: var(--r-md); background: repeating-linear-gradient(135deg, var(--raised) 0 10px, var(--paper) 10px 20px);
+    border: 1px solid var(--line);
+  }
+  .state-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--r-sm);
+    font: 500 11px var(--sans); border: 1px solid var(--line-strong); color: var(--muted); background: var(--surface);
+  }
+  .chip.ok { color: var(--ok); border-color: #c5d8c9; background: #f1f7f2; }
+  .chip.warn { color: #7a5a1f; border-color: #e3cfa8; background: var(--brass-wash); }
+  .chip.muted { color: var(--faint); }
+
+  /* Inspector */
+  .insp {
+    border-left: 1px solid var(--line); background: var(--surface);
+    display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+  }
+  .frame.insp-hidden .insp { border-left-color: transparent; }
+  .insp-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .insp-head h2 { font: 600 13px var(--sans); margin: 0; color: var(--ink); }
+  .insp-tabs { display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); }
+  .insp-tabs button { background: none; border: 0; padding: 6px 10px 10px; color: var(--muted); font-size: 12px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .insp-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--forest); font-weight: 600; }
+  .insp-body { flex: 1; overflow: auto; padding: 16px 14px; }
+  .empty {
+    border: 1px dashed var(--line-strong); border-radius: var(--r-md); padding: 20px 16px; color: var(--muted); text-align: left;
+  }
+  .empty strong { display: block; color: var(--ink); margin-bottom: 4px; font-weight: 600; }
+  .kv { display: grid; grid-template-columns: 96px 1fr; gap: 8px 10px; font-size: 12px; margin: 0; }
+  .kv dt { color: var(--faint); }
+  .kv dd { margin: 0; color: var(--body); }
+  .audit { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 12px; }
+  .audit li { display: grid; grid-template-columns: 10px 1fr; gap: 8px; color: var(--muted); }
+  .audit li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); margin-top: 6px; }
+  .audit li:first-child::before { background: var(--forest); }
+
+  /* Status bar */
+  .status {
+    display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line);
+    background: var(--surface); font: 11px var(--mono); color: var(--muted); min-width: 0; white-space: nowrap;
+  }
+  .status .seg-item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+  .status .dot.warn { background: var(--brass); }
+  .status .spacer { flex: 1; }
+  .status button { background: none; border: 0; padding: 0 4px; height: 100%; color: inherit; font: inherit; }
+  .status button:hover { color: var(--ink); }
+
+  /* Command palette (native dialog for focus trap + Esc) */
+  dialog.palette {
+    border: 1px solid var(--line-strong); border-radius: var(--r-lg); padding: 0; width: min(620px, calc(100vw - 32px));
+    box-shadow: var(--shadow-2); background: var(--surface); color: var(--body); margin-top: 12vh;
+  }
+  dialog.palette::backdrop { background: rgba(20,19,13,.28); }
+  .pal-input { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 52px; border-bottom: 1px solid var(--line); color: var(--muted); }
+  .pal-input input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--ink); }
+  .pal-list { list-style: none; margin: 0; padding: 6px; max-height: 340px; overflow: auto; }
+  .pal-group { font: 600 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); padding: 10px 10px 6px; }
+  .pal-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; color: var(--body); }
+  .pal-item[aria-selected="true"] { background: var(--forest-wash); color: var(--forest); }
+  .pal-item .hint { margin-left: auto; font: 11px var(--mono); color: var(--faint); }
+  .pal-foot { display: flex; gap: 14px; padding: 9px 14px; border-top: 1px solid var(--line); color: var(--faint); font-size: 11.5px; }
+
+  /* Mobile + narrow */
+  .scrim { display: none; }
+  @media (max-width: 1180px) {
+    :root { --insp: 296px; }
+  }
+  @media (max-width: 960px) {
+    .frame.insp-hidden .body { grid-template-columns: var(--rail) minmax(0, 1fr) 0; }
+    .insp { position: fixed; right: 0; top: var(--top); bottom: var(--status); width: min(340px, 90vw); z-index: 40; box-shadow: var(--shadow-2); }
+    .frame.insp-hidden .insp { display: none; }
+  }
+  @media (max-width: 760px) {
+    .org-meta, .top-center .palette-trigger .grow, .palette-trigger .kbd { display: none; }
+    .palette-trigger { width: 40px; justify-content: center; padding: 0; }
+    .menu-btn { display: grid; }
+    .topbar { grid-template-columns: auto 1fr auto; gap: 8px; }
+    .org { max-width: none; }
+    .org-name { max-width: 120px; }
+    .body, .frame.rail-collapsed .body, .frame.insp-hidden .body, .frame.rail-collapsed.insp-hidden .body { grid-template-columns: minmax(0, 1fr) 0; }
+    .rail {
+      position: fixed; left: 0; top: var(--top); bottom: var(--status); width: 280px; z-index: 50;
+      transform: translateX(-102%); transition: transform .2s ease; box-shadow: var(--shadow-2);
+    }
+    .frame.menu-open .rail { transform: none; }
+    .frame.menu-open .scrim { display: block; position: fixed; inset: var(--top) 0 var(--status); background: rgba(20,19,13,.25); z-index: 45; }
+    .frame.rail-collapsed .rail { width: 280px; }
+    .frame.rail-collapsed .rail-label, .frame.rail-collapsed .nav .label, .frame.rail-collapsed .nav .count,
+    .frame.rail-collapsed .nav .key, .frame.rail-collapsed .collapse-label, .frame.rail-collapsed .rail-status { display: revert; }
+    .frame.rail-collapsed .rail-label { height: auto; background: none; margin: 0; font-size: inherit; padding: 14px 10px 8px; }
+    .frame.rail-collapsed .nav a { justify-content: flex-start; padding: 0 10px; }
+    .section-head { grid-template-columns: 1fr; padding: 16px 16px 0; }
+    .surface { padding: 16px; }
+    .head-tools { flex-wrap: wrap; }
+    .skeleton-row { grid-template-columns: 1fr; }
+    .status .hide-sm { display: none; }
+    .collapse-btn { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></symbol>
+    <symbol id="i-commons" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14 15.2c2.6-.3 4.6 1.2 5.5 4.8"/></symbol>
+    <symbol id="i-workbench" viewBox="0 0 24 24"><path d="M4 7h16v12H4zM9 7V5h6v2M4 12h16"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M10.6 6.6 6.4 16M13.4 6.6l4.2 9.4M7.2 18h9.6"/></symbol>
+    <symbol id="i-records" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></symbol>
+    <symbol id="i-reference" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1-2 3.4-.2-.1a1.7 1.7 0 0 0-1.9.2 7 7 0 0 1-1.6.9 1.7 1.7 0 0 0-1 1.5V23h-4v-.2a1.7 1.7 0 0 0-1-1.5 7 7 0 0 1-1.6-.9 1.7 1.7 0 0 0-1.9-.2l-.2.1-2-3.4.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H1.8v-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1 2-3.4.2.1a1.7 1.7 0 0 0 1.9-.2A7 7 0 0 1 8.8 2 1.7 1.7 0 0 0 9.8.5h4v.2a1.7 1.7 0 0 0 1 1.5 7 7 0 0 1 1.6.9 1.7 1.7 0 0 0 1.9.2l.2-.1 2 3.4-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1h.2v4h-.2a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.3M12 17h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
+  </defs>
+</svg>
+
+<div class="frame" id="frame">
+  <header class="topbar">
+    <div class="brand">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-controls="rail" aria-expanded="false" aria-label="Open navigation">
+        <svg class="i"><use href="#i-menu"/></svg>
+      </button>
+      <div class="mark" aria-hidden="true"></div>
+      <div class="wordmark">APT<span>·</span>LABS</div>
+      <button class="org" aria-label="Switch organisation">
+        <span class="org-badge" aria-hidden="true">ORG</span>
+        <span class="org-name">Organisation</span>
+        <span class="org-meta">viewer</span>
+      </button>
+    </div>
+
+    <div class="top-center">
+      <button class="palette-trigger" id="paletteBtn" aria-haspopup="dialog" aria-controls="palette">
+        <svg class="i"><use href="#i-search"/></svg>
+        <span class="grow">Search records, or run a command</span>
+        <span class="kbd">Ctrl K</span>
+      </button>
+    </div>
+
+    <div class="top-right">
+      <button class="icon-btn" aria-label="Help"><svg class="i"><use href="#i-help"/></svg></button>
+      <button class="icon-btn" aria-label="Notifications, 3 unread">
+        <svg class="i"><use href="#i-bell"/></svg>
+        <span class="badge-dot" aria-hidden="true">3</span>
+      </button>
+      <button class="icon-btn" id="inspBtn" aria-pressed="true" aria-controls="insp" aria-label="Toggle inspector (])">
+        <svg class="i"><use href="#i-panel"/></svg>
+      </button>
+      <button class="avatar" aria-label="Account menu">YOU</button>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="rail" id="rail" aria-label="Modules">
+      <div class="rail-scroll">
+        <div class="rail-label">Workspace</div>
+        <ul class="nav" id="nav">
+          <li><a href="#home" data-module="home" aria-current="page"><svg class="i"><use href="#i-home"/></svg><span class="label">Home</span><span class="key">G H</span></a></li>
+          <li><a href="#commons" data-module="commons"><svg class="i"><use href="#i-commons"/></svg><span class="label">Commons</span><span class="key">G C</span></a></li>
+          <li><a href="#workbench" data-module="workbench"><svg class="i"><use href="#i-workbench"/></svg><span class="label">Workbench</span><span class="count">0</span></a></li>
+          <li><a href="#network" data-module="network"><svg class="i"><use href="#i-network"/></svg><span class="label">Network</span><span class="key">G N</span></a></li>
+          <li><a href="#records" data-module="records"><svg class="i"><use href="#i-records"/></svg><span class="label">Records</span><span class="key">G R</span></a></li>
+        </ul>
+        <div class="rail-label">Tools</div>
+        <ul class="nav">
+          <li><a href="#reference" data-module="reference"><svg class="i"><use href="#i-reference"/></svg><span class="label">Reference</span><span class="key">G F</span></a></li>
+        </ul>
+      </div>
+      <div class="rail-status">
+        <strong>Scope: your access only</strong>
+        Lists show what the server authorises for your account.
+      </div>
+      <div class="rail-foot">
+        <a class="nav-link" href="#settings" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;color:var(--body);text-decoration:none"><svg class="i"><use href="#i-settings"/></svg><span class="collapse-label">Settings</span></a>
+        <button class="btn" id="railBtn" aria-controls="rail" aria-expanded="true" style="justify-content:flex-start;border-color:transparent;background:transparent;color:var(--muted)" title="Collapse rail ([)">
+          <svg class="i"><use href="#i-collapse"/></svg><span class="collapse-label">Collapse rail</span>
+        </button>
+      </div>
+    </nav>
+    <div class="scrim" id="scrim"></div>
+
+    <main class="main" id="main" tabindex="-1">
+      <div class="section-head">
+        <div>
+          <div class="crumbs" id="crumbs"><span>Workspace</span><span>/</span><span>Home</span></div>
+          <h1 class="title" id="title">Home</h1>
+        </div>
+        <div class="head-tools">
+          <div class="seg" role="group" aria-label="Density">
+            <button aria-pressed="true" data-density="comfortable">Comfortable</button>
+            <button aria-pressed="false" data-density="compact">Compact</button>
+          </div>
+          <button class="btn" id="guideBtn" aria-pressed="false" title="Show 12-column grid (G then L)"><svg class="i"><use href="#i-grid"/></svg>Grid</button>
+          <button class="btn btn-primary" disabled><svg class="i"><use href="#i-plus"/></svg>New</button>
+        </div>
+      </div>
+      <div class="tabs-wrap" style="padding: 0 28px; border-bottom: 1px solid var(--line); background: var(--paper);">
+        <div class="tabs" role="tablist" id="tabs" aria-label="Sections"></div>
+      </div>
+
+      <div class="surface" id="surface">
+        <div class="surface-inner">
+          <div class="grid-guides" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <section class="placeholder" aria-labelledby="ph-title">
+            <div class="state-row">
+              <span class="chip ok"><svg class="i" style="width:12px;height:12px"><use href="#i-check"/></svg>Shell only</span>
+              <span class="chip"><svg class="i" style="width:12px;height:12px"><use href="#i-shield"/></svg>Server-authorised content</span>
+            </div>
+            <h2 id="ph-title">Work surface</h2>
+            <p id="ph-desc">Module content renders here. The shell owns frame, navigation, context, and states; it does not own records or permissions.</p>
+            <div class="skeleton-row" aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <aside class="insp" id="insp" aria-label="Inspector">
+      <div class="insp-head">
+        <h2>Inspector</h2>
+        <button class="icon-btn" id="inspClose" aria-label="Close inspector" style="width:28px;height:28px"><svg class="i"><use href="#i-plus" style="transform:rotate(45deg);transform-origin:center"/></svg></button>
+      </div>
+      <div class="insp-tabs" role="tablist" aria-label="Inspector sections">
+        <button role="tab" aria-selected="true">Details</button>
+        <button role="tab" aria-selected="false">Activity</button>
+        <button role="tab" aria-selected="false">Evidence</button>
+      </div>
+      <div class="insp-body">
+        <div class="empty">
+          <strong>Nothing selected</strong>
+          Select a record to see its status, owner, and audit trail here. Actions appear only when the server allows them.
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="status" role="contentinfo">
+    <span class="seg-item"><span class="dot" aria-hidden="true"></span>Session active</span>
+    <span class="seg-item">Org · Organisation</span>
+    <span class="seg-item hide-sm">Role · viewer</span>
+    <span class="spacer"></span>
+    <span class="seg-item hide-sm">Saved · synced</span>
+    <span class="seg-item hide-sm"><span class="dot warn" aria-hidden="true"></span>Offline: not configured</span>
+    <button id="statusGuide" class="hide-sm">Keys</button>
+  </footer>
+</div>
+
+<dialog class="palette" id="palette" aria-labelledby="palLabel">
+  <div class="sr-only" id="palLabel">Command palette</div>
+  <div class="pal-input">
+    <svg class="i"><use href="#i-search"/></svg>
+    <input id="palInput" type="text" placeholder="Search records or run a command" aria-controls="palList" aria-autocomplete="list" autocomplete="off">
+  </div>
+  <ul class="pal-list" id="palList" role="listbox" aria-label="Commands"></ul>
+  <div class="pal-foot">
+    <span><span class="kbd">↑</span> <span class="kbd">↓</span> move</span>
+    <span><span class="kbd">↵</span> run</span>
+    <span><span class="kbd">Esc</span> close</span>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const MODULES = {
+    home:      { label: 'Home',      tabs: ['Overview', 'Needs for you'] },
+    commons:   { label: 'Commons',   tabs: ['Open needs', 'Offers', 'Resources'] },
+    workbench: { label: 'Workbench', tabs: ['Active', 'Open', 'Closed'] },
+    network:   { label: 'Network',   tabs: ['People', 'Institutions', 'Capabilities'] },
+    records:   { label: 'Records',   tabs: ['Canon', 'Annals', 'Roll'] },
+    reference: { label: 'Reference', tabs: ['Objects', 'Query', 'Graph'] },
+    settings:  { label: 'Settings',  tabs: ['Profile', 'Organisation'] },
+  };
+  const frame = document.getElementById('frame');
+  const nav = document.getElementById('nav');
+  const KEY = 'apt-shell-a';
+  const prefs = JSON.parse(localStorage.getItem(KEY) || '{}');
+  if (prefs.railCollapsed) setRail(true);
+  if (prefs.inspHidden) setInsp(false);
+
+  function setRail(collapsed) {
+    frame.classList.toggle('rail-collapsed', collapsed);
+    const b = document.getElementById('railBtn');
+    b.setAttribute('aria-expanded', String(!collapsed));
+    b.title = collapsed ? 'Expand rail ([)' : 'Collapse rail ([)';
+    b.querySelector('.collapse-label').textContent = collapsed ? 'Expand' : 'Collapse rail';
+    save();
+  }
+  function setInsp(show) {
+    frame.classList.toggle('insp-hidden', !show);
+    document.getElementById('inspBtn').setAttribute('aria-pressed', String(show));
+    save();
+  }
+  function setMenu(open) {
+    frame.classList.toggle('menu-open', open);
+    document.getElementById('menuBtn').setAttribute('aria-expanded', String(open));
+  }
+  function save() {
+    localStorage.setItem(KEY, JSON.stringify({
+      railCollapsed: frame.classList.contains('rail-collapsed'),
+      inspHidden: frame.classList.contains('insp-hidden'),
+    }));
+  }
+
+  function setModule(id, { focus = false } = {}) {
+    const m = MODULES[id] || MODULES.home;
+    const key = MODULES[id] ? id : 'home';
+    nav.querySelectorAll('a[data-module]').forEach(a => a.removeAttribute('aria-current'));
+    const link = document.querySelector(`[data-module="${key}"]`);
+    if (link) link.setAttribute('aria-current', 'page');
+    document.getElementById('title').textContent = m.label;
+    document.getElementById('crumbs').innerHTML = `<span>Workspace</span><span>/</span><span>${m.label}</span>`;
+    document.getElementById('ph-desc').textContent =
+      `${m.label} content renders here. The shell owns frame, navigation, context, and states; it does not own records or permissions.`;
+    const tabs = document.getElementById('tabs');
+    tabs.innerHTML = '';
+    m.tabs.forEach((t, i) => {
+      const b = document.createElement('button');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(i === 0));
+      b.textContent = t;
+      tabs.appendChild(b);
+    });
+    document.title = `${m.label} · APT-LABS workspace shell A`;
+    if (location.hash !== '#' + key) history.replaceState(null, '', '#' + key);
+    setMenu(false);
+    if (focus) document.getElementById('main').focus();
+  }
+
+  // Tabs: select within the active module
+  document.getElementById('tabs').addEventListener('click', e => {
+    const b = e.target.closest('[role="tab"]'); if (!b) return;
+    b.parentElement.querySelectorAll('[role="tab"]').forEach(t => t.setAttribute('aria-selected', String(t === b)));
+  });
+  // Inspector tabs
+  document.querySelector('.insp-tabs').addEventListener('click', e => {
+    const b = e.target.closest('[role="tab"]'); if (!b) return;
+    b.parentElement.querySelectorAll('[role="tab"]').forEach(t => t.setAttribute('aria-selected', String(t === b)));
+  });
+  // Density + grid
+  document.querySelectorAll('[data-density]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-density]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    frame.classList.toggle('compact', b.dataset.density === 'compact');
+    document.querySelector('.surface').style.padding = b.dataset.density === 'compact' ? '16px 20px' : '';
+  }));
+  const guideBtn = document.getElementById('guideBtn');
+  function toggleGuides() {
+    const on = !frame.classList.contains('guides');
+    frame.classList.toggle('guides', on);
+    guideBtn.setAttribute('aria-pressed', String(on));
+  }
+  guideBtn.addEventListener('click', toggleGuides);
+
+  // Rail + inspector controls
+  document.getElementById('railBtn').addEventListener('click', () => setRail(!frame.classList.contains('rail-collapsed')));
+  document.getElementById('inspBtn').addEventListener('click', () => setInsp(frame.classList.contains('insp-hidden')));
+  document.getElementById('inspClose').addEventListener('click', () => setInsp(false));
+  document.getElementById('menuBtn').addEventListener('click', () => setMenu(!frame.classList.contains('menu-open')));
+  document.getElementById('scrim').addEventListener('click', () => setMenu(false));
+
+  // Module navigation
+  nav.addEventListener('click', e => {
+    const a = e.target.closest('a[data-module]'); if (!a) return;
+    e.preventDefault();
+    setModule(a.dataset.module, { focus: true });
+  });
+  document.querySelector('.rail-foot a').addEventListener('click', e => { e.preventDefault(); setModule('settings', { focus: true }); });
+  window.addEventListener('hashchange', () => setModule(location.hash.slice(1)));
+
+  // Palette (native <dialog>: focus trap and Esc)
+  const dlg = document.getElementById('palette');
+  const input = document.getElementById('palInput');
+  const list = document.getElementById('palList');
+  const COMMANDS = [
+    { group: 'Go to', label: 'Home', hint: 'G H', run: () => setModule('home', { focus: true }) },
+    { group: 'Go to', label: 'Commons', hint: 'G C', run: () => setModule('commons', { focus: true }) },
+    { group: 'Go to', label: 'Workbench', hint: '', run: () => setModule('workbench', { focus: true }) },
+    { group: 'Go to', label: 'Network', hint: 'G N', run: () => setModule('network', { focus: true }) },
+    { group: 'Go to', label: 'Records', hint: 'G R', run: () => setModule('records', { focus: true }) },
+    { group: 'Go to', label: 'Reference', hint: 'G F', run: () => setModule('reference', { focus: true }) },
+    { group: 'View', label: 'Toggle inspector', hint: ']', run: () => setInsp(frame.classList.contains('insp-hidden')) },
+    { group: 'View', label: 'Toggle navigation rail', hint: '[', run: () => setRail(!frame.classList.contains('rail-collapsed')) },
+    { group: 'View', label: 'Show 12-column grid', hint: 'G L', run: toggleGuides },
+  ];
+  let active = 0, shown = [];
+  function renderPalette() {
+    const q = input.value.trim().toLowerCase();
+    shown = COMMANDS.filter(c => !q || c.label.toLowerCase().includes(q) || c.group.toLowerCase().includes(q));
+    active = Math.min(active, Math.max(shown.length - 1, 0));
+    list.innerHTML = '';
+    if (!shown.length) {
+      const li = document.createElement('li');
+      li.className = 'pal-item'; li.style.color = 'var(--muted)';
+      li.textContent = 'No matching command. Record search appears here once the server search is connected.';
+      list.appendChild(li); return;
+    }
+    let group = '';
+    shown.forEach((c, i) => {
+      if (c.group !== group) {
+        group = c.group;
+        const g = document.createElement('li'); g.className = 'pal-group'; g.textContent = group; g.setAttribute('role', 'presentation');
+        list.appendChild(g);
+      }
+      const li = document.createElement('li');
+      li.className = 'pal-item'; li.setAttribute('role', 'option');
+      li.id = 'pal-opt-' + i;
+      li.setAttribute('aria-selected', String(i === active));
+      li.innerHTML = `<span></span><span class="hint"></span>`;
+      li.firstChild.textContent = c.label;
+      li.lastChild.textContent = c.hint;
+      li.addEventListener('mousemove', () => { active = i; renderPalette(); });
+      li.addEventListener('click', () => runCommand(i));
+      list.appendChild(li);
+    });
+    input.setAttribute('aria-activedescendant', 'pal-opt-' + active);
+  }
+  function runCommand(i) { const c = shown[i]; if (!c) return; dlg.close(); c.run(); }
+  function openPalette() { input.value = ''; active = 0; renderPalette(); dlg.showModal(); input.focus(); }
+  document.getElementById('paletteBtn').addEventListener('click', openPalette);
+  input.addEventListener('input', () => { active = 0; renderPalette(); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, shown.length - 1); renderPalette(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); renderPalette(); }
+    else if (e.key === 'Enter') { e.preventDefault(); runCommand(active); }
+  });
+
+  // Global keys (ignored while typing)
+  let gPending = false, gTimer;
+  const GOTO = { h: 'home', c: 'commons', w: 'workbench', n: 'network', r: 'records', f: 'reference', s: 'settings' };
+  document.addEventListener('keydown', e => {
+    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || dlg.open;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
+    if (typing) return;
+    if (gPending) {
+      gPending = false; clearTimeout(gTimer);
+      const k = e.key.toLowerCase();
+      if (k === 'l') toggleGuides();
+      else if (GOTO[k]) setModule(GOTO[k], { focus: true });
+      return;
+    }
+    if (e.key === 'g') { gPending = true; gTimer = setTimeout(() => gPending = false, 1200); return; }
+    if (e.key === '[') setRail(!frame.classList.contains('rail-collapsed'));
+    if (e.key === ']') setInsp(frame.classList.contains('insp-hidden'));
+  });
+
+  setModule((location.hash || '#home').slice(1));
+})();
+</script>
+</body>
+</html>

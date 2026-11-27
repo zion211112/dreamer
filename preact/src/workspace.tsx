@@ -30,7 +30,8 @@ export function Workspace() {
     if (path.startsWith('/workspace/workbench/')) return 'undertaking';
     if (path === '/workspace/network' || path.startsWith('/workspace/network/')) return 'network';
     if (path === '/workspace/records' || path.startsWith('/workspace/records/')) return 'records';
-    if (path === '/workspace/reference') return 'reference';
+    if (path === '/workspace/reference' || path === '/workspace/studio') return 'reference';
+    if (path === '/workspace/connect') return 'connect';
     if (path === '/workspace/intelligence') return 'records';
     if (path === '/workspace/ontology' || path === '/workspace/sovereignty') return 'reference';
     if (path === '/workspace/value' || path === '/workspace/workbench/value') return 'workbench';
@@ -38,7 +39,8 @@ export function Workspace() {
   }, [path]);
   useEffect(() => {
     if (path === '/workspace/intelligence') location.route('/workspace/records/annals', true);
-    if (path === '/workspace/ontology' || path === '/workspace/sovereignty') location.route('/workspace/reference', true);
+    if (path === '/workspace/ontology' || path === '/workspace/sovereignty') location.route('/workspace/studio', true);
+    if (path === '/workspace/reference') location.route('/workspace/studio', true);
     if (path === '/workspace/value' || path === '/workspace/workbench/value') location.route('/workspace/workbench', true);
     if (path === '/workspace/network') location.route('/workspace/network/people', true);
     if (path === '/workspace/records') location.route('/workspace/records/canon', true);
@@ -51,6 +53,7 @@ export function Workspace() {
   if (route === 'network') return <Network section={path.split('/')[3] ?? 'people'} />;
   if (route === 'records') return <Records lens={path.split('/')[3] ?? 'canon'} />;
   if (route === 'reference') return <Reference />;
+  if (route === 'connect') return <section class="screen"><PageHeader eyebrow="Connect · preview" title="Exchange, with boundaries">Connect will provide governed exchange with partners without creating a second identity or permission system.</PageHeader><section class="planned-overview" aria-label="Planned Connect capabilities">{['Partner portals · Shared work with partner organisations', 'Outbox and webhooks · Controlled event delivery', 'Evidence bundles · Portable, verifiable records', 'Verifier · Check a bundle without granting access'].map((item) => <p key={item}><span>{item.split(' · ')[0]}</span><small>{item.split(' · ')[1]}</small><em>Planned</em></p>)}</section></section>;
   return <StateMessage title="Page not found" kind="error">This route is not part of the workspace.</StateMessage>;
 }
 
@@ -311,7 +314,7 @@ function Reference() {
   useEffect(() => { void runQuery(type, query); }, [type]);
   const inspect = async (object: StudioObject) => { setSelected(object); setGraph(null); try { setGraph(await data.studioGraph(object.type, object.id, 1)); } catch (cause) { setError(describeApiError(cause)); } };
   const types = overview.value?.types ?? TYPES.map((id) => ({ id, plural: `${id[0].toUpperCase()}${id.slice(1)}s`, label: id, description: '', hrefTemplate: null, properties: [], filterable: [] }));
-  return <section class="screen"><PageHeader eyebrow="Reference · typed read layer" title="Explore the record">A searchable view of objects and authorized neighborhoods in the shared work record. The server controls which rows and links are visible.</PageHeader>
+  return <section class="screen"><PageHeader eyebrow="Studio · typed read layer" title="Explore the record">A searchable view of objects and authorized neighborhoods in the shared work record. The server controls which rows and links are visible.</PageHeader>
     {overview.error && <StateMessage title="Reference is unavailable" kind="error" retry={() => void overview.refresh()}>{overview.error}</StateMessage>}
     <div class="studio-controls"><div class="studio-types" role="tablist" aria-label="Record types">{types.map((item) => <button role="tab" aria-selected={type === item.id} class={type === item.id ? 'control-active' : ''} key={item.id} onClick={() => setType(item.id)}>{item.plural}<small>{overview.value?.counts[item.id] ?? ''}</small></button>)}</div><form class="search-row" onSubmit={(event) => { event.preventDefault(); void runQuery(); }}><label for="studio-search">Search {type}s</label><input id="studio-search" value={query} onInput={(event) => setQuery((event.currentTarget as HTMLInputElement).value)} placeholder="Record, context, status"/><button class="button button-primary">Search</button></form></div>
     {error && <p class="form-error" role="alert">{error}</p>}{busy && <p role="status">Querying the authorized record…</p>}

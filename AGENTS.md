@@ -22,11 +22,13 @@ standalone-component app at the repository root. TypeScript strict. Signal-based
   (`undertakings`, `undertaking_interests`, `undertaking_offers`, `undertaking_participants`,
   `work_reports`, `work_reviews`, plus an append-only audit trail). Commons, Network, Records and
   Workbench read the same authorized records through `WorkspaceDataService`.
-- **Studio is the workspace's read layer, not a module.** The typed object registry
+- **Studio is the workspace's typed read layer and (in the Preact shell per B14/B15) its definition environment.** The typed object registry
   (`libs/domain/src/studio-ontology.ts`), the shared zod query contract
   (`libs/domain/src/studio-query.ts`), and `/api/studio`, `/api/studio/query`, `/api/studio/graph`
-  expose the same work records as objects and authorized neighborhoods. It is surfaced inside
-  Reference (`/workspace/reference`); do not add a `/workspace/studio` route or nav item.
+  expose the same work records as objects and authorized neighborhoods. In the Preact client (`preact/src/`),
+  Studio is mounted as an operating environment at `/workspace/studio` (`/workspace/reference` redirects to it)
+  alongside Operate and Connect. In the Angular tree (`src/app/`), it remains surfaced inside Reference
+  (`/workspace/reference`) until cutover; do not add `/workspace/studio` to Angular routes without a separate decision.
 - Still local or simulated: capability claims and the Intelligence surfaces. Network shows only what the signed-in person may see.
 - Server APIs otherwise cover Better Auth identity, organizations/memberships, organization-scoped
   opportunities, and the `/api/benbenos` school console.
