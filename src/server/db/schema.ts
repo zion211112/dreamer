@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm';
-import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, char, check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, varchar, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
@@ -106,6 +106,9 @@ export const undertakings = pgTable('undertakings', {
   // backfill open -> planned, active/closed -> prototype (migration
   // 0006_work-state-axes).
   maturity: varchar('maturity', { length: 24 }).notNull().default('planned'),
+  // Workflow guard as data (Phase 4): minimum evidence artifacts a report must
+  // carry. Server-set by managing roles; 0 disables the guard.
+  evidenceRequired: integer('evidence_required').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index('undertakings_org_status_idx').on(table.organizationId, table.status),
@@ -163,10 +166,28 @@ export const workReports = pgTable('work_reports', {
   // SHA-256 over the canonical report JSON (integrity anchor, not truth).
   // Null only for rows written before migration 0007.
   hashAnchor: text('hash_anchor'),
+  // Contradictory-account reference (Phase 5): nullable pointer to another
+  // report of the SAME undertaking that this report contests.
+  contradictsReportId: uuid('contradicts_report_id').references((): AnyPgColumn => workReports.id, { onDelete: 'restrict' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index('work_reports_undertaking_idx').on(table.undertakingId, table.createdAt),
+  index('work_reports_contradicts_idx').on(table.contradictsReportId),
   check('work_reports_standing_check', sql`${table.standing} in ('unassessed', 'reported', 'supported', 'verified', 'disputed', 'rejected', 'expired')`),
+]);
+
+/** Evidence artifacts attached to a work report (Phase 5). File-less content; sha256 is server-computed. */
+export const workReportArtifacts = pgTable('work_report_artifacts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  reportId: uuid('report_id').notNull().references(() => workReports.id, { onDelete: 'restrict' }),
+  label: varchar('label', { length: 120 }).notNull(),
+  kind: varchar('kind', { length: 24 }).notNull(),
+  summary: varchar('summary', { length: 1000 }).notNull(),
+  sha256: char('sha256', { length: 64 }).notNull(),
+  capturedAt: timestamp('captured_at', { withTimezone: true }).notNull(),
+}, (table) => [
+  index('work_report_artifacts_report_idx').on(table.reportId),
+  check('work_report_artifacts_kind_check', sql`${table.kind} in ('photo', 'receipt', 'inspection_sheet', 'measurement', 'community_account', 'other')`),
 ]);
 
 export const workReviews = pgTable('work_reviews', {
@@ -179,6 +200,28 @@ export const workReviews = pgTable('work_reviews', {
 }, (table) => [
   uniqueIndex('work_reviews_report_unique').on(table.reportId),
   check('work_reviews_decision_check', sql`${table.decision} in ('accepted', 'disputed', 'needs_revision')`),
+]);
+
+// Offline field capture (B17): bi-temporal by construction, device text kept
+// verbatim, conflicts adjudicated explicitly — never silently merged.
+export const fieldActivities = pgTable('field_activities', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  undertakingId: uuid('undertaking_id').notNull().references(() => undertakings.id, { onDelete: 'restrict' }),
+  authorPersonId: uuid('author_person_id').notNull().references(() => aptPersons.id, { onDelete: 'restrict' }),
+  workPackageTitle: varchar('work_package_title', { length: 160 }).notNull(),
+  summary: text('summary').notNull(),
+  deviceSummary: text('device_summary').notNull(),
+  observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+  deviceId: varchar('device_id', { length: 80 }).notNull(),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
+  conflictStatus: varchar('conflict_status', { length: 16 }).notNull().default('none'),
+  resolution: varchar('resolution', { length: 16 }),
+  resolutionNote: varchar('resolution_note', { length: 500 }),
+  resolvedByPersonId: uuid('resolved_by_person_id').references(() => aptPersons.id, { onDelete: 'set null' }),
+}, (table) => [
+  index('field_activities_undertaking_idx').on(table.undertakingId, table.syncedAt),
+  check('field_activities_conflict_check', sql`${table.conflictStatus} in ('none', 'conflict', 'resolved')`),
+  check('field_activities_resolution_check', sql`${table.resolution} is null or ${table.resolution} in ('adopt_field', 'adopt_server')`),
 ]);
 
 export const participantReflections = pgTable('participant_reflections', {
@@ -207,8 +250,17 @@ export const auditEvents = pgTable('audit_events', {
   subjectType: varchar('subject_type', { length: 40 }).notNull(),
   subjectId: uuid('subject_id').notNull(),
   details: jsonb('details').notNull().default({}),
+  // Tamper-evident chain (Phase 6): appended rows link on entry_hash.
+  // Nullable so migration 0008 backfill order is explicit; backfill fills all.
+  seq: bigint('seq', { mode: 'number' }),
+  prevLogHash: char('prev_log_hash', { length: 64 }),
+  entryHash: char('entry_hash', { length: 64 }),
+  payloadHash: char('payload_hash', { length: 64 }),
   occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [index('audit_events_org_time_idx').on(table.organizationId, table.occurredAt)]);
+}, (table) => [
+  index('audit_events_org_time_idx').on(table.organizationId, table.occurredAt),
+  index('audit_events_seq_idx').on(table.seq),
+]);
 
 export const userRelations = relations(user, ({ many }) => ({ sessions: many(session), accounts: many(account), aptPersons: many(aptPersons) }));
 export const sessionRelations = relations(session, ({ one }) => ({ user: one(user, { fields: [session.userId], references: [user.id] }) }));

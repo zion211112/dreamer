@@ -1,6 +1,6 @@
 import { ApiError, api } from './api';
 import { parseStudioGraphQuery, parseStudioQuery, type StudioQuery } from '../../libs/domain/src/studio-query';
-import type { StudioGraph, StudioObjectSet, StudioOverview, StudioObjectTypeId, UndertakingDetail, WorkspaceEvent, WorkspaceNetwork, WorkspaceOrganization, WorkspaceUndertaking, WorkbenchSummary } from './types';
+import type { IntelligenceFeed, StudioGraph, StudioObjectSet, StudioOverview, StudioObjectTypeId, UndertakingDetail, VcVerification, WorkspaceEvent, WorkspaceNetwork, WorkspaceOrganization, WorkspaceUndertaking, WorkbenchSummary } from './types';
 
 export const data = {
   organizations: () => api.get<WorkspaceOrganization[]>('/api/me/organizations'),
@@ -14,6 +14,8 @@ export const data = {
     return { ...work, organizations: network.organizations };
   },
   workbench: () => api.get<WorkbenchSummary>('/api/workbench'),
+  intelligence: () => api.get<IntelligenceFeed>('/api/intelligence'),
+  verifyBundle: (bundle: unknown) => api.post<VcVerification>('/api/vc/verify', { bundle }),
   undertaking: (id: string) => api.get<UndertakingDetail>(`/api/undertakings/${encodeURIComponent(id)}`),
   studioOverview: () => api.get<StudioOverview>('/api/studio'),
   studioQuery: (input: StudioQuery) => {
@@ -32,7 +34,7 @@ export const data = {
   registerInterest: (undertakingId: string, message: string) => api.post(`/api/undertakings/${undertakingId}/interests`, { message }),
   issueOffer: (organizationId: string, undertakingId: string, interestId: string, proposal: string) => api.post(`/api/organizations/${organizationId}/undertakings/${undertakingId}/offers`, { interestId, proposal }),
   decideOffer: (offerId: string, decision: 'accepted' | 'declined') => api.post(`/api/undertaking-offers/${offerId}/decision`, { decision }),
-  submitReport: (undertakingId: string, report: string) => api.post(`/api/undertakings/${undertakingId}/reports`, { report }),
+  submitReport: (undertakingId: string, report: string, body: { artifacts?: Array<{ label: string; summary: string; kind: string }>; contradictsReportId?: string | null } = {}) => api.post(`/api/undertakings/${undertakingId}/reports`, { report, ...body }),
   submitReview: (organizationId: string, reportId: string, decision: 'accepted' | 'disputed' | 'needs_revision', rationale: string) => api.post(`/api/organizations/${organizationId}/reports/${reportId}/reviews`, { decision, rationale }),
   saveReflection: (undertakingId: string, body: { learning: string; localValue: string; financialRecordAssessment: 'consider' | 'not_indicated' | 'uncertain'; financialRecordRationale: string; expectedVersion: number }) => api.post(`/api/undertakings/${encodeURIComponent(undertakingId)}/reflection`, body),
   closeUndertaking: (organizationId: string, undertakingId: string) => api.post(`/api/organizations/${organizationId}/undertakings/${undertakingId}/close`, {}),

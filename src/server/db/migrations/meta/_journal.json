@@ -50,6 +50,20 @@
       "when": 1795813926832,
       "tag": "0006_work-state-axes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795817237579,
+      "tag": "0007_evidence-artifacts-contradictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795818065959,
+      "tag": "0008_field-sync",
+      "breakpoints": true
     }
   ]
 }

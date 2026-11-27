@@ -21,7 +21,7 @@ follow the repo convention: `VERIFIED`, `PROTOTYPE`, `TARGET`, `PLANNED`, `UNKNO
 ## 2. Open — needs your decision before dependent phases
 
 1. ~~Four-axis ontology definition~~ **Resolved.** `docs/design/undertaking-state-axes.md` was ontology-reviewed (two rounds; round-2 APPROVE) and is implemented — migration `0006_work-state-axes`, server transitions, hash anchors, and regression cases are in the tree.
-2. **Signing-key custody** (blocks Phase 6). The prototype stores Ed25519 private keys as plaintext PEM in SQLite. That is rejected here. Options: a server-held secret from the environment or secret store, or a KMS. Choosing one needs an ADR; it is not decided.
+2. ~~Signing-key custody~~ **Resolved** — `docs/decisions/B16-signing-key-custody.md`: env-held `APT_SIGNING_KEY_PEM` (secret store in production), dev fallback file gitignored, never in the DB; issuance returns `503 signing_unconfigured` when unconfigured, verification never needs the private key.
 3. **Dev personas** (optional for demos). Whether to ship a seeded set of dev accounts through Better Auth for demos. Default: yes, dev-only, never in a production build.
 
 ## 3. IA map
@@ -108,29 +108,44 @@ previous gate is met.
   the standalone prototype's superior kernel logic is at `docs/design/workspace-kernel-distillation.md`
   (its obligation/execution axes need their own ontology review — do not fold them in silently).
 
-### Phase 3 — Studio publishes, Operate enforces
-- A published definition (workflow, authority rule, evidence standard) becomes the rule Operate
-  enforces on an undertaking. Unpublished definitions cannot be bound.
-- Gate: a test that an undertaking bound to an unpublished definition is refused.
+### Phase 3 — Studio publishes, Operate enforces (IMPLEMENTED, compressed)
+- Executable policy lives in data and Operate enforces it: command gates with reasons
+  (`workActions()` → `{ allowed, reason }`, single source in `libs/domain`), and the
+  `evidence_required` guard set by a managing role (`PATCH …/evidence-required`, audited) is
+  enforced server-side on report submission (409 `evidence_guard` with the refusal audited).
+- Full workflow-as-data (versioned definitions, pinning, simulation) remains `PLANNED` —
+  distillation item 4, needs its own decision.
 
-### Phase 4 — Field mode (offline outbox and conflicts) — requires an ADR
-- Offline writes need an outbox and a conflict queue. Offline sync is forbidden without a decision
-  (B14 point 7). This phase does not start until an ADR is accepted.
-- Gate: an offline submit reconciles on reconnect; conflicts are shown, not silently merged.
+### Phase 4 — Field mode (offline outbox and conflicts) (IMPLEMENTED)
+- B17 accepted (`docs/decisions/B17-offline-field-sync.md`): bi-temporal capture
+  (`observed_at`/`synced_at`/`device_id`, verbatim `device_summary`), batch
+  `POST /api/undertakings/:id/field-sync` with per-item `synced | conflict | duplicate`,
+  conflicts flagged (never merged), explicit managing-role resolution
+  (`adopt_field`/`adopt_server` + required note, audited), idempotent replay, closed work
+  refuses sync.
+- Client offline outbox (device-local queueing) is a device concern, `PLANNED`.
 
-### Phase 5 — Governed intelligence — requires an ADR
-- Deterministic matching and forecasting first. Any AI runtime needs an ADR. Every answer cites
-  record IDs and states its evidence label. No answer is shown without its sources.
-- Gate: a test that an answer with no cited sources is refused.
+### Phase 5 — Governed intelligence (IMPLEMENTED, rule-based)
+- `GET /api/intelligence`: deterministic findings (disputed, contradictions, unreviewed >24h,
+  closed-never-assessed) derived only from records the caller may read, every finding citing
+  `undertakingId`/`reportId`, response carrying `generatedAt` + `provenanceHash`, one audited
+  query event, hard cap 10. No AI runtime involved, so no ADR was required; any future model
+  runtime still needs one.
 
-### Phase 6 — Connect: portals, outbox, evidence bundles, verifier
-- Outbox and webhooks for external partners; evidence bundles signed with keys whose custody is
-  decided (§2.4); a verifier that recomputes hashes and checks signatures.
-- Gate: a bundle verifies offline with the public key; a tampered bundle fails.
+### Phase 6 — Connect: evidence bundles, verifier (IMPLEMENTED), portals/outbox (`PLANNED`)
+- B16 accepted (`docs/decisions/B16-signing-key-custody.md`): env-held `APT_SIGNING_KEY_PEM`,
+  dev fallback file gitignored, never in the DB.
+- VC 2.0 bundle export (managing role, 503 when unconfigured) and a verifier that returns three
+  separate dimensions — `cryptographicIntegrity`, `issuerKnown`, `factualStanding` — plus the
+  audit log is now hash-chained (`seq`/`prev_log_hash`/`entry_hash`, all inserts via
+  `appendAudit`, legacy rows chained by backfill).
+- Tampered bundle fails integrity (regression-tested). Partner portals and webhook outbox remain
+  `PLANNED` (prototype distillation item 10).
 
-### Phase 7 — Domain pack seed and five workflows end to end
-- Seed a domain pack through the Studio definitions and run the five vertical workflows end to end.
-- Gate: each workflow passes the API suites and one browser journey.
+### Phase 7 — Domain pack seed and five workflows end to end (`PLANNED`)
+- Compressed pass covered the kernel capabilities (gates, evidence, chain, VC, intelligence,
+  field sync) across the existing undertaking journey; the five vertical workflows seeded
+  through Studio definitions remain the open build-out.
 
 ## 7. What "sublime, beyond Palantir and tron.network" must mean here
 

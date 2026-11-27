@@ -28,15 +28,26 @@ export interface WorkPosition {
   pendingOfferId: string | null;
 }
 
+/** A derived command gate: `allowed` plus the reason it is blocked, or null. */
+export interface WorkActionGate {
+  allowed: boolean;
+  /** Terse operational reason, present only when blocked. Never a lecture. */
+  reason: string | null;
+}
+
+const ok: WorkActionGate = { allowed: true, reason: null };
+const gate = (allowed: boolean, reason: string): WorkActionGate =>
+  allowed ? ok : { allowed: false, reason };
+
 export interface WorkActions {
-  canPostWork: boolean;
-  canTriageInterests: boolean;
-  canIssueOffer: boolean;
-  canClose: boolean;
-  canRegisterInterest: boolean;
-  canAcceptPendingOffer: boolean;
-  canReport: boolean;
-  canReflect: boolean;
+  canPostWork: WorkActionGate;
+  canTriageInterests: WorkActionGate;
+  canIssueOffer: WorkActionGate;
+  canClose: WorkActionGate;
+  canRegisterInterest: WorkActionGate;
+  canAcceptPendingOffer: WorkActionGate;
+  canReport: WorkActionGate;
+  canReflect: WorkActionGate;
 }
 
 /**
@@ -48,14 +59,14 @@ export function workActions(position: WorkPosition): WorkActions {
   const open = position.status === 'open';
   const live = position.status !== 'closed';
   return {
-    canPostWork: managing,
-    canTriageInterests: managing && live,
-    canIssueOffer: managing && live,
-    canClose: managing && live,
-    canRegisterInterest: !managing && open && !position.hasInterest && !position.isParticipant,
-    canAcceptPendingOffer: !managing && live && Boolean(position.pendingOfferId) && !position.isParticipant,
-    canReport: position.isParticipant && live,
-    canReflect: position.isParticipant && position.status === 'closed',
+    canPostWork: gate(managing, 'Requires a managing organization role'),
+    canTriageInterests: gate(managing && live, managing ? 'Work is closed' : 'Requires a managing organization role'),
+    canIssueOffer: gate(managing && live, managing ? 'Work is closed' : 'Requires a managing organization role'),
+    canClose: gate(managing && live, managing ? 'Already closed' : 'Requires a managing organization role'),
+    canRegisterInterest: gate(!managing && open && !position.hasInterest && !position.isParticipant, open ? 'Interest already recorded' : 'Work is closed to new interest'),
+    canAcceptPendingOffer: gate(!managing && live && Boolean(position.pendingOfferId) && !position.isParticipant, position.pendingOfferId ? (position.isParticipant ? 'Already a participant' : 'Work is closed') : 'No pending offer'),
+    canReport: gate(position.isParticipant && live, position.isParticipant ? 'Work is closed' : 'Participants only'),
+    canReflect: gate(position.isParticipant && position.status === 'closed', position.isParticipant ? 'Available after close' : 'Participants only'),
   };
 }
 

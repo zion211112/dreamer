@@ -8,15 +8,31 @@ export interface WorkspaceOrganization {
   role: string;
 }
 
+/** Derived command gate: allowed plus the terse reason it is blocked. */
+export interface WorkActionGate {
+  allowed: boolean;
+  reason: string | null;
+}
+
 export interface WorkActions {
-  canPostWork: boolean;
-  canTriageInterests: boolean;
-  canIssueOffer: boolean;
-  canClose: boolean;
-  canRegisterInterest: boolean;
-  canAcceptPendingOffer: boolean;
-  canReport: boolean;
-  canReflect: boolean;
+  canPostWork: WorkActionGate;
+  canTriageInterests: WorkActionGate;
+  canIssueOffer: WorkActionGate;
+  canClose: WorkActionGate;
+  canRegisterInterest: WorkActionGate;
+  canAcceptPendingOffer: WorkActionGate;
+  canReport: WorkActionGate;
+  canReflect: WorkActionGate;
+}
+
+/** File-less evidence attached to a delivery report. */
+export interface ReportArtifact {
+  id: string;
+  label: string;
+  kind: string;
+  summary: string;
+  sha256: string;
+  capturedAt: string;
 }
 
 export interface WorkspaceUndertaking {
@@ -94,6 +110,7 @@ export interface UndertakingDetail {
   scope: string;
   status: UndertakingStatus;
   maturity: string;
+  evidenceRequired: number;
   createdAt: string;
   createdByPersonId: string;
   createdByName: string;
@@ -111,7 +128,7 @@ export interface UndertakingDetail {
   interests: Array<{ id: string; personId: string; personName: string; message: string; createdAt: string; declined: boolean }>;
   offers: Array<{ id: string; offeredToPersonId: string; offeredToPersonName: string; issuedByName: string; proposal: string; status: 'pending' | 'accepted' | 'declined'; createdAt: string; decidedAt: string | null }>;
   participants: Array<{ personId: string; name: string; joinedAt: string }>;
-  reports: Array<{ id: string; authorPersonId: string; authorName: string; report: string; standing: string; hashAnchor: string | null; createdAt: string; review: UndertakingReview | null }>;
+  reports: Array<{ id: string; authorPersonId: string; authorName: string; report: string; standing: string; hashAnchor: string | null; contradictsReportId: string | null; artifacts: ReportArtifact[]; createdAt: string; review: UndertakingReview | null }>;
   events: Array<{ id: string; actorName: string; action: string; subjectType: string; subjectId: string; occurredAt: string }>;
 }
 
@@ -129,6 +146,27 @@ export interface WorkspaceEvent {
 export interface WorkspaceNetwork {
   organizations: WorkspaceOrganization[];
   members: Array<{ id: string; name: string; organizationId: string; organizationName: string; role: string }>;
+}
+
+export interface IntelligenceFinding {
+  title: string;
+  severity: string;
+  citations: Array<{ undertakingId: string; reportId: string | null }>;
+  suggestedAction: string;
+}
+
+export interface IntelligenceFeed {
+  generatedAt: string;
+  provenanceHash: string;
+  findings: IntelligenceFinding[];
+}
+
+export interface VcVerification {
+  cryptographicIntegrity: boolean | string;
+  issuerKnown: boolean | string;
+  factualStanding: boolean | string;
+  warnings: string[];
+  summary: string;
 }
 
 export type StudioObjectTypeId = 'organization' | 'undertaking' | 'person' | 'interest' | 'offer' | 'report' | 'review' | 'event';

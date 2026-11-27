@@ -4,7 +4,8 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { fromNodeHeaders } from 'better-auth/node';
 import { auth } from '../auth';
 import { db } from '../db/client';
-import { aptPersons, auditEvents, organizationMemberships, organizations, participantReflections, undertakingInterests, undertakingOffers, undertakingParticipants, undertakings, workReports, workReviews, user } from '../db/schema';
+import { appendAudit } from '../audit-chain';
+import { aptPersons, auditEvents, organizationMemberships, organizations, participantReflections, undertakingInterests, undertakingOffers, undertakingParticipants, undertakings, workReportArtifacts, workReports, workReviews, user } from '../db/schema';
 import { withOrganizationAuthorization } from '../authorization';
 import { isManagingRole, statusAfterClose, workActions, type OrganizationRole, type UndertakingStatus } from '../../../libs/domain/src/undertaking-policy';
 import { participantReflectionInputSchema } from '../../../libs/domain/src/participant-reflection';
@@ -248,6 +249,7 @@ export function createWorkbenchRouter(): Router {
       scope: undertakings.scope,
       status: undertakings.status,
       maturity: undertakings.maturity,
+      evidenceRequired: undertakings.evidenceRequired,
       createdAt: undertakings.createdAt,
       createdByPersonId: undertakings.createdByPersonId,
       createdByName: aptPersons.displayName,
@@ -308,10 +310,12 @@ export function createWorkbenchRouter(): Router {
       .from(undertakingParticipants).innerJoin(aptPersons, eq(aptPersons.id, undertakingParticipants.personId))
       .where(eq(undertakingParticipants.undertakingId, record.id)).orderBy(undertakingParticipants.joinedAt) : [];
 
-    const reports = isMember || isParticipant ? await db.select({ id: workReports.id, authorPersonId: workReports.authorPersonId, authorName: aptPersons.displayName, report: workReports.report, standing: workReports.standing, hashAnchor: workReports.hashAnchor, createdAt: workReports.createdAt })
+    const reports = isMember || isParticipant ? await db.select({ id: workReports.id, authorPersonId: workReports.authorPersonId, authorName: aptPersons.displayName, report: workReports.report, standing: workReports.standing, contradictsReportId: workReports.contradictsReportId, hashAnchor: workReports.hashAnchor, createdAt: workReports.createdAt })
       .from(workReports).innerJoin(aptPersons, eq(aptPersons.id, workReports.authorPersonId))
       .where(eq(workReports.undertakingId, record.id)).orderBy(desc(workReports.createdAt)) : [];
     const reportIds = reports.map((report) => report.id);
+    const artifacts = reportIds.length ? await db.select({ id: workReportArtifacts.id, reportId: workReportArtifacts.reportId, label: workReportArtifacts.label, kind: workReportArtifacts.kind, summary: workReportArtifacts.summary, sha256: workReportArtifacts.sha256, capturedAt: workReportArtifacts.capturedAt })
+      .from(workReportArtifacts).where(inArray(workReportArtifacts.reportId, reportIds)).orderBy(workReportArtifacts.capturedAt) : [];
     const reviews = reportIds.length ? await db.select({ id: workReviews.id, reportId: workReviews.reportId, reviewerName: aptPersons.displayName, decision: workReviews.decision, rationale: workReviews.rationale, createdAt: workReviews.createdAt })
       .from(workReviews).innerJoin(aptPersons, eq(aptPersons.id, workReviews.reviewerPersonId))
       .where(inArray(workReviews.reportId, reportIds)) : [];
@@ -365,7 +369,11 @@ export function createWorkbenchRouter(): Router {
         interests,
         offers,
         participants,
-        reports: reports.map((report) => ({ ...report, review: reviews.find((review) => review.reportId === report.id) ?? null })),
+        reports: reports.map((report) => ({
+          ...report,
+          review: reviews.find((review) => review.reportId === report.id) ?? null,
+          artifacts: artifacts.filter((artifact) => artifact.reportId === report.id).map(({ reportId: _reportId, ...artifact }) => ({ ...artifact, capturedAt: artifact.capturedAt.toISOString() })),
+        })),
         events,
       },
     });
@@ -413,7 +421,7 @@ export function createWorkbenchRouter(): Router {
           version: nextVersion,
         }).onConflictDoNothing().returning();
         if (!created) return { kind: 'stale' as const };
-        await tx.insert(auditEvents).values({
+        await appendAudit(tx, {
           organizationId: participation.organizationId,
           actorPersonId: person.id,
           action: latest ? 'undertaking.reflection_revised' : 'undertaking.reflection_submitted',
@@ -458,13 +466,34 @@ export function createWorkbenchRouter(): Router {
       const next = statusAfterClose(record.status as UndertakingStatus);
       if (!next) return { kind: 'already_closed' as const };
       await tx.update(undertakings).set({ status: next }).where(eq(undertakings.id, record.id));
-      await tx.insert(auditEvents).values({ organizationId: membership.organizationId, actorPersonId: membership.personId, action: 'undertaking.closed', subjectType: 'undertaking', subjectId: record.id });
+      await appendAudit(tx, { organizationId: membership.organizationId, actorPersonId: membership.personId, action: 'undertaking.closed', subjectType: 'undertaking', subjectId: record.id });
       return { kind: 'closed' as const };
     });
     if (!result.authorized) return res.status(403).json({ error: 'forbidden' });
     if (result.value.kind === 'not_found') return res.status(404).json({ error: 'undertaking_not_found' });
     if (result.value.kind === 'already_closed') return res.status(409).json({ error: 'undertaking_already_closed' });
     return res.json({ data: { status: 'closed' } });
+  });
+
+  /** Workflow guard as data: managing roles set the minimum evidence per report. */
+  router.patch('/organizations/:organizationId/undertakings/:undertakingId/evidence-required', async (req, res) => {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+    if (!session) return res.status(401).json({ error: 'unauthenticated' });
+    const { value } = req.body as { value?: unknown };
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 10) return res.status(400).json({ error: 'invalid_evidence_required' });
+    const result = await withOrganizationAuthorization(session.user.id, req.params['organizationId'], 'undertaking:decide', async (tx, membership) => {
+      const [record] = await tx.select({ id: undertakings.id, evidenceRequired: undertakings.evidenceRequired }).from(undertakings)
+        .where(and(eq(undertakings.id, req.params['undertakingId']), eq(undertakings.organizationId, membership.organizationId))).limit(1);
+      if (!record) return { kind: 'not_found' as const };
+      if (record.evidenceRequired !== value) {
+        await tx.update(undertakings).set({ evidenceRequired: value }).where(eq(undertakings.id, record.id));
+        await appendAudit(tx, { organizationId: membership.organizationId, actorPersonId: membership.personId, action: 'undertaking.evidence_required_set', subjectType: 'undertaking', subjectId: record.id, details: { from: record.evidenceRequired, to: value } });
+      }
+      return { kind: 'set' as const, value };
+    });
+    if (!result.authorized) return res.status(403).json({ error: 'forbidden' });
+    if (result.value.kind === 'not_found') return res.status(404).json({ error: 'undertaking_not_found' });
+    return res.json({ data: { evidenceRequired: result.value.value } });
   });
 
   /**
@@ -487,7 +516,7 @@ export function createWorkbenchRouter(): Router {
       if (offer) return { kind: 'offer_exists' as const };
       const [already] = await tx.select({ id: auditEvents.id }).from(auditEvents).where(and(eq(auditEvents.action, 'undertaking.interest_declined'), eq(auditEvents.subjectId, interest.id))).limit(1);
       if (already) return { kind: 'already_declined' as const };
-      await tx.insert(auditEvents).values({ organizationId: membership.organizationId, actorPersonId: membership.personId, action: 'undertaking.interest_declined', subjectType: 'interest', subjectId: interest.id });
+      await appendAudit(tx, { organizationId: membership.organizationId, actorPersonId: membership.personId, action: 'undertaking.interest_declined', subjectType: 'interest', subjectId: interest.id });
       return { kind: 'declined' as const };
     });
     if (!result.authorized) return res.status(403).json({ error: 'forbidden' });
@@ -524,7 +553,7 @@ export function createWorkbenchRouter(): Router {
         grantedByPersonId: membership.personId,
       }).onConflictDoNothing().returning();
       if (!created) return { kind: 'exists' as const };
-      await tx.insert(auditEvents).values({ organizationId: membership.organizationId, actorPersonId: membership.personId, action: 'organization.member_added', subjectType: 'person', subjectId: person.id });
+      await appendAudit(tx, { organizationId: membership.organizationId, actorPersonId: membership.personId, action: 'organization.member_added', subjectType: 'person', subjectId: person.id });
       return { kind: 'created' as const, data: { personId: person.id, name: person.name, role: created.role } };
     });
     if (!result.authorized) return res.status(403).json({ error: 'forbidden' });

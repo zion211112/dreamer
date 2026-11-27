@@ -92,8 +92,8 @@ assert.equal(duplicate.status, 409, 'duplicate interest does not create another 
 const commissionView = await commissioner.request(`/api/undertakings/${undertakingId}`, { expected: 200 });
 assert.equal(commissionView.data.interests.length, 1, 'commissioner can inspect the participant interest');
 assert.ok(commissionView.data.interests[0].personName, 'the organization sees who applied, not an opaque id');
-assert.equal(commissionView.data.actions.canIssueOffer, true, 'manager may issue an offer');
-assert.equal(commissionView.data.actions.canClose, true, 'manager may close the undertaking');
+assert.equal(commissionView.data.actions.canIssueOffer.allowed, true, 'manager may issue an offer');
+assert.equal(commissionView.data.actions.canClose.allowed, true, 'manager may close the undertaking');
 const workbenchAfterInterest = await commissioner.request('/api/workbench', { expected: 200 });
 assert.equal(workbenchAfterInterest.data.counts.needsYou, 1, 'the pending interest appears in Needs you');
 assert.equal(workbenchAfterInterest.data.needsYou[0].kind, 'interest');
@@ -117,14 +117,14 @@ const participantDetail = await participant.request(`/api/undertakings/${underta
 assert.equal(participantDetail.data.status, 'active', 'acceptance moves the undertaking into delivery');
 assert.equal(participantDetail.data.position.isParticipant, true);
 assert.equal(participantDetail.data.position.pendingOffer, null);
-assert.equal(participantDetail.data.actions.canReport, true, 'accepted participant may report delivery');
+assert.equal(participantDetail.data.actions.canReport.allowed, true, 'accepted participant may report delivery');
 // Four-axis state (docs/design/undertaking-state-axes.md): acceptance is a
 // recorded lifecycle event that also makes the work real.
 assert.equal(participantDetail.data.maturity, 'prototype', 'acceptance advances maturity planned -> prototype');
 assert.ok(participantDetail.data.events.some((event) => event.action === 'undertaking.maturity_advanced'), 'the maturity advance is appended to the audit trail');
 assert.equal(participantDetail.data.participants[0].name, participantDetail.data.position.role === null ? participantDetail.data.participants[0].name : '', 'participant roster carries a human name');
 const managerDetail = await commissioner.request(`/api/undertakings/${undertakingId}`, { expected: 200 });
-assert.equal(managerDetail.data.actions.canClose, true);
+assert.equal(managerDetail.data.actions.canClose.allowed, true);
 assert.equal(managerDetail.data.offers.length, 1);
 const workbenchAfterAccept = await commissioner.request('/api/workbench', { expected: 200 });
 assert.equal(workbenchAfterAccept.data.counts.needsYou, 0, 'an interest with an offer leaves the triage queue');
@@ -210,6 +210,42 @@ assert.equal(memberSelfReview.error, 'author_cannot_review_own_report', 'the mem
 const deniedView = await commissioner.request(`/api/undertakings/${undertakingId}`, { expected: 200 });
 assert.ok(deniedView.data.events.some((event) => event.action === 'undertaking.review_denied_self_review'), 'the refused self-review is itself on the audit record');
 
+// Offline field capture (B17): bi-temporal sync, explicit conflict
+// adjudication, device capture retained, closed work accepts no sync.
+const fieldSync = await participant.request(`/api/undertakings/${undertakingId}/field-sync`, {
+  method: 'POST', body: { items: [
+    { workPackageTitle: 'Trenching', summary: 'Excavated 35m conduit trench on site.', observedAt: '2026-11-27T07:10:00.000Z', deviceId: 'dev-1' },
+  ] }, expected: 200,
+});
+assert.equal(fieldSync.data.results[0].status, 'synced', 'an offline field item lands on sync');
+const fieldDup = await participant.request(`/api/undertakings/${undertakingId}/field-sync`, {
+  method: 'POST', body: { items: [
+    { workPackageTitle: 'Trenching', summary: 'Excavated 35m conduit trench on site.', observedAt: '2026-11-27T07:10:00.000Z', deviceId: 'dev-1' },
+  ] }, expected: 200,
+});
+assert.equal(fieldDup.data.results[0].status, 'duplicate', 'a replayed offline item is an idempotent no-op');
+const fieldConflict = await participant.request(`/api/undertakings/${undertakingId}/field-sync`, {
+  method: 'POST', body: { items: [
+    { workPackageTitle: 'Trenching', summary: 'Offline capture from a second device covering the same package.', observedAt: '2026-11-27T06:00:00.000Z', deviceId: 'dev-2' },
+  ] }, expected: 200,
+});
+assert.equal(fieldConflict.data.results[0].status, 'conflict', 'a same-package capture from another device conflicts, not merges');
+const pendingConflicts = await commissioner.request(`/api/organizations/${organizationId}/field-activities/pending`, { expected: 200 });
+assert.equal(pendingConflicts.data.conflicts.length, 1, 'the conflict lands in the managing-role adjudication queue');
+const conflictActivityId = pendingConflicts.data.conflicts[0].id;
+const unresolvedAgain = await commissioner.request(`/api/organizations/${organizationId}/field-activities/${conflictActivityId}/resolve`, {
+  method: 'POST', body: { choice: 'adopt_field', note: 'Device capture is the authoritative account.' }, expected: 200,
+});
+assert.equal(unresolvedAgain.data.resolved, true);
+const resolveTwice = await commissioner.request(`/api/organizations/${organizationId}/field-activities/${conflictActivityId}/resolve`, {
+  method: 'POST', body: { choice: 'adopt_field', note: 'Second resolution must be refused.' },
+});
+assert.equal(resolveTwice.status, 409, 'a conflict is adjudicated once');
+const outsiderSync = await unrelated.request(`/api/undertakings/${undertakingId}/field-sync`, {
+  method: 'POST', body: { items: [{ workPackageTitle: 'X', summary: 'Forged capture.', observedAt: '2026-11-27T06:00:00.000Z', deviceId: 'dev-9' }] },
+});
+assert.equal(outsiderSync.status, 403, 'field sync requires accepted participation');
+
 const triageWork = await commissioner.request(`/api/organizations/${organizationId}/undertakings`, {
   method: 'POST', body: { title: `Triage undertaking ${suffix}`, scope: 'A second scope used to exercise interest triage.' }, expected: 201,
 });
@@ -249,11 +285,15 @@ const lateReview = await commissioner.request(`/api/organizations/${organization
   method: 'POST', body: { decision: 'accepted', rationale: 'Review after close must be refused.' },
 });
 assert.equal(lateReview.status, 409, 'a closed undertaking accepts no new review');
+const lateSync = await participant.request(`/api/undertakings/${undertakingId}/field-sync`, {
+  method: 'POST', body: { items: [{ workPackageTitle: 'Trenching', summary: 'After close.', observedAt: '2026-11-27T07:30:00.000Z', deviceId: 'dev-1' }] },
+});
+assert.equal(lateSync.status, 409, 'a closed undertaking accepts no field sync');
 const closedDetail = await participant.request(`/api/undertakings/${undertakingId}`, { expected: 200 });
 assert.equal(closedDetail.data.status, 'closed');
-assert.equal(closedDetail.data.actions.canReport, false, 'a closed undertaking offers no delivery action');
+assert.equal(closedDetail.data.actions.canReport.allowed, false, 'a closed undertaking offers no delivery action');
 assert.equal(closedDetail.data.position.isParticipant, true, 'history remains readable after close');
-assert.equal(closedDetail.data.actions.canReflect, true, 'a closed participant may write a reflection');
+assert.equal(closedDetail.data.actions.canReflect.allowed, true, 'a closed participant may write a reflection');
 const invalidFinancialNarrative = await participant.request(`/api/undertakings/${undertakingId}/reflection`, {
   method: 'POST', body: { learning: 'A lesson.', localValue: 'A value.', financialRecordAssessment: 'uncertain', financialRecordRationale: 'Use bank account details.', expectedVersion: 0 },
 });
@@ -332,9 +372,130 @@ const participantAdds = await participant.request(`/api/organizations/${organiza
 assert.equal(participantAdds.status, 403, 'a non-member cannot add members');
 const colleagueView = await unrelated.request(`/api/undertakings/${undertakingId}`, { expected: 200 });
 assert.equal(colleagueView.data.status, 'closed', 'a new manager can read the organization’s closed work');
-assert.equal(colleagueView.data.actions.canClose, false);
+assert.equal(colleagueView.data.actions.canClose.allowed, false);
 const colleagueWorkbench = await unrelated.request('/api/workbench', { expected: 200 });
 assert.ok(colleagueWorkbench.data.organizations.some((row) => row.id === organizationId && row.role === 'manager'), 'the new role appears in the colleague’s workbench');
+
+// Phases 4/5/6/7: evidence guard, artifacts, contradictions, VC export/verify, intelligence, audit chain.
+const outsider = new Account();
+await outsider.register(`outsider-${suffix}@example.test`, 'Etta Outsider');
+const anonymous = new Account();
+
+const guardWork = await commissioner.request(`/api/organizations/${organizationId}/undertakings`, {
+  method: 'POST', body: { title: `Evidence-guard undertaking ${suffix}`, scope: 'A scope that demands artifacts before reports are accepted.' }, expected: 201,
+});
+const guardId = guardWork.data.id;
+const guardSet = await commissioner.request(`/api/organizations/${organizationId}/undertakings/${guardId}/evidence-required`, {
+  method: 'PATCH', body: { value: 1 }, expected: 200,
+});
+assert.equal(guardSet.data.evidenceRequired, 1, 'managing role sets the evidence requirement');
+const invalidGuardValue = await commissioner.request(`/api/organizations/${organizationId}/undertakings/${guardId}/evidence-required`, {
+  method: 'PATCH', body: { value: 11 },
+});
+assert.equal(invalidGuardValue.status, 400, 'the evidence requirement is bounded 0..10');
+const lateGuardPatch = await observer.request(`/api/organizations/${organizationId}/undertakings/${guardId}/evidence-required`, {
+  method: 'PATCH', body: { value: 2 },
+});
+assert.equal(lateGuardPatch.status, 403, 'a non-managing organization role cannot set the evidence requirement');
+
+const guardInterest = await outsider.request(`/api/undertakings/${guardId}/interests`, {
+  method: 'POST', body: { message: 'I can deliver this scope with evidence.' }, expected: 201,
+});
+const guardOffer = await commissioner.request(`/api/organizations/${organizationId}/undertakings/${guardId}/offers`, {
+  method: 'POST', body: { interestId: guardInterest.data.id, proposal: 'Deliver with receipts.' }, expected: 201,
+});
+await outsider.request(`/api/undertaking-offers/${guardOffer.data.id}/decision`, {
+  method: 'POST', body: { decision: 'accepted' }, expected: 200,
+});
+
+const guardBlocked = await outsider.request(`/api/undertakings/${guardId}/reports`, {
+  method: 'POST', body: { report: 'Report with no evidence attached.' },
+});
+assert.equal(guardBlocked.status, 409, 'the evidence guard refuses artifact-less reports while required');
+assert.equal(guardBlocked.error, 'evidence_guard', 'the refusal names the evidence guard');
+assert.deepEqual(guardBlocked.payload.detail, { required: 1, provided: 0 }, 'the refusal reports required and provided counts');
+const guarded = await outsider.request(`/api/undertakings/${guardId}/reports`, {
+  method: 'POST',
+  body: {
+    report: 'Delivery account supported by a receipt.',
+    artifacts: [{ label: 'Print run receipt', summary: 'Receipt covering the bounded print run.', kind: 'receipt' }],
+  },
+  expected: 201,
+});
+const guardedArtifact = guarded.data.artifacts[0];
+assert.match(guardedArtifact.sha256, /^[0-9a-f]{64}$/, 'a report artifact carries its server-computed SHA-256');
+const artifactCanonical = `"capturedAt":${JSON.stringify(new Date(guardedArtifact.capturedAt).toISOString())},"kind":${JSON.stringify(guardedArtifact.kind)},"label":${JSON.stringify(guardedArtifact.label)},"summary":${JSON.stringify(guardedArtifact.summary)}`;
+assert.equal(createHash('sha256').update(`{${artifactCanonical}}`, 'utf8').digest('hex'), guardedArtifact.sha256, 'the artifact hash recomputes from the visible artifact content');
+const guardDetail = await commissioner.request(`/api/undertakings/${guardId}`, { expected: 200 });
+assert.equal(guardDetail.data.evidenceRequired, 1, 'undertaking detail carries the evidence requirement');
+assert.equal(guardDetail.data.reports.find((row) => row.id === guarded.data.id).artifacts.length, 1, 'artifacts are readable on the report detail');
+assert.ok(guardDetail.data.events.some((event) => event.action === 'undertaking.report_refused_evidence_guard'), 'the evidence-guard refusal is itself audited');
+await commissioner.request(`/api/organizations/${organizationId}/undertakings/${guardId}/evidence-required`, {
+  method: 'PATCH', body: { value: 0 }, expected: 200,
+});
+const unguarded = await outsider.request(`/api/undertakings/${guardId}/reports`, {
+  method: 'POST', body: { report: 'Report without artifacts now that the guard is off.' }, expected: 201,
+});
+assert.equal(unguarded.status, 201, 'a zero evidence requirement accepts artifact-less reports');
+
+const contradiction = await outsider.request(`/api/undertakings/${guardId}/reports`, {
+  method: 'POST',
+  body: {
+    report: 'Contrary account: the receipt covers a different print run.',
+    contradictsReportId: guarded.data.id,
+    artifacts: [{ label: 'Contrary note', summary: 'Second-hand account from the print operator.', kind: 'community_account' }],
+  },
+  expected: 201,
+});
+assert.equal(contradiction.data.contradictsReportId, guarded.data.id, 'a contradictory report stores the report it contests');
+const crossUndertakingContradiction = await outsider.request(`/api/undertakings/${guardId}/reports`, {
+  method: 'POST',
+  body: {
+    report: 'Contrary account pointing outside this undertaking.',
+    contradictsReportId: report.data.id,
+    artifacts: [{ label: 'Note', summary: 'Cross-scope contradiction attempt.', kind: 'other' }],
+  },
+});
+assert.equal(crossUndertakingContradiction.status, 400, 'a contradiction must reference a report of the same undertaking');
+const contradictionDetail = await commissioner.request(`/api/undertakings/${guardId}`, { expected: 200 });
+assert.ok(contradictionDetail.data.events.some((event) => event.action === 'undertaking.contradiction_filed'), 'a contradiction filing is audited');
+
+const vcBundle = await commissioner.request(`/api/organizations/${organizationId}/reports/${guarded.data.id}/vc`, { expected: 200 });
+assert.match(vcBundle.data.payloadHash, /^[0-9a-f]{64}$/, 'the VC bundle carries its payload hash');
+assert.equal(vcBundle.data.proof.type, 'Ed25519Signature2020', 'the VC proof is an Ed25519 signature');
+assert.equal(vcBundle.data.credentialSubject.artifacts.length, 1, 'the VC carries the report artifacts');
+const vcVerify = await participant.request('/api/vc/verify', { method: 'POST', body: { bundle: vcBundle.data }, expected: 200 });
+assert.equal(vcVerify.data.cryptographicIntegrity, true, 'a genuine bundle verifies cryptographically');
+assert.equal(vcVerify.data.issuerKnown, true, 'the issuer is a known organization');
+assert.equal(vcVerify.data.factualStanding, 'reported', 'the factual standing dimension reports the standing');
+const tamperedBundle = JSON.parse(JSON.stringify(vcBundle.data));
+tamperedBundle.credentialSubject.report = `${tamperedBundle.credentialSubject.report} Tampered.`;
+const tamperedVerify = await participant.request('/api/vc/verify', { method: 'POST', body: { bundle: tamperedBundle }, expected: 200 });
+assert.equal(tamperedVerify.data.cryptographicIntegrity, false, 'a tampered bundle fails cryptographic integrity');
+const outsiderVc = await observer.request(`/api/organizations/${organizationId}/reports/${guarded.data.id}/vc`);
+assert.equal(outsiderVc.status, 403, 'only a managing organization role may export a VC');
+
+const intelligence = await commissioner.request('/api/intelligence', { expected: 200 });
+assert.ok(Array.isArray(intelligence.data.findings), 'intelligence returns a findings array');
+assert.match(intelligence.data.provenanceHash, /^[0-9a-f]{64}$/, 'intelligence carries a provenance hash');
+assert.ok(intelligence.data.findings.length <= 10, 'findings are capped at ten');
+assert.ok(intelligence.data.findings.every((finding) => finding.title && finding.severity && finding.citations.length && finding.suggestedAction), 'every finding is citable and actionable');
+assert.ok(intelligence.data.findings.some((finding) => finding.severity === 'contested' && finding.citations.some((citation) => citation.reportId === disputedReport.data.id)), 'a disputed report appears as a contested finding');
+assert.ok(intelligence.data.findings.some((finding) => finding.severity === 'contested' && finding.citations.some((citation) => citation.reportId === contradiction.data.id)), 'a filed contradiction appears as a contested finding');
+const outsiderIntelligence = await outsider.request('/api/intelligence', { expected: 200 });
+assert.equal(outsiderIntelligence.data.findings.some((finding) => finding.citations.some((citation) => citation.reportId === disputedReport.data.id)), false, 'intelligence derives only from records the caller may read');
+const anonymousIntelligence = await anonymous.request('/api/intelligence');
+assert.equal(anonymousIntelligence.status, 401, 'intelligence requires an authenticated session');
+
+const chainRecords = await commissioner.request('/api/records', { expected: 200 });
+const recentEvents = chainRecords.data.events.slice(0, 5);
+assert.ok(recentEvents.length >= 5, 'the caller can read recent audit activity');
+for (const event of recentEvents) {
+  assert.match(event.entryHash, /^[0-9a-f]{64}$/, 'recent audit events carry a chained entry hash');
+  assert.ok(event.seq !== null && event.seq !== undefined, 'recent audit events are sequenced');
+  assert.match(event.prevLogHash, /^[0-9a-f]{64}$/, 'recent audit events link to the previous entry');
+  assert.match(event.payloadHash, /^[0-9a-f]{64}$/, 'recent audit events hash their payload');
+}
 
 console.log(JSON.stringify({
   result: 'PASS',
@@ -357,6 +518,12 @@ console.log(JSON.stringify({
     'ordinary members cannot see reflection activity through Records, Studio query, or Studio graph',
     'owner adds a colleague as manager; duplicate and outsider additions are refused',
     'the colleague can then read closed work and sees the recorded role',
+    'evidence guard: managing role sets 0..10, non-manager refused, artifact-less report refused with counts',
+    'report artifacts carry server-computed SHA-256 that recomputes from visible content',
+    'contradictory report stores the contested report id and the filing is audited',
+    'VC export roundtrip verifies; tampered bundle fails cryptographic integrity',
+    'intelligence returns capped, citable findings from authorized records only',
+    'recent audit events carry seq, prevLogHash, payloadHash, entryHash',
   ],
   undertakingId,
 }, null, 2));

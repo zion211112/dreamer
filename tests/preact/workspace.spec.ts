@@ -10,10 +10,20 @@ const network = {
   organizations: [organization],
   members: [{ id: 'person-2', name: 'Amina Builder', organizationId: 'org-1', organizationName: organization.name, role: 'member' }],
 };
+const gate = (allowed: boolean, reason: string | null = null) => ({ allowed, reason });
 const detail = {
-  ...undertaking, maturity: 'prototype', createdByPersonId: 'person-1', createdByName: 'Wanjiku',
+  ...undertaking, maturity: 'prototype', evidenceRequired: 0, createdByPersonId: 'person-1', createdByName: 'Wanjiku',
   position: { role: null, isMember: false, isParticipant: false, hasInterest: false, pendingOffer: null, canReview: false },
-  actions: { canPostWork: false, canTriageInterests: false, canIssueOffer: false, canClose: false, canRegisterInterest: true, canAcceptPendingOffer: false, canReport: false, canReflect: false },
+  actions: {
+    canPostWork: gate(false, 'Requires a managing organization role'),
+    canTriageInterests: gate(false, 'Requires a managing organization role'),
+    canIssueOffer: gate(false, 'Requires a managing organization role'),
+    canClose: gate(false, 'Requires a managing organization role'),
+    canRegisterInterest: gate(true),
+    canAcceptPendingOffer: gate(false, 'No pending offer'),
+    canReport: gate(false, 'Participants only'),
+    canReflect: gate(false, 'Participants only'),
+  },
   myReflection: null, reflections: [], interests: [], offers: [], participants: [], reports: [], events: [],
 };
 const workbench = {
@@ -28,6 +38,13 @@ const studioOverview = {
     id, label: id, plural: `${id}s`, description: '', hrefTemplate: null, properties: [], filterable: [],
   })),
 };
+const intelligence = {
+  generatedAt: '2026-11-27T09:00:00.000Z', provenanceHash: 'a1b2c3d4e5f6789012345678',
+  findings: [
+    { title: 'Report unreviewed for 5 days', severity: 'high', citations: [{ undertakingId: 'work-1', reportId: 'report-9' }], suggestedAction: 'Review the report or reassign.' },
+    { title: 'Interest pending triage', severity: 'low', citations: [{ undertakingId: 'work-1', reportId: null }], suggestedAction: 'Triage the interest.' },
+  ],
+};
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: {
@@ -41,6 +58,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/undertakings/work-1', (route) => route.fulfill({ json: { data: detail } }));
   await page.route('**/api/studio', (route) => route.fulfill({ json: { data: studioOverview } }));
   await page.route('**/api/studio/query', (route) => route.fulfill({ json: { data: { type: 'undertaking', total: 1, facets: [], objects: [] } } }));
+  await page.route('**/api/intelligence', (route) => route.fulfill({ json: { data: intelligence } }));
 });
 
 test('unauthenticated workspace redirects to sign-in and preserves its destination', async ({ page }) => {
@@ -48,19 +66,19 @@ test('unauthenticated workspace redirects to sign-in and preserves its destinati
   await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
   await page.goto('/workspace');
   await expect(page).toHaveURL(/\/sign-in\?redirect=%2Fworkspace$/);
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', level: 1 })).toBeVisible();
 });
 
 test('workspace destinations render authorized live-data shapes', async ({ page }) => {
   const checks: Array<[string, RegExp]> = [
     ['/workspace', /Your desk/],
-    ['/workspace/commons', /Open work, shared scope/],
-    ['/workspace/workbench', /Work that has someone accountable on both ends/],
-    ['/workspace/network/people', /People and institutions, in context/],
-    ['/workspace/records/canon', /What was recorded, when, and by whom/],
-    ['/workspace/records/annals', /What was recorded, when, and by whom/],
-    ['/workspace/records/roll', /What was recorded, when, and by whom/],
-    ['/workspace/reference', /Explore the record/],
+    ['/workspace/commons', /Open work/],
+    ['/workspace/workbench', /Workbench/],
+    ['/workspace/network/people', /Network/],
+    ['/workspace/records/canon', /Records/],
+    ['/workspace/records/annals', /Records/],
+    ['/workspace/records/roll', /Records/],
+    ['/workspace/studio', /Record explorer/],
   ];
   for (const [route, heading] of checks) {
     await page.goto(route);
@@ -78,12 +96,12 @@ test('environment shell keeps five Operate destinations and follows Studio and C
   await expect(page.getByRole('link', { name: 'My desk' })).toBeVisible();
   await page.goto('/workspace/studio');
   await expect(page.getByRole('navigation', { name: 'Operating environments' }).getByRole('button', { name: 'Studio' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('heading', { name: 'Explore the record' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Record explorer' })).toBeVisible();
   await page.goto('/workspace/reference');
   await expect(page).toHaveURL(/\/workspace\/studio$/);
   await page.goto('/workspace/connect');
   await expect(page.getByRole('navigation', { name: 'Operating environments' }).getByRole('button', { name: 'Connect' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('heading', { name: 'Exchange, with boundaries' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connect', level: 1 })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Planned Connect capabilities' }).getByText('Partner portals', { exact: true })).toBeVisible();
 });
 
@@ -95,7 +113,7 @@ test('mobile environment shell has no horizontal overflow and keeps navigation r
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole('link', { name: 'Workbench' }).click();
   await expect(page).toHaveURL(/\/workspace\/workbench$/);
-  await expect(page.getByRole('heading', { name: /Work that has someone accountable/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Workbench', level: 1 })).toBeVisible();
 });
 
 test('theme toggle switches and persists the chosen theme', async ({ page }) => {
@@ -132,10 +150,10 @@ test('graph mode lists and selects authorized records accessibly', async ({ page
 test('home desk filters the authorized register and inspects selected context', async ({ page }) => {
   await page.goto('/workspace');
   await expect(page.getByRole('heading', { name: 'Needs your attention' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Interest to review Repair the community press/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Review interest Repair the community press/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Repair the community press' })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Selected undertaking' }).getByText('Restore the press and document the repair.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Open full record' })).toHaveAttribute('href', '/workspace/workbench/work-1');
+  await expect(page.getByRole('link', { name: 'Open record' })).toHaveAttribute('href', '/workspace/workbench/work-1');
   await page.screenshot({ path: 'C:/Users/zION/AppData/Local/Temp/aptlabs-home-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'C:/Users/zION/AppData/Local/Temp/aptlabs-home-mobile.png', fullPage: true });
@@ -161,7 +179,7 @@ test('closed participants can create an attributed, revisable personal reflectio
     ...detail,
     status: 'closed',
     position: { ...detail.position, isParticipant: true },
-    actions: { ...detail.actions, canReport: false, canReflect: true },
+    actions: { ...detail.actions, canReport: gate(false, 'Work is closed'), canReflect: gate(true) },
     myReflection: null,
     reflections: [],
   };
@@ -169,10 +187,10 @@ test('closed participants can create an attributed, revisable personal reflectio
   await page.goto('/workspace/workbench/work-1');
   await expect(page.getByRole('heading', { name: 'Personal reflection' })).toBeVisible();
   await expect(page.getByLabel('What did you learn?')).toBeVisible();
-  await expect(page.getByText('Do not include amounts, account details, payment instructions, or obligations.')).toBeVisible();
+  await expect(page.getByText('No amounts, account details, or payment instructions.')).toBeVisible();
   await page.getByLabel('What did you learn?').fill('Tested the press alignment before printing.');
   await page.getByLabel('What value did the work create for the local community?').fill('The community can print notices locally.');
-  await page.getByLabel('Context for this assessment').fill('No separate financial record is indicated.');
+  await page.getByLabel('Context', { exact: true }).fill('No separate financial record is indicated.');
   let submitted: unknown;
   await page.route('**/api/undertakings/work-1/reflection', async (route) => {
     submitted = route.request().postDataJSON();
@@ -185,12 +203,82 @@ test('closed participants can create an attributed, revisable personal reflectio
     financialRecordAssessment: 'uncertain',
     expectedVersion: 0,
   });
-  await expect(page.getByRole('status')).toContainText('Your reflection was recorded');
+  await expect(page.getByRole('status')).toContainText('Reflection recorded');
 });
 
 test('sign-in validation is client-side and shows a clear error', async ({ page }) => {
   await page.goto('/sign-in');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Email is required.')).toBeVisible();
-  await expect(page.getByText('Password is required.')).toBeVisible();
+  await expect(page.getByText('Email required.')).toBeVisible();
+  await expect(page.getByText('Password required.')).toBeVisible();
+});
+
+test('command gates disable actions with terse reasons and block section bodies', async ({ page }) => {
+  const closedWork = {
+    ...detail,
+    status: 'closed',
+    position: { ...detail.position, isParticipant: true, role: null },
+    actions: { ...detail.actions, canReport: gate(false, 'Work is closed'), canRegisterInterest: gate(false, 'Work is closed to new interest') },
+  };
+  await page.route('**/api/undertakings/work-1', (route) => route.fulfill({ json: { data: closedWork } }));
+  await page.goto('/workspace/workbench/work-1');
+  await expect(page.getByText('Work is closed', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Submit report' })).toHaveCount(0);
+});
+
+test('intelligence lens renders findings with citations and provenance', async ({ page }) => {
+  await page.goto('/workspace/intelligence');
+  await expect(page.getByRole('heading', { name: 'Intelligence', level: 1 })).toBeVisible();
+  await expect(page.getByText('Report unreviewed for 5 days')).toBeVisible();
+  await expect(page.getByRole('link', { name: /report report-9/ })).toBeVisible();
+  await expect(page.locator('.severity-high')).toBeVisible();
+  await expect(page.locator('.severity-low')).toBeVisible();
+  await expect(page.locator('.feed-footer')).toContainText('a1b2c3d4e5f6');
+});
+
+test('profile shows identity and memberships read-only', async ({ page }) => {
+  await page.goto('/workspace/profile');
+  await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
+  await expect(page.getByText('person@example.test')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Wanjiku Studio' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'manager' })).toBeVisible();
+});
+
+test('settings persist theme choice and reduced motion', async ({ page }) => {
+  await page.goto('/workspace/settings');
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await page.getByRole('radio', { name: 'System' }).click();
+  await page.getByLabel('Disable transitions').check();
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  await page.getByRole('radio', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('connect verifier posts a bundle and renders the three dimensions', async ({ page }) => {
+  let posted: unknown;
+  await page.route('**/api/vc/verify', async (route) => {
+    posted = route.request().postDataJSON();
+    await route.fulfill({ json: { data: {
+      cryptographicIntegrity: true, issuerKnown: false, factualStanding: 'unverified',
+      warnings: ['Issuer not in known set'], summary: 'Bundle fails issuer check.',
+    } } });
+  });
+  await page.goto('/workspace/connect');
+  await page.getByLabel('Bundle JSON').fill('{"issuer":"did:example:123"}');
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect.poll(() => posted).toMatchObject({ bundle: { issuer: 'did:example:123' } });
+  await expect(page.getByText('Integrity')).toBeVisible();
+  await expect(page.getByText('Issuer known')).toBeVisible();
+  await expect(page.getByText('Standing')).toBeVisible();
+  await expect(page.getByText('Issuer not in known set')).toBeVisible();
+});
+
+test('connect verifier reports signing_unconfigured without an apology', async ({ page }) => {
+  await page.route('**/api/vc/verify', (route) => route.fulfill({ status: 503, json: { error: 'signing_unconfigured' } }));
+  await page.goto('/workspace/connect');
+  await page.getByLabel('Bundle JSON').fill('{}');
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByText('Signing not configured')).toBeVisible();
 });

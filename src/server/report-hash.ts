@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { canonicalJson, sha256Hex } from './canonical';
 
 /**
  * Canonical work-report hash anchor (docs/design/undertaking-state-axes.md §5).
@@ -26,10 +26,14 @@ export interface CanonicalReportPayload {
 const KEY_ORDER = ['authorPersonId', 'createdAt', 'report', 'undertakingId'] as const;
 
 export function canonicalReportJson(payload: CanonicalReportPayload): string {
-  const parts = KEY_ORDER.map((key) => `${JSON.stringify(key)}:${JSON.stringify(payload[key])}`);
-  return `{${parts.join(',')}}`;
+  return canonicalJson(Object.fromEntries(KEY_ORDER.map((key) => [key, payload[key]])));
 }
 
 export function computeReportHash(payload: CanonicalReportPayload): string {
-  return createHash('sha256').update(canonicalReportJson(payload), 'utf8').digest('hex');
+  return sha256Hex(canonicalReportJson(payload));
+}
+
+/** Evidence artifact digest (Phase 5): sha256 over the canonical artifact content. */
+export function computeArtifactHash(input: { label: string; kind: string; summary: string; capturedAt: string }): string {
+  return sha256Hex({ capturedAt: input.capturedAt, kind: input.kind, label: input.label, summary: input.summary });
 }

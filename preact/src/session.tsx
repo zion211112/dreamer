@@ -23,7 +23,7 @@ export function AuthProvider({ children }: { children: preact.ComponentChildren 
       setSession(await getWorkspaceSession());
     } catch {
       setSession(null);
-      setError('Authentication service is unavailable. Try again later.');
+      setError('Authentication unavailable. Try again later.');
     } finally {
       setLoading(false);
     }
@@ -46,7 +46,7 @@ export function RequireSession({ children }: { children: preact.ComponentChildre
       location.route(`/sign-in?redirect=${encodeURIComponent(redirect)}${error ? '&unavailable=1' : ''}`, true);
     }
   }, [loading, session, error]);
-  if (loading || !session) return <div class="auth-check" role="status">{error || 'Checking your session…'}</div>;
+  if (loading || !session) return <div class="auth-check" role="status">{error || 'Checking session…'}</div>;
   return <>{children}</>;
 }
 

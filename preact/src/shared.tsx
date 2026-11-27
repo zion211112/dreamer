@@ -22,7 +22,7 @@ export function SignOutButton() {
 }
 
 export function NotFoundPage() {
-  return <main class="auth-check"><h1>Page not found</h1><p>This route is not part of the workspace.</p><a href="/workspace">Return to workspace</a></main>;
+  return <main class="auth-check"><h1>Page not found</h1><p>Not in the workspace.</p><a href="/workspace">Workspace</a></main>;
 }
 
 export function dateLabel(value: string) {

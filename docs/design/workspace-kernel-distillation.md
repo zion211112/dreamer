@@ -142,19 +142,19 @@ axes and must not be merged blindly:
 
 ## 5. Adoption map
 
-| # | Idea | Lands in | Gate |
-|---|------|----------|------|
-| 1 | Command gates with reasons | Phase 3, `workActions()` | none (policy extension) |
-| 2 | Hash-chained provenance | Phase 6, `audit_events` | canonical-JSON spec reuse |
-| 3 | VC 2.0 bundle + 3-dimension verify | Phase 6, Connect | **signing-key custody ADR** |
-| 4 | Workflow-as-data, version pinning, simulation | Phase 4, Studio | new ADR (executable policy) |
-| 5 | Evidence artifacts + contradictory claims | Phase 5 | extends approved standing spec |
-| 6 | Resource encumbrance + collision guard | Phase 4/5 | ontology review (resources) |
-| 7 | Bi-temporal field sync | Connect phase | new decision |
-| 8 | Intelligence tiers/citations/self-provenance | Phase 7 | charter A8-compatible (no score) |
-| 9 | Redaction with redactedCount | Phase 3 read models | none |
-| 10 | Outbox idempotent dispatch | Phase 7+ | new decision |
-| — | obligation/execution axes | Phase 3 candidate | **own ontology review first** |
+| # | Idea | Lands in | Gate | Status |
+|---|------|----------|------|--------|
+| 1 | Command gates with reasons | Phase 3, `workActions()` | none (policy extension) | IMPLEMENTED |
+| 2 | Hash-chained provenance | Phase 6, `audit_events` | canonical-JSON spec reuse | IMPLEMENTED |
+| 3 | VC 2.0 bundle + 3-dimension verify | Phase 6, Connect | signing-key custody ADR (B16) | IMPLEMENTED |
+| 4 | Workflow-as-data, version pinning, simulation | Phase 4, Studio | new ADR (executable policy) | PLANNED (compressed `evidence_required` guard shipped) |
+| 5 | Evidence artifacts + contradictory claims | Phase 5 | extends approved standing spec | IMPLEMENTED |
+| 6 | Resource encumbrance + collision guard | Phase 4/5 | ontology review (resources) | PLANNED |
+| 7 | Bi-temporal field sync | Connect phase | new decision (B17) | IMPLEMENTED (server side) |
+| 8 | Intelligence tiers/citations/self-provenance | Phase 7 | charter A8-compatible (no score) | IMPLEMENTED (rule-based core) |
+| 9 | Redaction with redactedCount | Phase 3 read models | none | PLANNED |
+| 10 | Outbox idempotent dispatch | Phase 7+ | new decision | PLANNED |
+| — | obligation/execution axes | Phase 3 candidate | **own ontology review first** | PLANNED |
 
 The prototype stays in Downloads as reference; nothing from it is vendored into
 the tree. This document is the single record of its ideas.

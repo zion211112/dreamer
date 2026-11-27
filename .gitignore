@@ -5,6 +5,7 @@ dist/
 .vercel/
 .env
 .env.*
+.apt-signing-key.pem
 !.env.example
 *.log
 *.tsbuildinfo
