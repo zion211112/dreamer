@@ -20,7 +20,7 @@ follow the repo convention: `VERIFIED`, `PROTOTYPE`, `TARGET`, `PLANNED`, `UNKNO
 
 ## 2. Open — needs your decision before dependent phases
 
-1. **Four-axis ontology definition** (blocks Phase 2 schema migration). The repo does not yet define the four-axis undertaking state model; an ontology review must supply it before migrating the server schema.
+1. **Four-axis ontology definition** (blocks Phase 2 schema migration). A grounded draft now exists at `docs/design/undertaking-state-axes.md` (lifecycle, maturity, evidence standing, access classification — each derived from existing ontology/policy vocabulary, not invented). Status: awaiting fresh-context ontology review of its open points Q1–Q4 before any migration is written.
 2. **Signing-key custody** (blocks Phase 6). The prototype stores Ed25519 private keys as plaintext PEM in SQLite. That is rejected here. Options: a server-held secret from the environment or secret store, or a KMS. Choosing one needs an ADR; it is not decided.
 3. **Dev personas** (optional for demos). Whether to ship a seeded set of dev accounts through Better Auth for demos. Default: yes, dev-only, never in a production build.
 
