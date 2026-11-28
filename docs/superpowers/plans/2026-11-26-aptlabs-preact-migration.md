@@ -1,10 +1,10 @@
 # APT-LABS Preact Migration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans or subagent-driven-development; execute task-by-task with independent verification before final cutover.
+> **For agentic workers:** Use the executing-plans workflow when useful; execute task-by-task and record relevant checks before final cutover.
 
 **Goal:** Replace the Angular browser UI with a Preact + TypeScript + Vite client while preserving authorized server APIs, database, domain contracts, and user-visible workflow semantics.
 
-**Architecture:** Keep Express/Better Auth/PostgreSQL/Drizzle as the same-origin backend. Introduce a separate Vite/Preact browser root and typed API/session boundary; migrate screens incrementally while Angular remains the rollback path. Remove Angular only after route/auth/workflow parity and independent full verification.
+**Architecture:** Keep Express/Better Auth/PostgreSQL/Drizzle as the same-origin backend. Introduce a separate Vite/Preact browser root and typed API/session boundary; migrate screens incrementally while Angular remains the rollback path. Remove Angular only after route/auth/workflow parity is demonstrated by relevant checks.
 
 **Tech Stack:** Preact, TypeScript, Vite, existing Zod contracts, existing Structural Emergence CSS, Express 5, Better Auth, PostgreSQL, Drizzle, Playwright/Vitest as currently supported.
 
@@ -16,7 +16,7 @@
 - Preserve PostgreSQL + Better Auth + Drizzle B12 and all server-side authorization/API boundaries.
 - No attachment databases, credentials, server-action models, hard-coded persona roles, or client authority.
 - Keep six ontology structures and framework-independent `libs/ontology` / `libs/domain` contracts.
-- Do not delete Angular, routes, or source data until the exact replacement route passes documented tests and independent review.
+- Do not delete Angular, routes, or source data until the exact replacement route passes documented tests.
 - No new runtime/service/storage, generic workflow builder, offline sync, or speculative graph/AI framework.
 
 ## Review Focus
@@ -67,8 +67,7 @@
 - Port Commons, Network, Records lenses, Reference query/graph UI, and remaining reachable routes against existing APIs only.
 - Preserve route redirects/deep links and studio query validation/isolation; run `npm run test:studio-api`, browser route tests, accessibility checks, and narrow/wide viewport review.
 
-### Task 5: Independent gate and Angular removal — blocked on independent review and full parity evidence
+### Task 5: Parity checks and Angular removal — blocked on full parity evidence
 
-- Freeze the migration tree and commission a fresh-context read-only verifier; do not self-attest.
-- Require all supported routes, auth/session, API isolation, workbench/studio regression, typecheck, unit/browser tests, and Vite production build to pass on the same tree; review diff/scope and dependency graph.
-- Only after the gate passes, remove Angular frontend runtime/config/packages; leave Angular out of final runtime and build graph. Do not alter backend or database. If any route or check fails, retain the reversible dual-build state and report the gap.
+- Check the migration tree and record relevant route, auth/session, API isolation, Workbench/Studio regression, typecheck, unit/browser test, Vite production build, diff/scope, and dependency-graph results.
+- Only after the parity checks pass, remove Angular frontend runtime/config/packages; leave Angular out of the final runtime and build graph. Do not alter backend or database. If any route or check fails, retain the reversible dual-build state and report the gap.

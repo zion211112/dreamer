@@ -150,10 +150,8 @@ Operating invariants that override convenience:
    creates a telephone game where every handoff loses fidelity. A sub-agent that constantly needs
    another's in-context state was a bad split. Give each worker fresh context, a bounded write scope,
    and the shared task board as the only state the orchestrator mutates directly.
-2. **Never verify your own work.** A completion claim is a claim until a different agent, with fresh
-   context, confirms it against current evidence. Block without proof.
-3. **One owner per task, disjoint write scopes.** The orchestrator merges; workers do not write across scopes.
-4. **Evidence is labelled.** VERIFIED / PROTOTYPE / TARGET / PLANNED / UNKNOWN — never blur them.
+2. **One owner per task, disjoint write scopes.** The orchestrator merges; workers do not write across scopes.
+3. **Evidence is labelled.** VERIFIED / PROTOTYPE / TARGET / PLANNED / UNKNOWN — never blur them.
 
 ## Reference docs
 

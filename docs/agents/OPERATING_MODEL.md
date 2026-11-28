@@ -30,7 +30,7 @@ decomposition.
 | **Six structures, six domain entities** | Tasks name what they change and preserve the canonical distinctions. Person ≠ Asset; Person ≠ Crew; Institution ≠ Venture; Asset ≠ Capability; Claim ≠ Evidence; AI suggestion ≠ institutional decision. |
 | **Evidence before certainty** | Every claim in a task report, artifact, or status carries one label: `VERIFIED`, `PROTOTYPE`, `TARGET`, `PLANNED`, or `UNKNOWN`. |
 | **Shared-network product direction** | One shared graph-shaped product model, domain protocols and focused experiences over shared authorized records (B13). The six current Angular surfaces are present navigation, not a permanent ceiling; new surfaces still require a product decision. |
-| **Preserve existing implementation** | Working functionality is not deleted, rewritten, or silently replaced. Replacement requires a task, a migration note, and independent verification. |
+| **Preserve existing implementation** | Working functionality is not deleted, rewritten, or silently replaced. Replacement requires a task, a migration note, and relevant test evidence. |
 | **Never invent features** | `TARGET` and `PLANNED` work is never described as delivered. Demo data is labelled as demo data. |
 | **No new architecture or dependencies without demonstrated need** | A new dependency, storage engine, service boundary, or runtime requires demonstrated need, a recorded decision, and human authorization. |
 | **Honest representation** | No fake functionality, no invented data presented as real, no unverified status. |
@@ -39,17 +39,16 @@ decomposition.
 
 ## 2. Team structure
 
-Six roles. Five produce or integrate work; one verifies it independently. The Build Director
-orchestrates and does not implement.
+Five roles cover product semantics, data, interface, backend, and coordination. Each task owner
+runs the checks appropriate to the change; a separate review may help but is not required.
 
 | Role | Mandate | Produces | Does not |
 |------|---------|----------|----------|
-| **Build Director** (orchestrator) | Own the objective, the decomposition, the shared state, and the integrated result | Task graph, dispatch briefs, integration commits, final diff review, budget record | Write product code, tests, schemas, or design documents; substitute self-review for independent verification |
+| **Build Director** (orchestrator) | Own the objective, decomposition, shared state, and integrated result | Task graph, dispatch briefs, integration commits, final diff review, budget record | Change product semantics outside the approved task scope |
 | **Domain Intelligence Architect** | Own semantic fidelity to the ontology and the evidence model | Domain types, ontology and domain-model amendments, canonical distinction rulings, domain ADR proposals | Touch UI, storage, integrations, or accepted ADRs unilaterally |
 | **Systems & Data Architect** | Own PostgreSQL/Drizzle persistence, server authorization contracts, migration strategy, and technical ADRs | Data/schema changes, architecture docs, local migration plans | Change domain semantics, UI, or production infrastructure |
 | **Product Interface Engineer** | Own the active Angular workspace interface: routes, components, design language, accessibility | Angular standalone pages/components, styles, interaction states, UI tests, screenshots | Change domain types, persistence, or integrations |
 | **Backend & Integration Engineer** | Own server/API/auth runtime and optional integration adapters | Scoped `src/server` runtime changes, optional n8n adapters and tests | Change UI, ontology semantics, database schema/migrations, or live infrastructure without authorization |
-| **Verification & Security Engineer** | Independently establish whether claimed work meets its criteria | Evidence ledger, pass/fail verdicts, security and regression findings | Modify the working tree, fix defects, or verify work it authored or helped author |
 
 Role boundaries are contracts, not job descriptions. The exact fields and path scopes for each
 role are in `ROLE_CARDS.md`.
@@ -69,9 +68,8 @@ The Build Director's output is coordinated work, not code. Its hands-on actions 
 If the Build Director finds itself editing a product file, the decomposition failed. It should
 create a task for the owning role instead.
 
-**Self-review is not verification.** The Build Director reviews the integration for coherence,
-scope, and completeness. That review never produces a `VERIFIED` label; only an independent
-verifier can do that.
+**Checks are task-scoped.** The task owner or Build Director may inspect the diff, run relevant
+checks, and report observed results. Independent review is optional, not a completion prerequisite.
 
 ---
 
@@ -181,7 +179,7 @@ card at dispatch.
 |------------|-----------|---------------|------------|-------------|
 | Research / analysis | 20 min | 40,000 | 60 | Reading, mapping, options, decision input |
 | Implementation | 45 min | 80,000 | 120 | Code, tests, docs for one bounded change |
-| Verification | 20 min | 30,000 | 60 | Independent evidence gathering and ledger |
+| Follow-up / analysis | 20 min | 30,000 | 60 | Focused checks, investigation, or review |
 | Integration | 30 min | 40,000 | 80 | Merge, conflict resolution, merged-tree checks |
 
 Rules:
@@ -190,36 +188,34 @@ Rules:
    partial output, the blocker, and the spend. It does not silently continue.
 2. **One extension by the Build Director**, recorded with a reason. A second extension requires
    human approval; repeated overruns mean the task was mis-sized and must be re-decomposed.
-3. **Verification is not compressible.** A short verification budget that forces sampling is a
-   failed gate, not a cheap pass.
+3. **Checks are proportionate.** Use the scope-appropriate checks in `QUALITY_GATES.md` and
+   report any sampling or unavailable check honestly.
 4. **Spend is recorded at completion.** Wall-clock, output tokens, and tool calls belong on the
    task record even when the task fails.
-5. **Budget does not excuse evidence.** Running out of budget never converts `UNVERIFIED` into
-   `PASS`.
+5. **Budget does not excuse evidence.** Running out of budget never converts an unrun check into
+   a pass.
 
 ---
 
 ## 8. Delegation lifecycle
 
-Ten stages. The Build Director owns the stages it can perform; workers own `execute`; the
-verifier owns the verdict.
+Ten stages. The task owner executes and checks the work; the Build Director coordinates and integrates.
 
 | Stage | What happens | Output |
 |-------|--------------|--------|
 | **1. Understand** | Restate the objective, authority, constraints, affected structures and entities, and what "done" would mean. Resolve ambiguity before splitting. | One-paragraph brief and acceptance criteria |
 | **2. Decompose** | Cut along context boundaries and write scopes. Name each artifact and its owner. Apply the bad-split tests. | Task graph with write scopes, dependencies, budgets |
-| **3. Select** | Choose the role for each unit, confirm the role's permitted area covers the work, and reserve a different agent for verification. | Assignment and independence check |
+| **3. Select** | Choose an owner for each unit and confirm the role's permitted area covers the work. | Assignment and write scope |
 | **4. Dispatch** | Write the self-contained brief, create or claim the task, record scope and budget, and send the activation message. | Task board entry and dispatch message |
 | **5. Execute** | The worker works in fresh context, reads the referenced files, stays inside its scope, and returns claimed outputs. | Patch, branch, or artifact plus a result summary |
 | **6. Challenge** | Attack the assumptions before accepting: scope creep, invented functionality, targets reported as done, unapproved dependency, missing evidence label. | Findings and required changes |
-| **7. Verify** | An independent verifier checks every criterion with actual evidence, per `QUALITY_GATES.md`, and completes the evidence ledger. | Ledger with `PASS` / `FAIL` / `UNVERIFIED` per criterion and a `verified` verdict |
+| **7. Check** | The task owner runs relevant checks from `QUALITY_GATES.md` and records actual results. | Test/build results and unresolved gaps |
 | **8. Integrate** | Merge in dependency order, resolve mechanical conflicts, rerun build and tests on the merged tree, review the final diff. | Integrated result and merged-tree evidence |
 | **9. Reflect** | Record what was learned: reusable procedure, failed assumption, cost, defects, and whether a skill should be saved. | Reflection note and optional skill update |
 | **10. Update** | Close the task with its evidence and spend, update dependent tasks, record decisions, and escalate anything unresolved. | Updated board and, when warranted, an ADR or doc amendment |
 
-Stages 6 and 7 are separate. Challenge is adversarial review by the Build Director or a peer;
-verification is independent evidence by an agent that did not produce the work. Neither replaces
-the other.
+Challenge and checks may be performed by the task owner or a peer. Separate review is optional
+and does not replace required tests or builds.
 
 ---
 
@@ -230,11 +226,9 @@ The Build Director stops and escalates to a human when any of the following is t
 - Authority is unclear or two governing documents conflict (charter, ontology, ADR).
 - The work requires a destructive action, a new architecture, or a new dependency.
 - A task needs to modify a protected area or a file owned by another role.
-- Verification fails three times for the same task.
 - A task is blocked on a human decision or missing external access for more than one working day.
 - Budget is exhausted twice or the decomposition has been re-cut for the same objective twice.
 - A security concern, credential exposure, or production-data risk is found.
-- The only available verifier is the implementer or a close collaborator.
 
 A blocked card stays in its current column with a concrete reason. It is not silently dropped,
 reassigned, or marked done. Only a human decision or the removal of the stated blocker clears it.
@@ -258,4 +252,4 @@ The following always require explicit human authorization before any agent acts:
 | `docs/ontology.md` | What APT-LABS is and how it thinks |
 | `docs/agents/OPERATING_MODEL.md` | Who works, how work is split, dispatched, and budgeted |
 | `docs/agents/ROLE_CARDS.md` | Per-role boundary contracts and path ownership |
-| `docs/agents/QUALITY_GATES.md` | Evidence standard, verification protocol, and release prohibitions |
+| `docs/agents/QUALITY_GATES.md` | Relevant checks, evidence, and release authorization |

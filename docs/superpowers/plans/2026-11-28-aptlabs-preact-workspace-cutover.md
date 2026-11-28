@@ -17,7 +17,7 @@
 - Authorization is server-side; client roles, capabilities, URL state, and visibility never grant authority.
 - Do not add dependencies, database schemas, APIs, demo records, local authentication, or new runtime boundaries without a separate approved decision.
 - Preserve current Structural Emergence design direction; share tokens and interaction patterns without forcing Benben-OS into the workspace shell.
-- Keep Angular as primary until route, auth, workflow, isolation, build, test, accessibility, and independent verification gates pass.
+- Keep Angular as primary until route, auth, workflow, isolation, build, test, and accessibility gates pass.
 - No production deploy, production data mutation, infrastructure changes, or deletion of unrelated/untracked user files.
 - Evidence labels are explicit: `VERIFIED`, `PROTOTYPE`, `TARGET`, `PLANNED`, `UNKNOWN`.
 

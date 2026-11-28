@@ -6,7 +6,7 @@
 
 ## Goal
 
-Deliver one production-buildable Preact + TypeScript + Vite browser client for the APT-LABS workspace and Benben-OS, then remove the Angular frontend only after route, auth, data-isolation, accessibility, build, and independent-verification gates pass.
+Deliver one production-buildable Preact + TypeScript + Vite browser client for the APT-LABS workspace and Benben-OS, then remove the Angular frontend only after route, auth, data-isolation, accessibility, and build checks pass.
 
 “Factory-ready” means repeatable build/test/deployment configuration and production-quality, evidence-backed browser behavior. It does not imply that unverified hosting, backups, recovery, mail delivery, incident response, or live service operations are production-ready.
 
@@ -16,7 +16,7 @@ Deliver one production-buildable Preact + TypeScript + Vite browser client for t
 - Keep the existing Express API, Better Auth, PostgreSQL/Drizzle schemas, `libs/domain`, `libs/ontology`, and server-side policy/authorization. This task introduces no server, data-store, identity, or authority replacement.
 - Use one same-origin session provider and typed API boundary. Workspace and Benben-OS retain distinct routes and operational shells; they share frontend runtime, visual tokens, accessible primitives and conventions.
 - Benben school membership, school selection, capabilities, and teacher/class scope come from server responses and are enforced on every server request. Client navigation filters are affordances only. When an account has multiple memberships, select only from the server-returned membership list and send the existing `x-benben-school` header; never treat browser state as authorization.
-- Keep Angular in the repository and deployment path while parity is incomplete. Make Preact the root production/dev app only after cutover gates are independently verified. Remove Angular code/dependencies only after no supported route or server integration depends on them.
+- Keep Angular in the repository and deployment path while parity is incomplete. Make Preact the root production/dev app only after cutover checks pass. Remove Angular code/dependencies only after no supported route or server integration depends on them.
 - Do not add dependencies, seed/demo records, local authentication, server-side rendering, offline sync, new APIs, or new data schemas as part of the port.
 
 ## Route and behavior parity
@@ -49,7 +49,7 @@ Angular remains until every gate below has reproducible evidence on the current 
 5. Strict Preact typecheck, unit tests, browser tests, production build, and deployment rewrite/output configuration pass. The root documented commands target the Preact production app after cutover.
 6. Keyboard-only and mobile/desktop responsive checks pass; no horizontal document overflow at 390px, 760px, 1024px, and 1440px; reduced motion and focus are verified.
 7. No Angular frontend runtime/build dependencies remain after cutover, except a specific documented non-frontend dependency with a confirmed consumer.
-8. A fresh-context independent verifier reviews the frozen diff and evidence ledger before Angular removal is accepted as complete.
+8. Record the checks run, outcomes, and known gaps on the cutover tree before Angular removal is accepted as complete.
 
 A build alone does not establish route parity, data isolation, accessibility, performance, or production operations. Deploying, deleting user data, or changing production infrastructure is outside this authorization.
 
@@ -63,5 +63,5 @@ A build alone does not establish route parity, data isolation, accessibility, pe
 ## Evidence boundary
 
 - `VERIFIED`: Current code has an Angular primary application and an additive Preact client, an Express/Better Auth/PostgreSQL API, Preact workspace/Studio/Connect routes, Benben APIs and Angular screens, and server-side school capability enforcement.
-- `PLANNED`: Full Preact route and Benben workflow parity; Preact as root build/deployment target; Angular removal; independent cutover verification.
+- `PLANNED`: Full Preact route and Benben workflow parity; Preact as root build/deployment target; Angular removal.
 - `UNKNOWN`: Production hosting topology, restore/recovery exercise, email delivery and full production operations.

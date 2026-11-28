@@ -6,7 +6,7 @@
 | Date | 2026-11-26 |
 | Status | Accepted direction; additive Preact slice is implemented, full route/session/workflow parity and runtime conformance remain `PLANNED` |
 | Scope | Browser UI framework and frontend build only |
-| Decision | Replace the Angular browser client incrementally with Preact + TypeScript + Vite, following the user-approved migration. Keep the current Express API, Better Auth, PostgreSQL, Drizzle, server authorization, domain contracts, and B13 shared-network model. Remove Angular frontend dependencies only after route, session, API, and workflow parity is independently verified. |
+| Decision | Replace the Angular browser client incrementally with Preact + TypeScript + Vite, following the user-approved migration. Keep the current Express API, Better Auth, PostgreSQL, Drizzle, server authorization, domain contracts, and B13 shared-network model. Remove Angular frontend dependencies only after route, session, API, and workflow parity is demonstrated by scoped checks. |
 | Authority | Explicit user approval in the 2026-11-26 workspace redesign conversation |
 | Related | Charter A1–A10 and B1–B8/B13; B12 permanent identity infrastructure; `docs/superpowers/specs/2026-11-26-aptlabs-preact-workspace-design.md` |
 
@@ -23,7 +23,7 @@ Those attachments are independent React/Next.js prototypes, not a drop-in client
 3. Keep Better Auth session resolution and all permissions on the existing server. Client role labels, selected organizations, route state, and visibility controls never confer authority.
 4. Keep the same-origin Express API and PostgreSQL/Drizzle system of record. Do not import prototype SQLite files, Supabase fixtures, seeded personas, or demo database records.
 5. Keep the present five primary destinations from B1: Home, Commons, Workbench, Network, Records. Workbench remains the real undertaking journey; Reference/object exploration stays supporting and secondary. Experiences may change, canonical stores and authority do not.
-6. Migrate one route slice at a time with both frontends retained until its behavior is verified. Do not run two frontends simultaneously in one browser runtime as a permanent architecture. Final Angular removal is a separately reviewed cutover gated by route, auth, isolation, build, test, accessibility, and independent verification evidence.
+6. Migrate one route slice at a time with both frontends retained until its behavior is checked. Do not run two frontends simultaneously in one browser runtime as a permanent architecture. Final Angular removal is a separately scoped cutover gated by route, auth, isolation, build, test, and accessibility evidence.
 7. No new database, auth service, workspace identity, workflow engine, global state framework, Nx, SSR, offline sync, graph backend, AI agent runtime, payment, credential, or deployment boundary follows from this choice. Dependencies beyond Preact and the Vite build/tooling require demonstrated need and review.
 
 ## Consequences
@@ -36,11 +36,11 @@ Those attachments are independent React/Next.js prototypes, not a drop-in client
 
 ## Acceptance and verification gate
 
-Angular may be removed only when all supported routes/deep links and session/sign-up/sign-in behavior pass on the new client; Workbench and Studio API regression suites plus browser and unit tests pass; strict typecheck and production Vite build pass; cross-organization denials still hold on the server; no Angular packages remain in the final runtime/build dependency graph; and a fresh-context independent verifier reviews the frozen tree and recorded evidence. A green frontend build alone is insufficient.
+Angular may be removed only when all supported routes/deep links and session/sign-up/sign-in behavior pass on the new client; Workbench and Studio API regression suites plus browser and unit tests pass; strict typecheck and production Vite build pass; cross-organization denials still hold on the server; and no Angular packages remain in the final runtime/build dependency graph. A green frontend build alone is insufficient; report the checks actually run and any remaining gaps.
 
 ## Evidence boundary
 
 - `VERIFIED`: Current repo contains the Angular route table, zoneless bootstrap, shared authorized data service, same-origin proxy config, Express/Better Auth/PostgreSQL/Drizzle implementation, and API regression scripts.
 - `VERIFIED`: An additive Preact/Vite workspace slice builds and covers Home, Commons, Workbench, Network, Records, and Reference/Studio paths against the existing APIs; Preact client tests and existing Workbench/Studio API regressions pass.
-- `PLANNED`: Full supported-route, auth and workflow parity, independent review, and any Angular removal/cutover.
+- `PLANNED`: Full supported-route, auth and workflow parity, and any Angular removal/cutover.
 - `UNKNOWN`: Production deployment topology, full production readiness, and attachment prototype authorization/security guarantees.

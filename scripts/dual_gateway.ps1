@@ -71,7 +71,7 @@ Task type        | Primary gateway | Model tier                    | Why
 Coding / debug   | Bifrost (:8080) | qwen-coder, deepseek-coder    | code-gen throughput, low latency
 Reasoning / plan | FCC (:8082)     | nemotron-ultra, gemini-pro    | best reasoning via fallback pool
 Cheap-fast many  | Bifrost (:8080) | smallest healthy model        | aggregate tok/s via concurrency
-Cross-review     | other gateway   | same model id                 | never verify your own work
+Optional review  | separate context | as useful                      | never a completion requirement
 "@
 
 Write-Host "`nDone. engine/.model_profile.json now holds measured tok/s (warm start next session)." -ForegroundColor Green

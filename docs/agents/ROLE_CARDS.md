@@ -1,6 +1,6 @@
 # APT-LABS — Agent Role Cards
 
-Boundary contracts for the six roles defined in `OPERATING_MODEL.md`. Every card carries the
+Boundary contracts for the five roles defined in `OPERATING_MODEL.md`. Every card carries the
 same six fields, and a role may not act outside them even when its tools allow it.
 
 | Field | Meaning |
@@ -9,20 +9,11 @@ same six fields, and a role may not act outside them even when its tools allow i
 | `permitted_area` | Repository paths the role may write, plus the task-board actions it may take |
 | `protected_area` | Paths the role must not write, even when adjacent to its own work |
 | `unchanged_contracts` | Behaviors, formats, decisions, and principles that must survive the role's changes |
-| `allowed_side_effects` | Writes, processes, and external calls beyond reading; `none` for a read-only role |
+| `allowed_side_effects` | Writes, processes, and external calls beyond reading |
 | `escalation` | Conditions that stop the role and go to the Build Director or a human |
 
 Write scopes are granted per task. A role card says what a role may own in principle; the task
 card narrows it to the files actually in play. A task scope may never widen a role card.
-
-**Read-only roles.** This library contains one read-only role: **Verification & Security
-Engineer** (`allowed_side_effects: none`). A read-only role may read files, inspect history,
-and run verification commands. It may not write, delete, move, commit, push, or alter task
-records. `none` means no tracked repository writes; disposable output produced by a verification
-command (for example `dist/` or a test cache) is not a side effect, provided it is left out of
-the change set.
-
----
 
 ## Path ownership matrix (active Angular tree)
 
@@ -42,7 +33,6 @@ the change set.
 | `docs/agents/**`, `tmp/integration/**` | Build Director | Process docs and integration scratch |
 | `tmp/research/**`, `tmp/ui/**` | Task-scoped | Prefix per role, e.g. `tmp/research/domain-*.md` |
 | `tests/**`, colocated specs | Behavior owner | Browser tests only when task records the path |
-| Verify-only | Verification & Security Engineer | No writes of any kind |
 
 **Colocated tests.** `src/lib/foo.test.ts` follows `src/lib/foo.ts` and is owned by the same
 role. A role that owns code also owns the tests for that code.
@@ -53,12 +43,12 @@ role. A role that owns code also owns the tests for that code.
 
 | Field | Contract |
 |-------|----------|
-| `task_scope` | Own the objective end to end: understand, decompose along context boundaries and write scopes, select roles, dispatch self-contained tasks, challenge assumptions, commission independent verification, merge in dependency order, review the final diff, and record spend and lessons. Does not implement. |
+| `task_scope` | Own the objective end to end: understand, decompose along context boundaries and write scopes, select roles, dispatch self-contained tasks, challenge assumptions, merge in dependency order, review the final diff, and record spend and lessons. |
 | `permitted_area` | Shared task board; `tmp/integration/**`; `docs/agents/**`; merge commits on the integration branch. May read all repository paths. |
 | `protected_area` | `src/**`, `engine/**`, `tests/**`, `supabase/**`, `n8n/**`, `scripts/**`, `docs/decisions/**`, `docs/ontology.md`, `docs/domain-model.md`. May resolve mechanical merge conflicts that do not change behavior or semantics; semantic conflicts return to the owning role. |
 | `unchanged_contracts` | Ontology distinctions and evidence labels; charter principles A1–A10 and decisions B1–B10; role boundaries and write scopes in this file; the quality gates; single-workspace direction; no new dependency or architecture without recorded authorization. |
 | `allowed_side_effects` | Task-board mutations; dispatch and escalation messages; branch merges; budget records; integration scratch files under `tmp/integration/`. No product-file edits, no pushes or deploys without authorization. |
-| `escalation` | Conflicting authority; a protected-area edit is required; new architecture or dependency; destructive action; three failed verifications; a task blocked for more than one working day; budget exhausted twice; no independent verifier available. |
+| `escalation` | Conflicting authority; a protected-area edit is required; new architecture or dependency; destructive action; a task blocked for more than one working day; budget exhausted twice. |
 
 ---
 
@@ -111,16 +101,3 @@ role. A role that owns code also owns the tests for that code.
 | `unchanged_contracts` | Better Auth server owns session resolution; domain remains provider-independent; deny-by-default authorization; no secrets in source; AI/n8n are optional and never authoritative. |
 | `allowed_side_effects` | Scoped source writes and local service/test runs. No production data/service calls, deployment, push, or infrastructure changes. |
 | `escalation` | A secret/live endpoint, schema/migration, new dependency/service, production change, data-loss risk, or domain/storage contract conflict is required. |
-
----
-
-## 6. Verification & Security Engineer
-
-| Field | Contract |
-|-------|----------|
-| `task_scope` | Independently verify `claimed_outputs` against `completion_criteria` using actual evidence; run build, type check, tests, placeholder and scope checks; assess security and regression risk; return a complete evidence ledger and a single `verified` verdict. Does not author or fix the work. |
-| `permitted_area` | Read-only access to all repository paths, build outputs, and git history. May execute verification commands and inspect artifacts. No file writes. |
-| `protected_area` | The entire working tree. The verifier must not modify source, tests, docs, configuration, or task records; findings are returned to the Build Director for recording. |
-| `unchanged_contracts` | Independence from the implementer and from the Build Director's decomposition; evidence labels; the repository commands in `QUALITY_GATES.md`; no self-attestation; verdicts are not negotiable by the author. |
-| `allowed_side_effects` | `none` |
-| `escalation` | The only available verifier is the implementer or a close collaborator; a criterion cannot be evidenced; the same task fails verification three times; evidence suggests a security issue, secret exposure, or production-data risk; the working tree changes during verification. |

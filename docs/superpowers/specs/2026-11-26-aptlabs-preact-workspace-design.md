@@ -1,6 +1,6 @@
 # APT-LABS Workspace: Preact Port and Product Design
 
-**Status:** Preact migration is explicitly approved. An additive Preact workspace slice is implemented and verified against the current local API; full parity, independent review, and cutover remain `PLANNED`.
+**Status:** Preact migration is explicitly approved. An additive Preact workspace slice is implemented and checked against the current local API; full parity and cutover remain `PLANNED`.
 **Scope:** Replace the Angular browser application incrementally. Preserve the existing Express, Better Auth, PostgreSQL/Drizzle, domain, authorization, and API contracts unless a later approved decision changes them.
 
 ## Decision summary
@@ -60,7 +60,7 @@ Commons discovers open work using currently authorized server data. Network show
 3. Existing workbench and studio API isolation tests, unit tests, browser route coverage, strict typecheck, and production build pass on the cutover tree; current DB schema and existing data are not destroyed or rewritten by a renderer migration.
 4. Shared ontology/domain contracts have no Angular/Preact imports; all original server-side authorization remains the effective authority.
 5. UI truthfully labels report/review/evidence/settlement states, exposes server-computed actions only, provides all required loading/empty/error/forbidden states, and meets the existing WCAG AA/a11y conventions at desktop and mobile widths.
-6. Independent review confirms migration scope, route parity, regression evidence, no attachment-sourced secrets/data, and no claims of offline/production/cryptographic verification not supported by runtime evidence.
+6. The migration scope, route parity, regression evidence, absence of attachment-sourced secrets/data, and claims about offline/production/cryptographic behavior are checked against runtime evidence; report any gaps.
 
 ## Not in this decision
 

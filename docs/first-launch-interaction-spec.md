@@ -67,7 +67,7 @@ This is not a palette problem. It is a **consequence and density problem**: the 
 | A commitment is legitimate | Need ownership/visibility and scoped offer; commissioner authority; preconditions and decisions | Separate “offer” from “accept”; show the decision owner and basis. Never infer authority from selected organization or client role. |
 | A useful need exists | Real person/institution record, scope fields, privacy classification, source and goal | Form is short but specific; explicit public/participants/private; location only when needed and consented. |
 | The first user knows where to start | Proven, task-focused entry and no fake activity | First screen asks “What work are you here to move?” then shows one primary action and real tasks/opportunities, not empty modules, metrics, or a graph. |
-| Product is safe to open to a cohort | Registration/session behavior, database migrations, two-account isolation, rate limits, recovery/email policy, backup/restore and ops | No public launch claim before adversarial independent verification and operational evidence. Current B12 prototype is not this evidence. |
+| Product is safe to open to a cohort | Registration/session behavior, database migrations, two-account isolation, rate limits, recovery/email policy, backup/restore and ops | No public launch claim before relevant security and operational checks have been exercised and their results recorded. Current B12 prototype is not this evidence. |
 
 ## Recommended sequence for a one-hour refinement session
 
