@@ -8,7 +8,7 @@ import type { ReviewDecision, StudioGraph, StudioObject, StudioObjectTypeId, Stu
 import { describeApiError, ApiError } from './api';
 import { PageHeader, StateMessage, dateLabel, humanise } from './shared';
 import { reducedMotion, theme, type Theme } from './settings';
-import { signOut, useAuth } from './session';
+import { useAuth } from './session';
 
 type LoadState<T> = { value: T | null; loading: boolean; error: string };
 const TYPES: StudioObjectTypeId[] = ['organization', 'undertaking', 'person', 'interest', 'offer', 'report', 'review', 'event'];
@@ -323,13 +323,41 @@ function Value() {
 function Profile() {
   const { session } = useAuth();
   const network = useLoad(() => data.network(), 'profile-network');
-  return <section class="screen"><PageHeader eyebrow="Profile" title="Profile" />
-    <section class="panel-section"><div class="section-heading"><div><p class="eyebrow">Person</p><h2>Identity</h2></div></div>
-      <dl class="inspector-facts profile-facts"><div><dt>Name</dt><dd>{session?.user.name}</dd></div><div><dt>Email</dt><dd>{session?.user.email}</dd></div></dl>
-    </section>
-    <section class="panel-section"><div class="section-heading"><div><p class="eyebrow">Membership</p><h2>Organizations</h2></div></div>
-      {network.error ? <StateMessage title="Network unavailable" kind="error" retry={() => void network.refresh()}>{network.error}</StateMessage> : network.loading && !network.value ? <p class="inspector-loading" role="status">Loading…</p> : network.value?.organizations.length ? <div class="records-table-wrap"><table class="records-table"><caption class="sr-only">Organization memberships and roles</caption><thead><tr><th>Organization</th><th>Role</th><th>Standing</th></tr></thead><tbody>{network.value.organizations.map((org) => <tr key={org.id}><td>{org.name}</td><td>{org.role}</td><td>{humanise(org.standing)}</td></tr>)}</tbody></table></div> : <p class="empty-copy">No memberships.</p>}
-    </section>
+  const workbench = useLoad(() => data.workbench(), 'profile-workbench');
+  const [selectedWorkId, setSelectedWorkId] = useState('');
+  const profileWork = workbench.value?.myWork ?? [];
+  const person = workbench.value?.person ?? null;
+  const personId = person?.id;
+  const selectedWork = profileWork.find((item) => item.undertakingId === selectedWorkId) ?? profileWork[0] ?? null;
+  const detail = useLoad(() => data.undertaking(selectedWork?.undertakingId ?? ''), selectedWork?.undertakingId ?? '', Boolean(selectedWork));
+  const interests = workbench.value?.myInterests ?? [];
+  useEffect(() => {
+    if (!selectedWorkId && profileWork.length) setSelectedWorkId(profileWork[0].undertakingId);
+  }, [profileWork, selectedWorkId]);
+
+  return <section class="screen profile-screen"><PageHeader eyebrow="Person record" title={person?.name ?? 'Your profile'}>Accepted work, evidence, and organizational ties recorded for this person.</PageHeader>
+    <div class="profile-layout"><div class="profile-main">
+      <section class="panel-section profile-section profile-work-section"><div class="section-heading"><div><p class="eyebrow">Participation</p><h2>Accepted work</h2><p>Reports are self-submitted; organizational review is shown separately.</p></div></div>
+        {workbench.error ? <StateMessage title="Work record unavailable" kind="error" retry={() => void workbench.refresh()}>{workbench.error}</StateMessage> : workbench.loading && !workbench.value ? <p class="inspector-loading" role="status">Loading accepted work…</p> : profileWork.length ? <div class="profile-work-list" role="group" aria-label="Accepted work">{profileWork.map((item) => <button type="button" class={`profile-work-row${selectedWork?.undertakingId === item.undertakingId ? ' is-selected' : ''}`} aria-pressed={selectedWork?.undertakingId === item.undertakingId} aria-expanded={selectedWork?.undertakingId === item.undertakingId} aria-controls="profile-work-details" onClick={() => setSelectedWorkId(item.undertakingId)} key={item.undertakingId}><span class="profile-work-copy"><strong>{item.title}</strong><small>{item.organizationName} · Joined {dateLabel(item.joinedAt)}</small></span><span class="profile-work-action">{selectedWork?.undertakingId === item.undertakingId ? 'Reports shown' : 'View reports'}</span><span class={`status-mark status-${item.status}`}>{statusLabel(item.status)}</span></button>)}</div> : <p class="empty-copy">No accepted work is recorded for this person yet.</p>}
+        <section id="profile-work-details" class="profile-evidence" aria-labelledby="profile-evidence-title" aria-live="polite" hidden={!selectedWork}>
+          {selectedWork && <><div class="section-heading"><div><p class="eyebrow">Work record</p><h3 id="profile-evidence-title">Reports for {selectedWork.title}</h3></div><a href={`/workspace/workbench/${encodeURIComponent(selectedWork.undertakingId)}`}>Open work →</a></div>
+          {detail.error ? <StateMessage title="Reports unavailable" kind="error" retry={() => void detail.refresh()}>{detail.error}</StateMessage> : detail.loading && !detail.value ? <p class="inspector-loading" role="status">Loading reports…</p> : detail.value ? <>{detail.value.reports.filter((report) => report.authorPersonId === personId).length ? detail.value.reports.filter((report) => report.authorPersonId === personId).map((report) => <article class="profile-report" key={report.id}><div class="profile-report-head"><span class="status-mark">Self-submitted report</span><time>{dateLabel(report.createdAt)}</time></div><p>{report.report}</p>{report.artifacts.length > 0 && <ul class="profile-artifacts">{report.artifacts.map((artifact) => <li key={artifact.id}><strong>{artifact.label}</strong><span>{artifact.summary}</span><code>{artifact.sha256.slice(0, 12)}</code></li>)}</ul>}{report.review ? <div class="profile-review"><strong>Organizational review · {humanise(report.review.decision)}</strong><p>{report.review.rationale}</p><small>Reviewed by {report.review.reviewerName} · {dateLabel(report.review.createdAt)}</small></div> : <p class="muted">No organizational review recorded.</p>}</article>) : <p class="empty-copy">No submitted reports are recorded for this work.</p>}</> : null}</>}
+        </section>
+      </section>
+      <section class="panel-section profile-section"><div class="section-heading"><div><p class="eyebrow">Interest</p><h2>Expressions of interest</h2><p>An expression of interest requests consideration; it is not a commitment.</p></div></div>
+        {workbench.error ? <StateMessage title="Expressions of interest unavailable" kind="error" retry={() => void workbench.refresh()}>{workbench.error}</StateMessage> : workbench.loading && !workbench.value ? <p class="inspector-loading" role="status">Loading expressions of interest…</p> : interests.length ? <div class="profile-interest-list">{interests.map((item) => <a href={`/workspace/workbench/${encodeURIComponent(item.undertakingId)}`} key={item.undertakingId}><span><strong>{item.title}</strong><small>{item.organizationName} · {dateLabel(item.createdAt)}</small><span class="profile-interest-message">{item.message}</span></span><span class={`status-mark status-${item.status}`}>{statusLabel(item.status)}</span></a>)}</div> : <p class="empty-copy">No expressions of interest recorded.</p>}
+      </section>
+      <section class="panel-section profile-section"><div class="section-heading"><div><p class="eyebrow">Capability</p><h2>Capabilities</h2></div></div><p class="muted">Capability records aren’t connected yet. Participation alone doesn’t establish a skill or credential.</p></section>
+      <section class="panel-section profile-section"><div class="section-heading"><div><p class="eyebrow">Account</p><h2>Sign-in details</h2></div><a href="/workspace/settings">Personal settings →</a></div>
+        <dl class="inspector-facts profile-facts"><div><dt>Account display name</dt><dd>{session?.user.name}</dd></div><div><dt>Email</dt><dd>{session?.user.email}</dd></div></dl>
+      </section>
+    </div><aside class="profile-aside">
+      <section class="profile-affiliations"><p class="eyebrow">Affiliation</p><h2>Organizations</h2>
+        {network.error ? <StateMessage title="Affiliations unavailable" kind="error" retry={() => void network.refresh()}>{network.error}</StateMessage> : network.loading && !network.value ? <p class="inspector-loading" role="status">Loading affiliations…</p> : network.value?.organizations.length ? <div class="profile-affiliation-list">{network.value.organizations.map((org) => <div key={org.id}><strong>{org.name}</strong><span>{org.role}</span><small>{humanise(org.standing)} standing</small></div>)}</div> : <p class="empty-copy">No active organizational memberships.</p>}
+        <a class="text-link" href="/workspace/network/institutions">View Network →</a>
+      </section>
+      <p class="profile-boundary">This view is available to the signed-in account. Public-profile settings are not available.</p>
+    </aside></div>
   </section>;
 }
 
@@ -340,10 +368,9 @@ const THEME_OPTIONS: Array<{ value: Theme; label: string }> = [
 ];
 
 function Settings() {
-  const { session, refresh } = useAuth();
-  const location = useLocation();
-  const signOutNow = async () => { await signOut(); await refresh(); location.route('/sign-in', true); };
-  return <section class="screen"><PageHeader eyebrow="Settings" title="Settings" />
+  const { session } = useAuth();
+  const workspace = useLoad(() => data.network(), 'settings-workspace');
+  return <section class="screen"><PageHeader eyebrow="Settings" title="Personal settings" />
     <section class="panel-section"><div class="section-heading"><div><p class="eyebrow">Appearance</p><h2>Theme</h2></div></div>
       <div class="seg" role="radiogroup" aria-label="Theme">
         {THEME_OPTIONS.map((option) => <button key={option.value} type="button" role="radio" aria-checked={theme.value === option.value} class={theme.value === option.value ? 'control-active' : ''} onClick={() => { theme.value = option.value; }}>{option.label}</button>)}
@@ -352,9 +379,10 @@ function Settings() {
     <section class="panel-section"><div class="section-heading"><div><p class="eyebrow">Motion</p><h2>Reduce motion</h2></div></div>
       <label class="settings-check"><input type="checkbox" checked={reducedMotion.value} onChange={(event) => { reducedMotion.value = (event.currentTarget as HTMLInputElement).checked; }} /> <span>Disable transitions</span></label>
     </section>
-    <section class="panel-section"><div class="section-heading"><div><p class="eyebrow">Session</p><h2>Sign out</h2></div></div>
-      <p class="muted">{session?.user.email}</p>
-      <button class="button button-quiet" onClick={() => void signOutNow()}>Sign out</button>
+    <section id="workspace-memberships" class="panel-section settings-workspace"><div class="section-heading"><div><p class="eyebrow">Workspace</p><h2>Memberships</h2></div></div>
+      <p class="muted">Active organizations available to this account. Roles and standing come from the authorized workspace records.</p>
+      {workspace.error ? <StateMessage title="Memberships unavailable" kind="error" retry={() => void workspace.refresh()}>{workspace.error}</StateMessage> : workspace.loading && !workspace.value ? <p class="inspector-loading" role="status">Loading memberships…</p> : workspace.value?.organizations.length ? <div class="profile-affiliation-list">{workspace.value.organizations.map((org) => <div key={org.id}><strong>{org.name}</strong><span>{org.role}</span><small>{humanise(org.standing)} standing</small></div>)}</div> : <p class="empty-copy">No active organizational memberships.</p>}
+      <small class="settings-account-email">Signed in as {session?.user.email}</small>
     </section>
   </section>;
 }

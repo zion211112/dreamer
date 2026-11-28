@@ -39,7 +39,8 @@ function isEditable(target: EventTarget | null): boolean {
 
 export function AppShell({ children }: { children: ComponentChildren }) {
   const location = useLocation();
-  const { session, refresh } = useAuth();
+  const { session } = useAuth();
+  const accountMenu = useRef<HTMLDetailsElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState('');
   const [paletteIndex, setPaletteIndex] = useState(0);
@@ -50,6 +51,14 @@ export function AppShell({ children }: { children: ComponentChildren }) {
     ? 'studio'
     : path.startsWith('/workspace/connect') ? 'connect' : 'operate';
   const current = useMemo(() => destinations.find((item) => item.href === path || (item.href !== '/workspace' && path.startsWith(`${item.href}/`))) ?? destinations[0], [path]);
+
+  useEffect(() => {
+    const closeAccountMenu = (event: PointerEvent) => {
+      if (!accountMenu.current?.contains(event.target as Node)) accountMenu.current?.removeAttribute('open');
+    };
+    document.addEventListener('pointerdown', closeAccountMenu);
+    return () => document.removeEventListener('pointerdown', closeAccountMenu);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -114,10 +123,10 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       <label class="search-control"><span class="sr-only">Commons search</span><Search class="search-icon" aria-hidden="true" /><span class="search-scope" aria-hidden="true">Commons</span><span class="search-divider" aria-hidden="true" /><input type="search" aria-label="Search open work in Commons" placeholder="Search open work" onKeyDown={(event) => { if (event.key === 'Enter') location.route(`/workspace/commons?q=${encodeURIComponent((event.currentTarget as HTMLInputElement).value)}`); }} /><span class="search-hint" aria-hidden="true">↵</span></label>
       <div class="top-tools">
         <button class="theme-toggle" type="button" aria-label={`Switch to ${resolvedTheme.value === 'dark' ? 'light' : 'dark'} theme`} aria-pressed={resolvedTheme.value === 'dark'} onClick={() => { theme.value = resolvedTheme.value === 'dark' ? 'light' : 'dark'; }}><span class="icon-slot" aria-hidden="true">{resolvedTheme.value === 'dark' ? <Sun class="icon icon-14" /> : <Moon class="icon icon-14" />}</span><span>{resolvedTheme.value === 'dark' ? 'Light' : 'Dark'}</span></button>
-        <a class="icon-button" href="/workspace/profile" aria-label="Profile"><User class="icon" aria-hidden="true" /></a>
-        <a class="icon-button" href="/workspace/settings" aria-label="Settings"><Settings class="icon" aria-hidden="true" /></a>
-        <span class="account-name">{session?.user.name}</span>
-        <button class="sign-out" type="button" aria-label="Sign out" onClick={async () => { await signOut(); await refresh(); location.route('/sign-in', true); }}><LogOut class="icon" aria-hidden="true" /><span>Sign out</span></button>
+        <details class="account-menu" ref={accountMenu} onKeyDown={(event) => { if (event.key === 'Escape') { accountMenu.current?.removeAttribute('open'); (event.currentTarget.querySelector('summary') as HTMLElement | null)?.focus(); } }}>
+          <summary aria-label={`Account: ${session?.user.name ?? 'Account'}`}><span class="account-mark" aria-hidden="true">{session?.user.name.trim().charAt(0).toUpperCase() ?? 'A'}</span><span class="account-menu-name">{session?.user.name}</span></summary>
+          <div class="account-popover"><div class="account-popover-person"><strong>{session?.user.name}</strong><small>{session?.user.email}</small></div><nav aria-label="Account"><a href="/workspace/profile" onClick={() => accountMenu.current?.removeAttribute('open')}><User class="icon" aria-hidden="true" />Profile</a><a href="/workspace/settings" onClick={() => accountMenu.current?.removeAttribute('open')}><Settings class="icon" aria-hidden="true" />Personal settings</a><a href="/workspace/settings#workspace-memberships" onClick={() => accountMenu.current?.removeAttribute('open')}><Users class="icon" aria-hidden="true" />Memberships</a></nav><button type="button" onClick={async () => { accountMenu.current?.removeAttribute('open'); await signOut(); location.route('/sign-in', true); }}><LogOut class="icon" aria-hidden="true" />Sign out</button></div>
+        </details>
       </div>
     </header>
     <div class="shell-body">
@@ -130,7 +139,6 @@ export function AppShell({ children }: { children: ComponentChildren }) {
           const active = item.href === '/workspace' ? path === item.href : path === item.href || path.startsWith(`${item.href}/`);
           return <a key={item.href} class="rail-link" href={item.href} aria-current={active ? 'page' : undefined} title={`G then ${item.shortcut.toLowerCase()}`}><item.icon class="icon" aria-hidden="true" /><span>{item.label}</span><kbd>G {item.shortcut}</kbd></a>;
         })}
-        <div class="rail-account"><span class="account-mark" aria-hidden="true">{session?.user.name.trim().charAt(0).toUpperCase() ?? 'A'}</span><span class="account-copy"><strong>{session?.user.name}</strong><small>Signed in</small></span></div>
       </nav> : environment === 'studio' ? <nav class="secondary-rail" aria-label="Studio lenses">
         <span class="rail-caption">Studio</span>
         <a class="rail-link" href="/workspace/studio" aria-current="page"><LayoutGrid class="icon" aria-hidden="true" /><span>Object explorer</span></a>

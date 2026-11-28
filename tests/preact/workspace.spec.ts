@@ -41,7 +41,7 @@ const studioOverview = {
 };
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: {
-    session: { id: 'session-1', userId: 'person-1' }, user: { id: 'person-1', name: 'Wanjiku', email: 'person@example.test' },
+    session: { id: 'session-1', userId: 'person-1' }, user: { id: 'person-1', name: 'Wanjiku account', email: 'person@example.test' },
   } }));
   await page.route('**/api/me/network', (route) => route.fulfill({ json: { data: network } }));
   await page.route('**/api/me/organizations', (route) => route.fulfill({ json: { data: [organization] } }));
@@ -125,7 +125,7 @@ test('workspace destinations render authorized live-data shapes', async ({ page 
     ['/workspace/workbench/value', /Value/],
     ['/workspace/studio', /Record explorer/],
     ['/workspace/connect', /Connect/],
-    ['/workspace/profile', /Profile/],
+    ['/workspace/profile', /Wanjiku/],
     ['/workspace/settings', /Settings/],
   ];
   for (const [route, heading] of checks) {
@@ -174,6 +174,17 @@ test('workspace routes stay within viewport at supported widths', async ({ page 
   }
 });
 
+test('profile changes to a single-column reading flow before the shell gets narrow', async ({ page }) => {
+  await page.goto('/workspace/profile');
+  const layout = page.locator('.profile-layout');
+  for (const width of [875, 1000, 1001, 1100, 1101, 1200]) {
+    await page.setViewportSize({ width, height: 844 });
+    const columns = await layout.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+    expect(columns, `profile columns at ${width}px`).toBe(width <= 1100 ? 1 : 2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `profile overflow at ${width}px`).toBeLessThanOrEqual(width);
+  }
+});
+
 test('workspace skip link receives keyboard focus', async ({ page }) => {
   await page.goto('/workspace');
   await page.keyboard.press('Tab');
@@ -192,12 +203,26 @@ test('top bar keeps APT identity, Commons-scoped search, and environment context
   await page.goto('/workspace/studio');
   await expect(page.locator('.topbar-identity')).toContainText(/studio/i);
   await expect(page.locator('.topbar-identity')).toContainText('Object explorer');
-  await expect(page.getByRole('button', { name: /Sign out/ })).toBeVisible();
-  for (const width of [390, 760, 1024, 1440]) {
+  const account = page.locator('.account-menu');
+  await account.locator('summary').click();
+  await expect(account.getByRole('link', { name: 'Profile' })).toBeVisible();
+  await expect(account.getByRole('link', { name: 'Personal settings' })).toBeVisible();
+  await expect(account.getByRole('link', { name: 'Memberships' })).toBeVisible();
+  await expect(account.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(account).not.toHaveAttribute('open', '');
+  await page.goto('/workspace');
+  for (const width of [320, 359, 360, 390, 430, 431, 520, 521, 760, 761, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.getByRole('searchbox', { name: 'Search open work in Commons' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Profile' })).toBeVisible();
+    await expect(page.getByText('Commons', { exact: true }).first()).toBeVisible();
+    await expect(account.locator('summary')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `top bar at ${width}px`).toBeLessThanOrEqual(width);
+    if (width <= 760) {
+      const nav = page.getByRole('navigation', { name: 'Workspace destinations' });
+      await expect(nav.getByRole('link')).toHaveCount(5);
+      for (const label of ['My desk', 'Commons', 'Workbench', 'Network', 'Records']) await expect(nav.getByRole('link', { name: label })).toBeInViewport();
+    }
   }
 });
 
@@ -366,12 +391,55 @@ test('command gates disable actions with terse reasons and block section bodies'
   await expect(page.getByRole('button', { name: 'Submit report' })).toHaveCount(0);
 });
 
-test('profile shows identity and memberships read-only', async ({ page }) => {
+test('profile separates participation, submitted reports, review, and memberships', async ({ page }) => {
+  await page.route('**/api/workbench', (route) => route.fulfill({ json: { data: {
+    ...workbench,
+    myWork: [{ undertakingId: 'work-1', title: undertaking.title, scope: undertaking.scope, status: 'active', organizationId: 'org-1', organizationName: 'Wanjiku Studio', joinedAt: '2026-11-25T10:00:00.000Z' }],
+    myInterests: [{ undertakingId: 'work-2', title: 'Restore the water pump', status: 'open', organizationName: 'North Works', message: 'I can help with testing.', createdAt: '2026-11-26T10:00:00.000Z' }],
+  } } }));
+  await page.route('**/api/undertakings/work-1', (route) => route.fulfill({ json: { data: {
+    ...detail,
+    position: { ...detail.position, isParticipant: true },
+    reports: [{ id: 'report-1', authorPersonId: 'person-1', authorName: 'Wanjiku', report: 'Repaired the press rollers and tested the feed.', standing: 'unverified', hashAnchor: 'sha256:abc', contradictsReportId: null, createdAt: '2026-11-27T10:00:00.000Z', artifacts: [{ id: 'artifact-1', label: 'Test notes', kind: 'document', summary: 'Feed test results', sha256: 'abcdef1234567890', capturedAt: '2026-11-27T10:00:00.000Z' }], review: { id: 'review-1', reportId: 'report-1', reviewerName: 'Amina', decision: 'accepted', rationale: 'Feed test repeated successfully.', createdAt: '2026-11-28T10:00:00.000Z' } }],
+  } } }));
   await page.goto('/workspace/profile');
-  await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
-  await expect(page.getByText('person@example.test')).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Wanjiku Studio' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'manager' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wanjiku', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign-in details' })).toBeVisible();
+  await expect(page.locator('#workspace-main').getByText('Wanjiku account', { exact: true })).toBeVisible();
+  await expect(page.locator('#workspace-main').getByText('person@example.test')).toBeVisible();
+  await expect(page.getByText('No accepted work is recorded for this person yet.')).toHaveCount(0);
+  const workButton = page.getByRole('button', { name: /Repair the community press/ });
+  await expect(workButton).toHaveAttribute('aria-controls', 'profile-work-details');
+  await expect(workButton).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('Self-submitted report')).toBeVisible();
+  await expect(page.getByText('Repaired the press rollers and tested the feed.')).toBeVisible();
+  await expect(page.getByText('Organizational review · Accepted')).toBeVisible();
+  await expect(page.getByText('Feed test repeated successfully.')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Restore the water pump/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Expressions of interest' })).toBeVisible();
+  await expect(page.getByText('Wanjiku Studio', { exact: true })).toBeVisible();
+});
+
+test('profile shows report read failures instead of implying no submitted reports', async ({ page }) => {
+  await page.route('**/api/workbench', (route) => route.fulfill({ json: { data: {
+    ...workbench,
+    myWork: [{ undertakingId: 'work-1', title: undertaking.title, scope: undertaking.scope, status: 'active', organizationId: 'org-1', organizationName: 'Wanjiku Studio', joinedAt: '2026-11-25T10:00:00.000Z' }],
+  } } }));
+  await page.route('**/api/undertakings/work-1', (route) => route.fulfill({ status: 503, json: { error: 'service_unavailable' } }));
+  await page.goto('/workspace/profile');
+  await expect(page.getByRole('heading', { name: 'Reports unavailable' })).toBeVisible();
+  await expect(page.getByText('No submitted reports are recorded for this work.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test('account menu groups profile, personal settings, memberships, and sign out', async ({ page }) => {
+  await page.goto('/workspace');
+  const account = page.locator('.account-menu');
+  await account.locator('summary').click();
+  await expect(account.getByRole('link', { name: 'Profile' })).toBeVisible();
+  await account.getByRole('link', { name: 'Memberships' }).click();
+  await expect(page).toHaveURL(/\/workspace\/settings#workspace-memberships$/);
+  await expect(page.getByRole('heading', { name: 'Memberships' })).toBeVisible();
 });
 
 test('settings persist theme choice and reduced motion', async ({ page }) => {
