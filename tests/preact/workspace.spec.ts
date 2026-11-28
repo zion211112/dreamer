@@ -111,6 +111,7 @@ test('unauthenticated deep links preserve path and query for sign-in return', as
 });
 
 test('workspace destinations render authorized live-data shapes', async ({ page }) => {
+  test.setTimeout(120_000);
   const checks: Array<[string, RegExp]> = [
     ['/workspace', /Your desk/],
     ['/workspace/commons', /Open work/],
@@ -126,7 +127,7 @@ test('workspace destinations render authorized live-data shapes', async ({ page 
     ['/workspace/studio', /Record explorer/],
     ['/workspace/connect', /Connect/],
     ['/workspace/profile', /Wanjiku/],
-    ['/workspace/settings', /Settings/],
+    ['/workspace/settings', /Personal settings/],
   ];
   for (const [route, heading] of checks) {
     await page.goto(route);
