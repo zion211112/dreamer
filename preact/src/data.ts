@@ -1,6 +1,6 @@
 import { ApiError, api } from './api';
 import { parseStudioGraphQuery, parseStudioQuery, type StudioQuery } from '../../libs/domain/src/studio-query';
-import type { IntelligenceFeed, StudioGraph, StudioObjectSet, StudioOverview, StudioObjectTypeId, UndertakingDetail, VcVerification, WorkspaceEvent, WorkspaceNetwork, WorkspaceOrganization, WorkspaceUndertaking, WorkbenchSummary } from './types';
+import type { StudioGraph, StudioObjectSet, StudioOverview, StudioObjectTypeId, UndertakingDetail, VcVerification, WorkspaceEvent, WorkspaceNetwork, WorkspaceOrganization, WorkspaceUndertaking, WorkbenchSummary } from './types';
 
 export const data = {
   organizations: () => api.get<WorkspaceOrganization[]>('/api/me/organizations'),
@@ -14,7 +14,6 @@ export const data = {
     return { ...work, organizations: network.organizations };
   },
   workbench: () => api.get<WorkbenchSummary>('/api/workbench'),
-  intelligence: () => api.get<IntelligenceFeed>('/api/intelligence'),
   verifyBundle: (bundle: unknown) => api.post<VcVerification>('/api/vc/verify', { bundle }),
   undertaking: (id: string) => api.get<UndertakingDetail>(`/api/undertakings/${encodeURIComponent(id)}`),
   studioOverview: () => api.get<StudioOverview>('/api/studio'),

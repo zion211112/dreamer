@@ -32,20 +32,13 @@ const workbench = {
   needsYou: [{ kind: 'interest', interestId: 'interest-1', undertakingId: 'work-1', title: undertaking.title, organizationName: organization.name, personName: 'Amina Builder', message: 'I can help with the press restoration.', createdAt: '2026-11-27T10:00:00.000Z' }],
   offersToYou: [], myWork: [], myInterests: [], organizationWork: [],
 };
+const studioUndertakingId = '123e4567-e89b-42d3-a456-426614174000';
 const studioOverview = {
   person: { id: 'person-1' }, counts: {}, organizations: [organization], serverTime: '2026-11-26T10:00:00.000Z',
   types: ['organization', 'undertaking', 'person', 'interest', 'offer', 'report', 'review', 'event'].map((id) => ({
     id, label: id, plural: `${id}s`, description: '', hrefTemplate: null, properties: [], filterable: [],
   })),
 };
-const intelligence = {
-  generatedAt: '2026-11-27T09:00:00.000Z', provenanceHash: 'a1b2c3d4e5f6789012345678',
-  findings: [
-    { title: 'Report unreviewed for 5 days', severity: 'high', citations: [{ undertakingId: 'work-1', reportId: 'report-9' }], suggestedAction: 'Review the report or reassign.' },
-    { title: 'Interest pending triage', severity: 'low', citations: [{ undertakingId: 'work-1', reportId: null }], suggestedAction: 'Triage the interest.' },
-  ],
-};
-
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: {
     session: { id: 'session-1', userId: 'person-1' }, user: { id: 'person-1', name: 'Wanjiku', email: 'person@example.test' },
@@ -57,15 +50,63 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/workbench', (route) => route.fulfill({ json: { data: workbench } }));
   await page.route('**/api/undertakings/work-1', (route) => route.fulfill({ json: { data: detail } }));
   await page.route('**/api/studio', (route) => route.fulfill({ json: { data: studioOverview } }));
-  await page.route('**/api/studio/query', (route) => route.fulfill({ json: { data: { type: 'undertaking', total: 1, facets: [], objects: [] } } }));
-  await page.route('**/api/intelligence', (route) => route.fulfill({ json: { data: intelligence } }));
+  await page.route('**/api/studio/query', (route) => route.fulfill({ json: { data: {
+    type: 'undertaking', total: 1, facets: [], objects: [{
+      type: 'undertaking', id: studioUndertakingId, title: undertaking.title, subtitle: undertaking.organizationName,
+      status: 'open', href: '/workspace/workbench/work-1', properties: { title: undertaking.title },
+    }],
+  } } }));
+  await page.route('**/api/studio/graph**', (route) => route.fulfill({ json: { data: {
+    root: `undertaking:${studioUndertakingId}`, nodes: [], edges: [],
+  } } }));
 });
 
-test('unauthenticated workspace redirects to sign-in and preserves its destination', async ({ page }) => {
+test('root redirects to the public landing route', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/landing$/);
+  await expect(page.getByRole('heading', { name: 'One record for people, work, evidence.' })).toBeVisible();
+});
+
+test('legacy value routes preserve the explicit empty value view', async ({ page }) => {
+  await page.goto('/workspace/value');
+  await expect(page).toHaveURL(/\/workspace\/workbench\/value$/);
+  await expect(page.getByRole('heading', { name: 'Value', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No value records visible' })).toBeVisible();
+  await expect(page.getByText('Work status does not establish settlement.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'No value records visible' })).toBeVisible();
+});
+
+test('legacy workspace paths resolve to their canonical destinations', async ({ page }) => {
+  const aliases: Array<[string, RegExp]> = [
+    ['/workspace/reference', /\/workspace\/studio$/],
+    ['/workspace/ontology', /\/workspace\/studio$/],
+    ['/workspace/sovereignty', /\/workspace\/studio$/],
+    ['/workspace/value', /\/workspace\/workbench\/value$/],
+    ['/workspace/intelligence', /\/workspace\/records\/annals$/],
+    ['/workspace/network', /\/workspace\/network\/people$/],
+    ['/workspace/records', /\/workspace\/records\/canon$/],
+  ];
+  for (const [alias, canonical] of aliases) {
+    await page.goto(alias);
+    await expect(page).toHaveURL(canonical);
+  }
+  await page.goto('/workspace/workbench/value');
+  await expect(page.getByRole('heading', { name: 'No value records visible' })).toBeVisible();
+});
+
+test('unknown workspace subsections remain not found', async ({ page }) => {
+  for (const route of ['/workspace/network/unknown', '/workspace/records/unknown']) {
+    await page.goto(route);
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  }
+});
+
+test('unauthenticated deep links preserve path and query for sign-in return', async ({ page }) => {
   await page.unroute('**/api/auth/get-session');
   await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
-  await page.goto('/workspace');
-  await expect(page).toHaveURL(/\/sign-in\?redirect=%2Fworkspace$/);
+  await page.goto('/workspace/commons?q=press');
+  await expect(page).toHaveURL(/\/sign-in\?redirect=%2Fworkspace%2Fcommons%3Fq%3Dpress$/);
   await expect(page.getByRole('heading', { name: 'Sign in', level: 1 })).toBeVisible();
 });
 
@@ -75,13 +116,22 @@ test('workspace destinations render authorized live-data shapes', async ({ page 
     ['/workspace/commons', /Open work/],
     ['/workspace/workbench', /Workbench/],
     ['/workspace/network/people', /Network/],
+    ['/workspace/network/institutions', /Network/],
+    ['/workspace/network/capabilities', /Network/],
     ['/workspace/records/canon', /Records/],
     ['/workspace/records/annals', /Records/],
     ['/workspace/records/roll', /Records/],
+    ['/workspace/workbench/work-1', /Repair the community press/],
+    ['/workspace/workbench/value', /Value/],
     ['/workspace/studio', /Record explorer/],
+    ['/workspace/connect', /Connect/],
+    ['/workspace/profile', /Profile/],
+    ['/workspace/settings', /Settings/],
   ];
   for (const [route, heading] of checks) {
     await page.goto(route);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(heading);
+    await page.reload();
     await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(heading);
     if (route === '/workspace/commons') {
       await expect(page.getByRole('button', { name: /Repair the community press/ })).toBeVisible();
@@ -103,6 +153,31 @@ test('environment shell keeps five Operate destinations and follows Studio and C
   await expect(page.getByRole('navigation', { name: 'Operating environments' }).getByRole('button', { name: 'Connect' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Connect', level: 1 })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Planned Connect capabilities' }).getByText('Partner portals', { exact: true })).toBeVisible();
+});
+
+test('workspace routes stay within viewport at supported widths', async ({ page }) => {
+  test.setTimeout(120_000);
+  const routes = [
+    '/workspace', '/workspace/commons', '/workspace/workbench', '/workspace/workbench/work-1',
+    '/workspace/workbench/value', '/workspace/network/people', '/workspace/network/institutions',
+    '/workspace/network/capabilities', '/workspace/records/canon', '/workspace/records/annals',
+    '/workspace/records/roll', '/workspace/studio', '/workspace/connect',
+    '/workspace/profile', '/workspace/settings',
+  ];
+  for (const width of [390, 760, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const route of routes) {
+      await page.goto(route);
+      await expect(page.locator('#workspace-main')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${route} at ${width}px`).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
+test('workspace skip link receives keyboard focus', async ({ page }) => {
+  await page.goto('/workspace');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
 });
 
 test('mobile environment shell has no horizontal overflow and keeps navigation reachable', async ({ page }) => {
@@ -135,6 +210,50 @@ test('command palette opens on Ctrl+K and navigates to Studio', async ({ page })
   await page.keyboard.press('g');
   await page.keyboard.press('w');
   await expect(page).toHaveURL(/\/workspace\/workbench$/);
+});
+
+test('Studio type and search filters survive direct links, refresh, and navigation', async ({ page }) => {
+  await page.goto('/workspace/studio?type=person&q=Amina');
+  await expect(page.getByRole('tab', { name: /persons/i })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Search persons')).toHaveValue('Amina');
+  await page.reload();
+  await expect(page.getByRole('tab', { name: /persons/i })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Search persons')).toHaveValue('Amina');
+  await page.getByRole('tab', { name: /organizations/i }).click();
+  await expect(page).toHaveURL(/\/workspace\/studio\?type=organization&q=Amina$/);
+});
+
+test('Studio trims submitted search without issuing duplicate queries', async ({ page }) => {
+  const searches: string[] = [];
+  await page.route('**/api/studio/query', async (route) => {
+    searches.push(route.request().postDataJSON().search ?? '');
+    await route.fulfill({ json: { data: { type: 'undertaking', total: 0, facets: [], objects: [] } } });
+  });
+  await page.goto('/workspace/studio');
+  await expect.poll(() => searches.length).toBe(1);
+  searches.length = 0;
+  const search = page.getByLabel('Search undertakings');
+  await search.fill('Amina ');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page).toHaveURL(/\/workspace\/studio\?q=Amina$/);
+  await expect(search).toHaveValue('Amina');
+  await expect.poll(() => searches.length).toBe(1);
+  expect(searches).toEqual(['Amina']);
+});
+
+test('Studio records have one keyboard-accessible selection control', async ({ page }) => {
+  let graphRequests = 0;
+  await page.route('**/api/studio/graph**', async (route) => {
+    graphRequests += 1;
+    await route.fulfill({ json: { data: { root: `undertaking:${studioUndertakingId}`, nodes: [], edges: [] } } });
+  });
+  await page.goto('/workspace/studio');
+  const record = page.getByRole('button', { name: 'Repair the community press' });
+  await expect(record).toBeVisible();
+  await record.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Repair the community press' })).toBeVisible();
+  await expect.poll(() => graphRequests).toBe(1);
 });
 
 test('graph mode lists and selects authorized records accessibly', async ({ page }) => {
@@ -224,16 +343,6 @@ test('command gates disable actions with terse reasons and block section bodies'
   await page.goto('/workspace/workbench/work-1');
   await expect(page.getByText('Work is closed', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Submit report' })).toHaveCount(0);
-});
-
-test('intelligence lens renders findings with citations and provenance', async ({ page }) => {
-  await page.goto('/workspace/intelligence');
-  await expect(page.getByRole('heading', { name: 'Intelligence', level: 1 })).toBeVisible();
-  await expect(page.getByText('Report unreviewed for 5 days')).toBeVisible();
-  await expect(page.getByRole('link', { name: /report report-9/ })).toBeVisible();
-  await expect(page.locator('.severity-high')).toBeVisible();
-  await expect(page.locator('.severity-low')).toBeVisible();
-  await expect(page.locator('.feed-footer')).toContainText('a1b2c3d4e5f6');
 });
 
 test('profile shows identity and memberships read-only', async ({ page }) => {

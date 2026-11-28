@@ -35,35 +35,37 @@ export function Workspace() {
     if (path === '/workspace' || path === '/workspace/') return 'home';
     if (path === '/workspace/commons') return 'commons';
     if (path === '/workspace/workbench') return 'workbench';
-    if (path.startsWith('/workspace/workbench/')) return 'undertaking';
-    if (path === '/workspace/network' || path.startsWith('/workspace/network/')) return 'network';
-    if (path === '/workspace/records' || path.startsWith('/workspace/records/')) return 'records';
+    if (path === '/workspace/value' || path === '/workspace/workbench/value') return 'value';
+    if (/^\/workspace\/workbench\/[^/]+$/.test(path)) return 'undertaking';
+    if (['/workspace/network', '/workspace/network/people', '/workspace/network/institutions', '/workspace/network/capabilities'].includes(path)) return 'network';
+    if (['/workspace/records', '/workspace/records/canon', '/workspace/records/annals', '/workspace/records/roll'].includes(path)) return 'records';
     if (path === '/workspace/reference' || path === '/workspace/studio') return 'reference';
     if (path === '/workspace/connect') return 'connect';
-    if (path === '/workspace/intelligence') return 'intelligence';
     if (path === '/workspace/profile') return 'profile';
     if (path === '/workspace/settings') return 'settings';
+    if (path === '/workspace/intelligence') return 'redirect';
     if (path === '/workspace/ontology' || path === '/workspace/sovereignty') return 'reference';
-    if (path === '/workspace/value' || path === '/workspace/workbench/value') return 'workbench';
     return 'notFound';
   }, [path]);
   useEffect(() => {
     if (path === '/workspace/ontology' || path === '/workspace/sovereignty') location.route('/workspace/studio', true);
     if (path === '/workspace/reference') location.route('/workspace/studio', true);
-    if (path === '/workspace/value' || path === '/workspace/workbench/value') location.route('/workspace/workbench', true);
+    if (path === '/workspace/value') location.route('/workspace/workbench/value', true);
+    if (path === '/workspace/intelligence') location.route('/workspace/records/annals', true);
     if (path === '/workspace/network') location.route('/workspace/network/people', true);
     if (path === '/workspace/records') location.route('/workspace/records/canon', true);
   }, [path]);
   const id = path.startsWith('/workspace/workbench/') ? decodeURIComponent(path.slice('/workspace/workbench/'.length)) : '';
+  if (route === 'redirect') return <StateMessage title="Opening Records" kind="loading" />;
   if (route === 'home') return <Home />;
   if (route === 'commons') return <Commons />;
   if (route === 'workbench') return <Workbench />;
+  if (route === 'value') return <Value />;
   if (route === 'undertaking') return <Undertaking id={id} />;
   if (route === 'network') return <Network section={path.split('/')[3] ?? 'people'} />;
   if (route === 'records') return <Records lens={path.split('/')[3] ?? 'canon'} />;
   if (route === 'reference') return <Reference />;
   if (route === 'connect') return <Connect />;
-  if (route === 'intelligence') return <Intelligence />;
   if (route === 'profile') return <Profile />;
   if (route === 'settings') return <Settings />;
   return <StateMessage title="Page not found" kind="error">Not in the workspace.</StateMessage>;
@@ -160,7 +162,7 @@ function Workbench() {
   const addMember = async (event: Event) => { event.preventDefault(); if (!activeOrganizationId || !memberEmail.trim()) return; await run('add-member', async () => { const member = await data.addMember(activeOrganizationId, memberEmail.trim(), memberRole); setMemberEmail(''); setNotice(`${member.name} added as ${member.role}.`); await team.refresh(); }); };
   const decide = async (offerId: string, decision: 'accepted' | 'declined') => run(offerId, async () => { await data.decideOffer(offerId, decision); setNotice(decision === 'accepted' ? 'Offer accepted.' : 'Offer declined.'); await refresh(); });
   const close = async (item: WorkbenchSummary['organizationWork'][number]) => run(item.id, async () => { await data.closeUndertaking(item.organizationId, item.id); setNotice('Undertaking closed.'); await refresh(); });
-  return <section class="screen"><PageHeader eyebrow="Workbench · coordinate" title="Workbench" action={<a class="button button-primary" href="/workspace/commons"><Search class="icon" aria-hidden="true" /><span>Find work</span></a>}>Publish scoped work; decide interest through offers; report and review delivery.</PageHeader>
+  return <section class="screen"><PageHeader eyebrow="Workbench · coordinate" title="Workbench" action={<><a class="button button-quiet" href="/workspace/workbench/value">Value</a><a class="button button-primary" href="/workspace/commons"><Search class="icon" aria-hidden="true" /><span>Find work</span></a></>}>Publish scoped work; decide interest through offers; report and review delivery.</PageHeader>
     {error && !summary ? <StateMessage title="Workbench unavailable" kind="error" retry={() => void refresh()}>{error}</StateMessage> : loading && !summary ? <StateMessage title="Loading" kind="loading" /> : summary && <>
       {notice && <p class="form-notice" role="status">{notice}</p>}{actionError && <p class="form-error" role="alert">{actionError}</p>}
       <nav class="workbench-tabs" aria-label="Workbench sections"><a href="#needs-you">Needs you <span>{summary.needsYou.length}</span></a><a href="#my-work">My work <span>{summary.myWork.length}</span></a><a href="#my-interest">My interest <span>{summary.myInterests.length}</span></a><a href="#offers-to-you">Offers <span>{summary.offersToYou.length}</span></a></nav>
@@ -312,12 +314,10 @@ function RollItem({ item }: { item: WorkspaceUndertaking }) {
 }
 function RollStage({ title, empty, children }: { title: string; empty: string; children: preact.ComponentChildren }) { const hasEntries = Array.isArray(children) ? children.length > 0 : Boolean(children); return <section><h3>{title}</h3>{hasEntries ? children : <p class="muted">{empty}</p>}</section>; }
 
-function Intelligence() {
-  const feed = useLoad(() => data.intelligence(), 'intelligence');
-  return <section class="screen"><PageHeader eyebrow="Intelligence" title="Intelligence" />
-    {feed.error ? <StateMessage title="Feed unavailable" kind="error" retry={() => void feed.refresh()}>{feed.error}</StateMessage> : feed.loading && !feed.value ? <div class="findings" aria-busy="true">{[0, 1, 2].map((row) => <div class="finding skeleton" key={row}><span class="severity-dot" /><span class="skeleton-line" /><span class="skeleton-line skeleton-line-short" /></div>)}</div> : feed.value ? (feed.value.findings.length ? <div class="findings">{feed.value.findings.map((finding, index) => <article class="finding" key={index}><span class={`severity-dot severity-${finding.severity.toLowerCase()}`} aria-hidden="true" /><div class="finding-body"><strong>{finding.title}</strong>{finding.citations.length > 0 && <div class="citation-row">{finding.citations.map((citation, chipIndex) => <a class="citation-chip" key={chipIndex} href={`/workspace/workbench/${encodeURIComponent(citation.undertakingId)}`}>{citation.reportId ? `report ${citation.reportId.slice(0, 8)}` : `work ${citation.undertakingId.slice(0, 8)}`}</a>)}</div>}<p class="finding-action">{finding.suggestedAction}</p></div></article>)}</div> : <StateMessage title="No findings" />) : null}
-    {feed.value && <footer class="feed-footer"><span>{dateLabel(feed.value.generatedAt)}</span><code class="hash">{feed.value.provenanceHash.slice(0, 12)}</code></footer>}
-  </section>;
+function Value() {
+  return <section class="screen"><PageHeader eyebrow="Workbench · explicit records" title="Value" action={<a class="button button-quiet" href="/workspace/workbench">Undertakings</a>}>
+    Explicit records only; work status is not settlement.
+  </PageHeader><StateMessage title="No value records visible">Work status does not establish settlement.</StateMessage></section>;
 }
 
 function Profile() {
@@ -405,23 +405,42 @@ function Connect() {
 }
 
 function Reference() {
+  const location = useLocation();
   const overview = useLoad(() => data.studioOverview(), 'studio-overview');
-  const [type, setType] = useState<StudioObjectTypeId>('undertaking');
-  const [query, setQuery] = useState('');
+  const initialType = TYPES.includes(location.query['type'] as StudioObjectTypeId) ? location.query['type'] as StudioObjectTypeId : 'undertaking';
+  const [type, setType] = useState<StudioObjectTypeId>(initialType);
+  const [query, setQuery] = useState(location.query['q'] ?? '');
   const [result, setResult] = useState<StudioObjectSet | null>(null);
   const [selected, setSelected] = useState<StudioObject | null>(null);
   const [graph, setGraph] = useState<StudioGraph | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const runQuery = async (nextType = type, search = query) => { setBusy(true); setError(''); try { setResult(await data.studioQuery({ type: nextType, search: search.trim() || undefined, limit: 40, offset: 0, sort: 'recent' })); setSelected(null); setGraph(null); } catch (cause) { setError(describeApiError(cause)); } finally { setBusy(false); } };
+  const syncQuery = (nextType: StudioObjectTypeId, search: string) => {
+    const normalizedSearch = search.trim();
+    const params = new URLSearchParams();
+    if (nextType !== 'undertaking') params.set('type', nextType);
+    if (normalizedSearch) params.set('q', normalizedSearch);
+    const suffix = params.toString();
+    location.route(`/workspace/studio${suffix ? `?${suffix}` : ''}`, true);
+  };
   useEffect(() => { void runQuery(type, query); }, [type]);
+  useEffect(() => {
+    const nextType = TYPES.includes(location.query['type'] as StudioObjectTypeId) ? location.query['type'] as StudioObjectTypeId : 'undertaking';
+    const nextQuery = (location.query['q'] ?? '').trim();
+    if (nextType !== type) setType(nextType);
+    if (nextQuery !== query.trim()) {
+      setQuery(nextQuery);
+      if (nextType === type) void runQuery(nextType, nextQuery);
+    }
+  }, [location.url]);
   const inspect = async (object: StudioObject) => { setSelected(object); setGraph(null); try { setGraph(await data.studioGraph(object.type, object.id, 1)); } catch (cause) { setError(describeApiError(cause)); } };
   const types = overview.value?.types ?? TYPES.map((id) => ({ id, plural: `${id[0].toUpperCase()}${id.slice(1)}s`, label: id, description: '', hrefTemplate: null, properties: [], filterable: [] }));
   return <section class="screen"><PageHeader eyebrow="Studio · typed read layer" title="Record explorer" />
     {overview.error && <StateMessage title="Studio unavailable" kind="error" retry={() => void overview.refresh()}>{overview.error}</StateMessage>}
-    <div class="studio-controls"><div class="studio-types" role="tablist" aria-label="Record types">{types.map((item) => <button role="tab" aria-selected={type === item.id} class={type === item.id ? 'control-active' : ''} key={item.id} onClick={() => setType(item.id)}>{item.plural}<small>{overview.value?.counts[item.id] ?? ''}</small></button>)}</div><form class="search-row" onSubmit={(event) => { event.preventDefault(); void runQuery(); }}><label for="studio-search">Search {type}s</label><input id="studio-search" value={query} onInput={(event) => setQuery((event.currentTarget as HTMLInputElement).value)} placeholder="Record, context, status" /><button class="button button-primary">Search</button></form></div>
+    <div class="studio-controls"><div class="studio-types" role="tablist" aria-label="Record types">{types.map((item) => <button role="tab" aria-selected={type === item.id} class={type === item.id ? 'control-active' : ''} key={item.id} onClick={() => { setType(item.id); syncQuery(item.id, query); }}>{item.plural}<small>{overview.value?.counts[item.id] ?? ''}</small></button>)}</div><form class="search-row" onSubmit={(event) => { event.preventDefault(); const search = query.trim(); setQuery(search); syncQuery(type, search); void runQuery(type, search); }}><label for="studio-search">Search {type}s</label><input id="studio-search" value={query} onInput={(event) => setQuery((event.currentTarget as HTMLInputElement).value)} placeholder="Record, context, status" /><button class="button button-primary">Search</button></form></div>
     {error && <p class="form-error" role="alert">{error}</p>}{busy && <p role="status">Querying…</p>}
-    <div class="studio-grid"><section class="records-table-wrap"><table class="records-table"><thead><tr><th>Record</th><th>Context</th><th>State</th></tr></thead><tbody>{result?.objects.map((object) => <tr key={`${object.type}-${object.id}`} class={selected?.id === object.id ? 'row-selected' : ''} onClick={() => void inspect(object)}><td><button class="table-link" onClick={() => void inspect(object)}>{object.title}</button></td><td>{object.subtitle}</td><td>{object.status ? humanise(object.status) : 'Recorded'}</td></tr>)}</tbody></table>{!busy && !result?.objects.length && <StateMessage title="No records match this view">No records, or outside authorized view.</StateMessage>}</section>
+    <div class="studio-grid"><section class="records-table-wrap"><table class="records-table"><caption class="sr-only">Authorized Studio records</caption><thead><tr><th scope="col">Record</th><th scope="col">Context</th><th scope="col">State</th></tr></thead><tbody>{result?.objects.map((object) => <tr key={`${object.type}-${object.id}`} class={selected?.id === object.id ? 'row-selected' : ''}><td><button class="table-link" type="button" aria-pressed={selected?.id === object.id} onClick={() => void inspect(object)}>{object.title}</button></td><td>{object.subtitle}</td><td>{object.status ? humanise(object.status) : 'Recorded'}</td></tr>)}</tbody></table>{!busy && !result?.objects.length && <StateMessage title="No records match this view">No records, or outside authorized view.</StateMessage>}</section>
       <aside class="object-inspector"><p class="eyebrow">Object</p>{selected ? <><span class="record-type">{selected.type}</span><h2>{selected.title}</h2><p>{selected.subtitle}</p><dl>{Object.entries(selected.properties).slice(0, 8).map(([key, value]) => <div key={key}><dt>{humanise(key)}</dt><dd>{value}</dd></div>)}</dl>{selected.href && <a class="text-link" href={selected.href}>Source record →</a>}<h3>Neighborhood</h3>{graph ? <><p>{graph.nodes.length} nodes · {graph.edges.length} links</p><ul>{graph.edges.map((edge) => <li key={edge.id}>{edge.label}</li>)}</ul>{!graph.edges.length && <p>No links.</p>}</> : <p role="status">Loading…</p>}</> : <><h2>Select a record</h2><p>Properties and links appear here.</p></>}</aside></div>
     <section class="reference-boundaries"><h2>Record distinctions</h2><ul><li>Person ≠ account, crew, or asset.</li><li>Claim ≠ evidence ≠ assessment.</li><li>Membership ≠ mandate.</li><li>Report ≠ review ≠ settlement.</li></ul></section>
   </section>;

@@ -148,19 +148,6 @@ export interface WorkspaceNetwork {
   members: Array<{ id: string; name: string; organizationId: string; organizationName: string; role: string }>;
 }
 
-export interface IntelligenceFinding {
-  title: string;
-  severity: string;
-  citations: Array<{ undertakingId: string; reportId: string | null }>;
-  suggestedAction: string;
-}
-
-export interface IntelligenceFeed {
-  generatedAt: string;
-  provenanceHash: string;
-  findings: IntelligenceFinding[];
-}
-
 export interface VcVerification {
   cryptographicIntegrity: boolean | string;
   issuerKnown: boolean | string;
