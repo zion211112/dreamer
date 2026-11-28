@@ -180,6 +180,27 @@ test('workspace skip link receives keyboard focus', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
 });
 
+test('top bar keeps APT identity, Commons-scoped search, and environment context', async ({ page }) => {
+  await page.goto('/workspace');
+  await expect(page.getByRole('link', { name: 'APT-LABS home' })).toBeVisible();
+  await expect(page.locator('.topbar-identity')).toContainText(/operate/i);
+  await expect(page.locator('.topbar-identity')).toContainText('My desk');
+  await expect(page.getByRole('searchbox', { name: 'Search open work in Commons' })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search open work in Commons' }).fill('community press');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/workspace\/commons\?q=community%20press$/);
+  await page.goto('/workspace/studio');
+  await expect(page.locator('.topbar-identity')).toContainText(/studio/i);
+  await expect(page.locator('.topbar-identity')).toContainText('Object explorer');
+  await expect(page.getByRole('button', { name: /Sign out/ })).toBeVisible();
+  for (const width of [390, 760, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.getByRole('searchbox', { name: 'Search open work in Commons' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Profile' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `top bar at ${width}px`).toBeLessThanOrEqual(width);
+  }
+});
+
 test('mobile environment shell has no horizontal overflow and keeps navigation reachable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/workspace/network/people');

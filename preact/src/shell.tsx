@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
-import { Archive, Compass, Hammer, House, LayoutGrid, Moon, Plug, Settings, SquareKanban, Sun, Table2, User, Users } from 'lucide-preact';
+import { Archive, Compass, Hammer, House, LayoutGrid, LogOut, Moon, Plug, Search, Settings, SquareKanban, Sun, Table2, User, Users } from 'lucide-preact';
 import { signOut, useAuth } from './session';
 import { resolvedTheme, theme } from './settings';
 
@@ -107,15 +107,17 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   return <div class="app-shell">
     <a class="skip-link" href="#workspace-main">Skip to main content</a>
     <header class="topbar">
-      <a class="brand" href="/workspace" aria-label="APT-LABS home"><span class="brand-mark" aria-hidden="true">A</span><span>APT-LABS</span></a>
-      <div class="top-context"><span class="context-label">{environment.toUpperCase()}</span><span>{environment === 'operate' ? current.label : environment === 'studio' ? 'Object explorer' : 'Partner exchange'}</span></div>
+      <div class="topbar-identity">
+        <a class="brand-rail" href="/workspace" aria-label="APT-LABS home"><span class="brand-mark" aria-hidden="true">A</span><span>APT-LABS</span></a>
+        <div class="top-context"><span class="context-label">{environment}</span><span>{environment === 'operate' ? current.label : environment === 'studio' ? 'Object explorer' : 'Partner exchange'}</span></div>
+      </div>
+      <label class="search-control"><span class="sr-only">Commons search</span><Search class="search-icon" aria-hidden="true" /><span class="search-scope" aria-hidden="true">Commons</span><span class="search-divider" aria-hidden="true" /><input type="search" aria-label="Search open work in Commons" placeholder="Search open work" onKeyDown={(event) => { if (event.key === 'Enter') location.route(`/workspace/commons?q=${encodeURIComponent((event.currentTarget as HTMLInputElement).value)}`); }} /><span class="search-hint" aria-hidden="true">↵</span></label>
       <div class="top-tools">
-        <label class="search-control"><span class="sr-only">Search open work in Commons</span><input type="search" placeholder="Search open work" onKeyDown={(event) => { if (event.key === 'Enter') location.route(`/workspace/commons?q=${encodeURIComponent((event.currentTarget as HTMLInputElement).value)}`); }} /><span class="search-hint" aria-hidden="true">↵</span></label>
         <button class="theme-toggle" type="button" aria-label={`Switch to ${resolvedTheme.value === 'dark' ? 'light' : 'dark'} theme`} aria-pressed={resolvedTheme.value === 'dark'} onClick={() => { theme.value = resolvedTheme.value === 'dark' ? 'light' : 'dark'; }}><span class="icon-slot" aria-hidden="true">{resolvedTheme.value === 'dark' ? <Sun class="icon icon-14" /> : <Moon class="icon icon-14" />}</span><span>{resolvedTheme.value === 'dark' ? 'Light' : 'Dark'}</span></button>
         <a class="icon-button" href="/workspace/profile" aria-label="Profile"><User class="icon" aria-hidden="true" /></a>
         <a class="icon-button" href="/workspace/settings" aria-label="Settings"><Settings class="icon" aria-hidden="true" /></a>
         <span class="account-name">{session?.user.name}</span>
-        <button class="sign-out" type="button" onClick={async () => { await signOut(); await refresh(); location.route('/sign-in', true); }}>Sign out</button>
+        <button class="sign-out" type="button" aria-label="Sign out" onClick={async () => { await signOut(); await refresh(); location.route('/sign-in', true); }}><LogOut class="icon" aria-hidden="true" /><span>Sign out</span></button>
       </div>
     </header>
     <div class="shell-body">
