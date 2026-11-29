@@ -1,0 +1,175 @@
+import type {
+  BootstrapPayload,
+  IntelligenceResponse,
+  UndertakingDossier,
+  VerifiableEvidenceBundle,
+  VCVerificationResult,
+} from '../shared/types';
+
+async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    ...init,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`) as Error & {
+      code?: string;
+      status?: number;
+    };
+    err.code = data.code;
+    err.status = res.status;
+    throw err;
+  }
+  return data as T;
+}
+
+export const api = {
+  bootstrap(actorId: string) {
+    return apiFetch<BootstrapPayload>(`/api/bootstrap?actorId=${encodeURIComponent(actorId)}`);
+  },
+
+  getUndertaking(undertakingId: string, actorId: string) {
+    return apiFetch<UndertakingDossier>(
+      `/api/undertakings/${encodeURIComponent(undertakingId)}?actorId=${encodeURIComponent(actorId)}`
+    );
+  },
+
+  executeCommand(
+    actorId: string,
+    command: string,
+    payload: Record<string, unknown>,
+    idempotencyKey?: string
+  ) {
+    return apiFetch<{ ok: boolean; command: string; result: Record<string, any> }>(
+      '/api/commands/execute',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          actorId,
+          command,
+          payload,
+          idempotencyKey: idempotencyKey ?? `${command}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        }),
+      }
+    );
+  },
+
+  queryNetworkReadiness(params: { capability?: string; startDate?: string; endDate?: string }) {
+    const sp = new URLSearchParams();
+    if (params.capability) sp.set('capability', params.capability);
+    if (params.startDate) sp.set('startDate', params.startDate);
+    if (params.endDate) sp.set('endDate', params.endDate);
+    return apiFetch<{
+      actors: any[];
+      resources: any[];
+      queryWindow: { start: string; end: string; capability: string };
+    }>(`/api/network/readiness?${sp.toString()}`);
+  },
+
+  validateWorkflow(body: {
+    stages: any[];
+    transitions: any[];
+    mandatoryEvidenceChecklist: string[];
+  }) {
+    return apiFetch<{ valid: boolean; issues: Array<{ severity: 'error' | 'warning'; message: string }> }>(
+      '/api/studio/validate',
+      { method: 'POST', body: JSON.stringify(body) }
+    );
+  },
+
+  simulateWorkflow(body: {
+    workflowId: string;
+    testActorId: string;
+    artifactCount: number;
+    sameSubmitterAsVerifier: boolean;
+  }) {
+    return apiFetch<{
+      workflowId: string;
+      workflowVersion: string;
+      testedActor: string;
+      testedRole: string;
+      summary: string;
+      steps: Array<{
+        stageId: string;
+        stageLabel: string;
+        passed: boolean;
+        slaHours: number;
+        requiredAuthority: string;
+        reasons: string[];
+      }>;
+    }>('/api/studio/simulate', { method: 'POST', body: JSON.stringify(body) });
+  },
+
+  exportVcBundle(claimId: string, actorId: string) {
+    return apiFetch<VerifiableEvidenceBundle>(
+      `/api/claims/${encodeURIComponent(claimId)}/vc-bundle?actorId=${encodeURIComponent(actorId)}`
+    );
+  },
+
+  verifyVcBundle(bundle: VerifiableEvidenceBundle) {
+    return apiFetch<VCVerificationResult>('/api/vc/verify', {
+      method: 'POST',
+      body: JSON.stringify({ bundle }),
+    });
+  },
+
+  runIntelligence(actorId: string, query: string) {
+    return apiFetch<IntelligenceResponse>('/api/intelligence/query', {
+      method: 'POST',
+      body: JSON.stringify({ actorId, query }),
+    });
+  },
+};
+
+// Browser-native WebCrypto SHA-256 for genuine offline Field Mode evidence hashing!
+export async function browserSha256(text: string): Promise<string> {
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const bytes = new TextEncoder().encode(text);
+    const hashBuf = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(hashBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  // Fallback deterministic hex when crypto.subtle is unavailable on plain HTTP
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0').repeat(8);
+}
+
+export interface OfflineFieldItem {
+  localId: string;
+  undertakingId: string;
+  workPackageTitle: string;
+  activityType: string;
+  summary: string;
+  locationCoords: string;
+  observedAt: string;
+  deviceId: string;
+  artifactFilename?: string;
+  artifactCaption?: string;
+  artifactSha256?: string;
+  simulateConflict: boolean;
+}
+
+const OFFLINE_KEY = 'aptlabs_offline_field_outbox_v1';
+
+export function loadOfflineOutbox(): OfflineFieldItem[] {
+  try {
+    const raw = localStorage.getItem(OFFLINE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveOfflineOutbox(items: OfflineFieldItem[]): void {
+  try {
+    localStorage.setItem(OFFLINE_KEY, JSON.stringify(items));
+  } catch {
+    // ignore quota issues
+  }
+}

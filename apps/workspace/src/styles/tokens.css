@@ -1,0 +1,136 @@
+/* ==========================================================================
+   APT-LABS SUBLIME DESIGN SYSTEM
+   Primary: Cosmic Obsidian & Warm Alabaster (deep matte volcanic slate,
+            champagne gold value harmonics, celadon sage verified pulse)
+   Alternate: Daylight Mineral (hand-milled warm limestone & silk alabaster)
+   Spatial Grammar: Golden Ratio (φ = 1.618) & Quiet Negative Space
+   ========================================================================== */
+
+:root,
+[data-theme='slate'] {
+  /* Deep cosmic obsidian & matte forest-ink tonal ladder */
+  --bg-rail: #090b0a;
+  --bg-nav: #0d100f;
+  --bg-canvas: #101312;
+  --bg-recessed: #0d100f;
+  --bg-panel: #141816;
+  --bg-surface: #161b19;
+  --bg-elevated: #1c221f;
+  --bg-hover: rgba(242, 238, 230, 0.045);
+  --bg-selected: rgba(126, 184, 152, 0.11);
+
+  /* Optical hairlines — quiet, crisp, zero visual noise */
+  --border-hairline: rgba(242, 238, 230, 0.075);
+  --border-strong: rgba(242, 238, 230, 0.16);
+  --border-subtle: rgba(242, 238, 230, 0.048);
+
+  /* Warm alabaster & stone inks */
+  --ink-primary: #f2eee6;
+  --ink-secondary: #a8a49a;
+  --ink-tertiary: #707068;
+  --ink-inverse: #0b0d0c;
+
+  /* Burnished Champagne Gold — value creation, minting, capital backing, φ harmonics */
+  --gold: #d8b876;
+  --gold-bg: rgba(216, 184, 118, 0.11);
+  --gold-border: rgba(216, 184, 118, 0.30);
+
+  /* Epistemic mineral glazes */
+  --ep-authority: #82b4da;
+  --ep-authority-bg: rgba(130, 180, 218, 0.10);
+  --ep-authority-border: rgba(130, 180, 218, 0.26);
+
+  --ep-verified: #79bc9b;
+  --ep-verified-bg: rgba(121, 188, 155, 0.11);
+  --ep-verified-border: rgba(121, 188, 155, 0.28);
+
+  --ep-provisional: #d8b876;
+  --ep-contested: #dca85a;
+  --ep-contested-bg: rgba(220, 168, 90, 0.11);
+  --ep-contested-border: rgba(220, 168, 90, 0.28);
+
+  --ep-breach: #de7474;
+  --ep-breach-bg: rgba(222, 116, 116, 0.11);
+  --ep-breach-border: rgba(222, 116, 116, 0.28);
+
+  --ep-federated: #c69f86;
+  --ep-federated-bg: rgba(198, 159, 134, 0.10);
+  --ep-federated-border: rgba(198, 159, 134, 0.26);
+
+  --ep-neutral: #a8a49a;
+  --ep-neutral-bg: rgba(168, 164, 154, 0.085);
+  --ep-neutral-border: rgba(168, 164, 154, 0.18);
+
+  /* Typographic triad */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+
+  /* Shared architectural geometry */
+  --horizon-h: 52px;
+  --rail-w: 62px;
+  --nav-w: 228px;
+  --inspector-w: 312px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-popover: 0 24px 60px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(242, 238, 230, 0.07);
+  --shadow-modal: 0 32px 84px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(242, 238, 230, 0.09);
+  --shadow-luxury: 0 16px 40px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(242, 238, 230, 0.05);
+}
+
+[data-theme='mineral'] {
+  --bg-rail: #ebe8df;
+  --bg-nav: #f3f1ea;
+  --bg-canvas: #f8f7f2;
+  --bg-recessed: #f0eee6;
+  --bg-panel: #fcfbf8;
+  --bg-surface: #fdfcf9;
+  --bg-elevated: #ffffff;
+  --bg-hover: rgba(22, 21, 18, 0.038);
+  --bg-selected: rgba(29, 95, 74, 0.075);
+
+  --border-hairline: rgba(22, 21, 18, 0.085);
+  --border-strong: rgba(22, 21, 18, 0.16);
+  --border-subtle: rgba(22, 21, 18, 0.05);
+
+  --ink-primary: #141412;
+  --ink-secondary: #5b5951;
+  --ink-tertiary: #8b887e;
+  --ink-inverse: #fcfbf8;
+
+  --gold: #9a742b;
+  --gold-bg: rgba(154, 116, 43, 0.085);
+  --gold-border: rgba(154, 116, 43, 0.26);
+
+  --ep-authority: #1b496f;
+  --ep-authority-bg: rgba(27, 73, 111, 0.068);
+  --ep-authority-border: rgba(27, 73, 111, 0.22);
+
+  --ep-verified: #1d5f4a;
+  --ep-verified-bg: rgba(29, 95, 74, 0.072);
+  --ep-verified-border: rgba(29, 95, 74, 0.23);
+
+  --ep-provisional: #9a742b;
+  --ep-contested: #945f14;
+  --ep-contested-bg: rgba(148, 95, 20, 0.075);
+  --ep-contested-border: rgba(148, 95, 20, 0.24);
+
+  --ep-breach: #992a2b;
+  --ep-breach-bg: rgba(153, 42, 43, 0.07);
+  --ep-breach-border: rgba(153, 42, 43, 0.24);
+
+  --ep-federated: #684c3a;
+  --ep-federated-bg: rgba(104, 76, 58, 0.07);
+  --ep-federated-border: rgba(104, 76, 58, 0.23);
+
+  --ep-neutral: #5b5951;
+  --ep-neutral-bg: rgba(91, 89, 81, 0.06);
+  --ep-neutral-border: rgba(91, 89, 81, 0.16);
+
+  --shadow-popover: 0 18px 44px rgba(20, 20, 18, 0.11), 0 1px 2px rgba(20, 20, 18, 0.06);
+  --shadow-modal: 0 28px 70px rgba(20, 20, 18, 0.17), 0 1px 3px rgba(20, 20, 18, 0.08);
+  --shadow-luxury: 0 10px 30px rgba(20, 20, 18, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}

@@ -1,0 +1,3057 @@
+import type Database from 'better-sqlite3';
+import crypto from 'node:crypto';
+import {
+  buildClaimSigningPayload,
+  buildVerifiableEvidenceBundle,
+  sha256Hex,
+  signPayloadEd25519,
+  verifyVerifiableBundle,
+} from './crypto.js';
+import {
+  executeFormProductionCell,
+  executeIssueCapitalPacket,
+  executeSpawnMultiplierSignal,
+  getPpeBootstrapState,
+  seedPpeIfEmpty,
+} from './ppe.js';
+import {
+  executeAddWalletFunds,
+  executeClaimWorkOpportunity,
+  executeInvestInAsset,
+  executeJoinAssetCollaborator,
+  executePostCommonsIdea,
+  executePushAssetCommit,
+  executeVoteCommonsIdea,
+  getHumanFlowBootstrapState,
+  seedHumanFlowIfEmpty,
+} from './humanFlow.js';
+import type {
+  Activity,
+  Actor,
+  BootstrapPayload,
+  Claim,
+  CommandGate,
+  Commitment,
+  Decision,
+  Institution,
+  IntelligenceCitation,
+  IntelligenceResponse,
+  Intention,
+  KnowledgeRecord,
+  LineageEdge,
+  LineageNode,
+  OutboxEvent,
+  ProvenanceEntry,
+  Resource,
+  ResourceEncumbrance,
+  StudioExtension,
+  Undertaking,
+  UndertakingDossier,
+  ValueEntry,
+  VerifiableEvidenceBundle,
+  VCVerificationResult,
+  VisibilityScope,
+  WorkflowDefinition,
+  WorkflowStageDef,
+  WorkflowTransitionDef,
+} from '../shared/types.js';
+
+export class EngineError extends Error {
+  statusCode: number;
+  code: string;
+  constructor(statusCode: number, code: string, message: string) {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
+// ---------- Row Mappers ----------
+
+function mapInstitution(row: any): Institution {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    kind: row.kind,
+    jurisdiction: row.jurisdiction,
+    publicKeyFingerprint: row.public_key_fingerprint,
+    publicKeyPem: row.public_key_pem,
+    accentRole: row.accent_role,
+    description: row.description,
+  };
+}
+
+function mapActor(row: any, instMap?: Map<string, Institution>): Actor {
+  return {
+    id: row.id,
+    name: row.name,
+    role: row.role,
+    institutionId: row.institution_id,
+    institutionName: instMap?.get(row.institution_id)?.name,
+    actorType: row.actor_type,
+    monogram: row.monogram,
+    capabilities: JSON.parse(row.capabilities_json),
+    certifications: JSON.parse(row.certifications_json),
+    permissions: JSON.parse(row.permissions_json),
+    summary: row.summary,
+  };
+}
+
+function mapResource(row: any): Resource {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    resourceType: row.resource_type,
+    ownerInstitutionId: row.owner_institution_id,
+    custodianInstitutionId: row.custodian_institution_id,
+    location: row.location,
+    capabilityTags: JSON.parse(row.capability_tags_json),
+    conditionState: row.condition_state,
+    unit: row.unit,
+    availableQty: row.available_qty,
+    metadata: JSON.parse(row.metadata_json),
+  };
+}
+
+function mapEncumbrance(row: any): ResourceEncumbrance {
+  return {
+    id: row.id,
+    resourceId: row.resource_id,
+    undertakingId: row.undertaking_id,
+    commitmentId: row.commitment_id,
+    reservedBy: row.reserved_by,
+    qty: row.qty,
+    startDate: row.start_date,
+    endDate: row.end_date,
+    status: row.status,
+    notes: row.notes,
+  };
+}
+
+function mapIntention(row: any): Intention {
+  return {
+    id: row.id,
+    code: row.code,
+    title: row.title,
+    description: row.description,
+    originInstitutionId: row.origin_institution_id,
+    submittedBy: row.submitted_by,
+    affectedResourceId: row.affected_resource_id,
+    location: row.location,
+    urgencyScore: row.urgency_score,
+    exposureScore: row.exposure_score,
+    feasibilityScore: row.feasibility_score,
+    rubricRationale: row.rubric_rationale,
+    duplicateOf: row.duplicate_of,
+    visibilityScope: row.visibility_scope,
+    observedAt: row.observed_at,
+    recordedAt: row.recorded_at,
+    lifecycleState: row.lifecycle_state,
+    undertakingId: row.undertaking_id,
+    domainPackId: row.domain_pack_id,
+  };
+}
+
+function mapWorkflow(row: any): WorkflowDefinition {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    domainPackId: row.domain_pack_id,
+    version: row.version,
+    status: row.status,
+    stages: JSON.parse(row.stages_json),
+    transitions: JSON.parse(row.transitions_json),
+    mandatoryEvidenceChecklist: JSON.parse(row.mandatory_evidence_json),
+    createdBy: row.created_by,
+    publishedAt: row.published_at,
+    createdAt: row.created_at,
+  };
+}
+
+function mapUndertakingRaw(row: any): Undertaking {
+  return {
+    id: row.id,
+    code: row.code,
+    title: row.title,
+    purpose: row.purpose,
+    domainPackId: row.domain_pack_id,
+    workflowId: row.workflow_id,
+    workflowVersion: row.workflow_version,
+    currentStage: row.current_stage,
+    leadInstitutionId: row.lead_institution_id,
+    accountableActorId: row.accountable_actor_id,
+    originIntentionId: row.origin_intention_id,
+    budgetEnvelopeKes: row.budget_envelope_kes,
+    externalErpRef: row.external_erp_ref,
+    lifecycleState: row.lifecycle_state,
+    obligationState: row.obligation_state,
+    executionState: row.execution_state,
+    assuranceState: row.assurance_state,
+    mandateText: row.mandate_text,
+    acceptanceCriteria: JSON.parse(row.acceptance_criteria_json),
+    participatingInstitutionIds: JSON.parse(row.participating_institutions_json),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapDecision(row: any): Decision {
+  return {
+    id: row.id,
+    undertakingId: row.undertaking_id,
+    decisionType: row.decision_type,
+    title: row.title,
+    rationale: row.rationale,
+    actorId: row.actor_id,
+    institutionId: row.institution_id,
+    mandateAuthority: row.mandate_authority,
+    visibilityScope: row.visibility_scope,
+    payload: JSON.parse(row.payload_json),
+    payloadHash: row.payload_hash,
+    signatureB64: row.signature_b64,
+    adjudicatedAt: row.adjudicated_at,
+    recordedAt: row.recorded_at,
+  };
+}
+
+function mapCommitment(row: any): Commitment {
+  return {
+    id: row.id,
+    code: row.code,
+    undertakingId: row.undertaking_id,
+    title: row.title,
+    promisorInstitutionId: row.promisor_institution_id,
+    promisorActorId: row.promisor_actor_id,
+    promiseeInstitutionId: row.promisee_institution_id,
+    deliverableSummary: row.deliverable_summary,
+    terms: JSON.parse(row.terms_json),
+    amountKes: row.amount_kes,
+    dueDate: row.due_date,
+    obligationState: row.obligation_state,
+    visibilityScope: row.visibility_scope,
+    preconditions: JSON.parse(row.preconditions_json),
+    createdAt: row.created_at,
+  };
+}
+
+function mapActivity(row: any): Activity {
+  return {
+    id: row.id,
+    code: row.code,
+    undertakingId: row.undertaking_id,
+    commitmentId: row.commitment_id,
+    workPackageTitle: row.work_package_title,
+    activityType: row.activity_type,
+    actorId: row.actor_id,
+    institutionId: row.institution_id,
+    summary: row.summary,
+    locationCoords: row.location_coords,
+    executionState: row.execution_state,
+    observedAt: row.observed_at,
+    recordedAt: row.recorded_at,
+    syncedAt: row.synced_at,
+    deviceId: row.device_id,
+    syncConflict: row.sync_conflict_json ? JSON.parse(row.sync_conflict_json) : null,
+    visibilityScope: row.visibility_scope,
+    attachments: JSON.parse(row.attachments_json),
+  };
+}
+
+function mapClaim(row: any): Claim {
+  return {
+    id: row.id,
+    code: row.code,
+    undertakingId: row.undertaking_id,
+    commitmentId: row.commitment_id,
+    title: row.title,
+    claimType: row.claim_type,
+    assertionText: row.assertion_text,
+    submittedBy: row.submitted_by,
+    institutionId: row.institution_id,
+    evidenceArtifacts: JSON.parse(row.evidence_artifacts_json),
+    payloadHash: row.payload_hash,
+    issuerSignatureB64: row.issuer_signature_b64,
+    lifecycleState: row.lifecycle_state,
+    assuranceState: row.assurance_state,
+    reviewDisposition: row.review_disposition,
+    reviewerId: row.reviewer_id,
+    reviewNotes: row.review_notes,
+    challengedItems: JSON.parse(row.challenged_items_json),
+    adjudicatedAt: row.adjudicated_at,
+    observedAt: row.observed_at,
+    recordedAt: row.recorded_at,
+    visibilityScope: row.visibility_scope,
+  };
+}
+
+function mapValueEntry(row: any): ValueEntry {
+  return {
+    id: row.id,
+    undertakingId: row.undertaking_id,
+    dimension: row.dimension,
+    title: row.title,
+    actorId: row.actor_id,
+    institutionId: row.institution_id,
+    quantity: row.quantity,
+    unit: row.unit,
+    monetaryRefKes: row.monetary_ref_kes,
+    externalErpRef: row.external_erp_ref,
+    externalSystem: row.external_system,
+    methodology: row.methodology,
+    varianceNote: row.variance_note,
+    assuranceStanding: row.assurance_standing,
+    visibilityScope: row.visibility_scope,
+    recordedAt: row.recorded_at,
+  };
+}
+
+function mapKnowledge(row: any): KnowledgeRecord {
+  return {
+    id: row.id,
+    code: row.code,
+    undertakingId: row.undertaking_id,
+    resourceId: row.resource_id,
+    kind: row.kind,
+    title: row.title,
+    summary: row.summary,
+    body: row.body,
+    reusableTags: JSON.parse(row.reusable_tags_json),
+    authorId: row.author_id,
+    institutionId: row.institution_id,
+    visibilityScope: row.visibility_scope,
+    reuseCount: row.reuse_count,
+    createdAt: row.created_at,
+  };
+}
+
+function mapStudioExt(row: any): StudioExtension {
+  return {
+    id: row.id,
+    kind: row.kind,
+    name: row.name,
+    domainPackId: row.domain_pack_id,
+    version: row.version,
+    status: row.status,
+    config: JSON.parse(row.config_json),
+    updatedBy: row.updated_by,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapOutbox(row: any): OutboxEvent {
+  return {
+    id: row.id,
+    eventType: row.event_type,
+    aggregateId: row.aggregate_id,
+    actorId: row.actor_id,
+    institutionId: row.institution_id,
+    targetSystem: row.target_system,
+    idempotencyKey: row.idempotency_key,
+    payload: JSON.parse(row.payload_json),
+    payloadHash: row.payload_hash,
+    deliveryStatus: row.delivery_status,
+    createdAt: row.created_at,
+    deliveredAt: row.delivered_at,
+  };
+}
+
+function mapProvenance(row: any): ProvenanceEntry {
+  return {
+    id: row.id,
+    seq: row.seq,
+    entityType: row.entity_type,
+    entityId: row.entity_id,
+    commandName: row.command_name,
+    actorId: row.actor_id,
+    institutionId: row.institution_id,
+    actorType: row.actor_type,
+    rationale: row.rationale,
+    payloadHash: row.payload_hash,
+    prevLogHash: row.prev_log_hash,
+    entryHash: row.entry_hash,
+    createdAt: row.created_at,
+  };
+}
+
+// ---------- Sovereignty Enforcement (Engine-Level, Never UI-Only) ----------
+
+export function getActorOrThrow(db: Database.Database, actorId: string): Actor {
+  seedHumanFlowIfEmpty(db);
+  const row = db.prepare('SELECT * FROM actors WHERE id = ?').get(actorId);
+  if (!row) {
+    throw new EngineError(404, 'ACTOR_NOT_FOUND', `Unknown actor identity: ${actorId}`);
+  }
+  return mapActor(row);
+}
+
+function canViewScope(
+  actor: Actor,
+  scope: VisibilityScope,
+  ownerInstitutionId: string,
+  participatingInstitutions: string[]
+): boolean {
+  if (scope === 'public_commons') return true;
+  if (scope === 'institutional_private') {
+    return actor.institutionId === ownerInstitutionId;
+  }
+  if (scope === 'bilateral') {
+    return (
+      actor.institutionId === ownerInstitutionId ||
+      actor.institutionId === 'INST-KRY-EDU' ||
+      actor.institutionId === 'INST-KRY-FIN' ||
+      actor.institutionId === 'INST-APTLABS'
+    );
+  }
+  // undertaking_scoped
+  return (
+    actor.institutionId === 'INST-KRY-EDU' ||
+    actor.institutionId === 'INST-APTLABS' ||
+    actor.institutionId === 'INST-COMMONS' ||
+    actor.institutionId === ownerInstitutionId ||
+    participatingInstitutions.includes(actor.institutionId)
+  );
+}
+
+function canViewUndertaking(actor: Actor, u: Undertaking): boolean {
+  if (
+    actor.institutionId === 'INST-KRY-EDU' ||
+    actor.institutionId === 'INST-APTLABS' ||
+    actor.institutionId === 'INST-COMMONS'
+  ) {
+    return true;
+  }
+  if (u.leadInstitutionId === actor.institutionId) return true;
+  if (u.participatingInstitutionIds.includes(actor.institutionId)) return true;
+  if (u.assuranceState === 'independently_verified' && u.currentStage === 'realise_compound') {
+    return true; // Completed verified public works visible in commons
+  }
+  return false;
+}
+
+function applyUndertakingRedaction(actor: Actor, u: Undertaking): Undertaking {
+  // External contractors do not see host department's internal budget ceiling
+  if (actor.institutionId === 'INST-RVSW-CON') {
+    return {
+      ...u,
+      budgetEnvelopeKes: null,
+      budgetRedacted: true,
+    };
+  }
+  return { ...u, budgetRedacted: false };
+}
+
+function appendProvenance(
+  db: Database.Database,
+  params: {
+    entityType: string;
+    entityId: string;
+    commandName: string;
+    actor: Actor;
+    rationale: string;
+    payload: unknown;
+  }
+): ProvenanceEntry {
+  const last = db
+    .prepare('SELECT seq, entry_hash FROM provenance_log ORDER BY seq DESC LIMIT 1')
+    .get() as { seq: number; entry_hash: string } | undefined;
+
+  const seq = (last?.seq ?? 0) + 1;
+  const prevLogHash = last?.entry_hash ?? '0'.repeat(64);
+  const createdAt = new Date().toISOString();
+  const payloadHash = sha256Hex(params.payload);
+  const entryHash = sha256Hex({
+    seq,
+    prevLogHash,
+    payloadHash,
+    actorId: params.actor.id,
+    commandName: params.commandName,
+    createdAt,
+  });
+  const id = `PRV-${String(seq).padStart(4, '0')}`;
+
+  db.prepare(`
+    INSERT INTO provenance_log (id, seq, entity_type, entity_id, command_name, actor_id, institution_id, actor_type, rationale, payload_hash, prev_log_hash, entry_hash, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    seq,
+    params.entityType,
+    params.entityId,
+    params.commandName,
+    params.actor.id,
+    params.actor.institutionId,
+    params.actor.actorType,
+    params.rationale,
+    payloadHash,
+    prevLogHash,
+    entryHash,
+    createdAt
+  );
+
+  return {
+    id,
+    seq,
+    entityType: params.entityType,
+    entityId: params.entityId,
+    commandName: params.commandName,
+    actorId: params.actor.id,
+    institutionId: params.actor.institutionId,
+    actorType: params.actor.actorType,
+    rationale: params.rationale,
+    payloadHash,
+    prevLogHash,
+    entryHash,
+    createdAt,
+  };
+}
+
+function enqueueOutbox(
+  db: Database.Database,
+  params: {
+    eventType: string;
+    aggregateId: string;
+    actor: Actor;
+    targetSystem: string;
+    payload: Record<string, unknown>;
+    idempotencyKey?: string;
+  }
+): OutboxEvent {
+  const id = `OBX-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const createdAt = new Date().toISOString();
+  const idempotencyKey =
+    params.idempotencyKey ?? `idem-${params.eventType}-${params.aggregateId}-${Date.now()}`;
+  const payloadJson = JSON.stringify(params.payload);
+  const payloadHash = sha256Hex(payloadJson);
+
+  db.prepare(`
+    INSERT INTO outbox_events (id, event_type, aggregate_id, actor_id, institution_id, target_system, idempotency_key, payload_json, payload_hash, delivery_status, created_at, delivered_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    params.eventType,
+    params.aggregateId,
+    params.actor.id,
+    params.actor.institutionId,
+    params.targetSystem,
+    idempotencyKey,
+    payloadJson,
+    payloadHash,
+    'pending',
+    createdAt,
+    null
+  );
+
+  return {
+    id,
+    eventType: params.eventType,
+    aggregateId: params.aggregateId,
+    actorId: params.actor.id,
+    institutionId: params.actor.institutionId,
+    targetSystem: params.targetSystem,
+    idempotencyKey,
+    payload: params.payload,
+    payloadHash,
+    deliveryStatus: 'pending',
+    createdAt,
+    deliveredAt: null,
+  };
+}
+
+function getInstitutionPrivateKey(db: Database.Database, institutionId: string): string {
+  const row = db
+    .prepare('SELECT private_key_pem FROM institutions WHERE id = ?')
+    .get(institutionId) as { private_key_pem: string } | undefined;
+  if (!row) throw new EngineError(404, 'INSTITUTION_NOT_FOUND', `Institution ${institutionId} not found`);
+  return row.private_key_pem;
+}
+
+// ---------- Bootstrap & Dossier Queries ----------
+
+export function getBootstrap(db: Database.Database, actorId: string): BootstrapPayload {
+  seedPpeIfEmpty(db);
+  seedHumanFlowIfEmpty(db);
+
+  const instRows = db.prepare('SELECT * FROM institutions ORDER BY code').all();
+  const institutions = instRows.map(mapInstitution);
+  const instMap = new Map(institutions.map((i) => [i.id, i]));
+
+  const actorRows = db.prepare('SELECT * FROM actors').all();
+  const actors = actorRows.map((r) => mapActor(r, instMap));
+  const currentActor = actors.find((a) => a.id === actorId) ?? actors[0];
+  const currentInstitution = instMap.get(currentActor.institutionId)!;
+
+  const allUndertakings = db
+    .prepare('SELECT * FROM undertakings ORDER BY updated_at DESC')
+    .all()
+    .map(mapUndertakingRaw);
+
+  let redactedPrivateCount = 0;
+
+  const visibleUndertakings = allUndertakings
+    .filter((u) => {
+      const ok = canViewUndertaking(currentActor, u);
+      if (!ok) redactedPrivateCount += 1;
+      return ok;
+    })
+    .map((u) => {
+      const r = applyUndertakingRedaction(currentActor, u);
+      if (r.budgetRedacted) redactedPrivateCount += 1;
+      return r;
+    });
+
+  const visibleUndIds = new Set(visibleUndertakings.map((u) => u.id));
+  const undParticipants = new Map(
+    allUndertakings.map((u) => [u.id, u.participatingInstitutionIds])
+  );
+
+  // Count redacted private decisions
+  const allDecisions = db.prepare('SELECT * FROM decisions').all().map(mapDecision);
+  for (const d of allDecisions) {
+    if (
+      visibleUndIds.has(d.undertakingId) &&
+      !canViewScope(
+        currentActor,
+        d.visibilityScope,
+        d.institutionId,
+        undParticipants.get(d.undertakingId) ?? []
+      )
+    ) {
+      redactedPrivateCount += 1;
+    }
+  }
+
+  const intentions = db
+    .prepare('SELECT * FROM intentions ORDER BY recorded_at DESC')
+    .all()
+    .map(mapIntention)
+    .filter((i) => {
+      const parts = i.undertakingId ? undParticipants.get(i.undertakingId) ?? [] : [];
+      const ok = canViewScope(currentActor, i.visibilityScope, i.originInstitutionId, parts);
+      if (!ok) redactedPrivateCount += 1;
+      return ok;
+    });
+
+  const resources = db.prepare('SELECT * FROM resources ORDER BY code').all().map(mapResource);
+  const encumbrances = db
+    .prepare('SELECT * FROM resource_encumbrances')
+    .all()
+    .map(mapEncumbrance)
+    .filter((e) => visibleUndIds.has(e.undertakingId));
+
+  const claims = db
+    .prepare('SELECT * FROM claims ORDER BY recorded_at DESC')
+    .all()
+    .map(mapClaim)
+    .filter((c) => {
+      if (!visibleUndIds.has(c.undertakingId)) return false;
+      return canViewScope(
+        currentActor,
+        c.visibilityScope,
+        c.institutionId,
+        undParticipants.get(c.undertakingId) ?? []
+      );
+    });
+
+  const activities = db
+    .prepare('SELECT * FROM activities ORDER BY recorded_at DESC')
+    .all()
+    .map(mapActivity)
+    .filter((a) => {
+      if (!visibleUndIds.has(a.undertakingId)) return false;
+      return canViewScope(
+        currentActor,
+        a.visibilityScope,
+        a.institutionId,
+        undParticipants.get(a.undertakingId) ?? []
+      );
+    });
+
+  const commitments = db
+    .prepare('SELECT * FROM commitments ORDER BY due_date ASC')
+    .all()
+    .map(mapCommitment)
+    .filter((c) => {
+      if (!visibleUndIds.has(c.undertakingId)) return false;
+      // External contractors only see commitments involving them
+      if (currentActor.institutionId === 'INST-RVSW-CON') {
+        return c.promisorInstitutionId === 'INST-RVSW-CON';
+      }
+      return true;
+    });
+
+  const knowledge = db
+    .prepare('SELECT * FROM knowledge_records ORDER BY reuse_count DESC, created_at DESC')
+    .all()
+    .map(mapKnowledge)
+    .filter((k) =>
+      canViewScope(
+        currentActor,
+        k.visibilityScope,
+        k.institutionId,
+        k.undertakingId ? undParticipants.get(k.undertakingId) ?? [] : []
+      )
+    );
+
+  const workflows = db
+    .prepare('SELECT * FROM workflow_definitions ORDER BY code, version DESC')
+    .all()
+    .map(mapWorkflow);
+
+  const studioExtensions = db
+    .prepare('SELECT * FROM studio_extensions ORDER BY kind, name')
+    .all()
+    .map(mapStudioExt);
+
+  const outbox = db
+    .prepare('SELECT * FROM outbox_events ORDER BY created_at DESC LIMIT 40')
+    .all()
+    .map(mapOutbox)
+    .filter(
+      (o) =>
+        currentActor.institutionId === 'INST-KRY-EDU' ||
+        currentActor.institutionId === 'INST-KRY-FIN' ||
+        o.institutionId === currentActor.institutionId ||
+        visibleUndIds.has(o.aggregateId)
+    );
+
+  const provenance = db
+    .prepare('SELECT * FROM provenance_log ORDER BY seq DESC LIMIT 60')
+    .all()
+    .map(mapProvenance);
+
+  const openSyncConflicts = activities.filter(
+    (a) => a.syncConflict && !a.syncConflict.resolved
+  ).length;
+  const openEncumbranceCollisions = encumbrances.filter((e) => e.status === 'conflict').length;
+
+  const activeScopeLabel =
+    currentActor.institutionId === 'INST-KRY-EDU'
+      ? 'Lead Mandate Authority · County Private + Undertaking + Commons'
+      : currentActor.institutionId === 'INST-RVSW-CON'
+      ? 'External Partner Corridor · Strictly Undertaking-Scoped'
+      : currentActor.institutionId === 'INST-EAQA-VER'
+      ? 'Independent Verifier · Evidence & Attestation Scoped'
+      : currentActor.institutionId === 'INST-KRY-FIN'
+      ? 'Treasury Authority · Bilateral Financial + Reconciliation Scoped'
+      : 'Institutional Custodian · Facility-Scoped + Commons';
+
+  return {
+    currentActor,
+    currentInstitution,
+    institutions,
+    actors,
+    undertakings: visibleUndertakings,
+    intentions,
+    resources,
+    encumbrances,
+    claims,
+    activities,
+    commitments,
+    knowledge,
+    workflows,
+    studioExtensions,
+    outbox,
+    provenance,
+    sovereigntyStats: {
+      activeScopeLabel,
+      redactedPrivateCount,
+      visibleUndertakingCount: visibleUndertakings.length,
+      totalNetworkUndertakings: allUndertakings.length,
+      openSyncConflicts,
+      openEncumbranceCollisions,
+    },
+    ppe: getPpeBootstrapState(db),
+    human: getHumanFlowBootstrapState(db, currentActor.id),
+  };
+}
+
+export function getUndertakingDossier(
+  db: Database.Database,
+  undertakingId: string,
+  actorId: string
+): UndertakingDossier {
+  const actor = getActorOrThrow(db, actorId);
+  const rawRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId);
+  if (!rawRow) {
+    throw new EngineError(404, 'UNDERTAKING_NOT_FOUND', `Undertaking ${undertakingId} not found`);
+  }
+  const rawUndertaking = mapUndertakingRaw(rawRow);
+  if (!canViewUndertaking(actor, rawUndertaking)) {
+    throw new EngineError(
+      403,
+      'SOVEREIGNTY_BOUNDARY_DENIED',
+      `Institution ${actor.institutionId} does not hold participation scope for ${rawUndertaking.code}.`
+    );
+  }
+
+  let redactedCount = 0;
+  const undertaking = applyUndertakingRedaction(actor, rawUndertaking);
+  if (undertaking.budgetRedacted) redactedCount += 1;
+
+  const originIntentionRow = undertaking.originIntentionId
+    ? db.prepare('SELECT * FROM intentions WHERE id = ?').get(undertaking.originIntentionId)
+    : null;
+  const originIntention = originIntentionRow ? mapIntention(originIntentionRow) : null;
+
+  const wfRow = db
+    .prepare('SELECT * FROM workflow_definitions WHERE id = ?')
+    .get(undertaking.workflowId);
+  const workflow = wfRow ? mapWorkflow(wfRow) : null;
+
+  const allDecisions = db
+    .prepare('SELECT * FROM decisions WHERE undertaking_id = ? ORDER BY adjudicated_at DESC')
+    .all(undertakingId)
+    .map(mapDecision);
+
+  const decisions = allDecisions.filter((d) => {
+    const ok = canViewScope(
+      actor,
+      d.visibilityScope,
+      d.institutionId,
+      undertaking.participatingInstitutionIds
+    );
+    if (!ok) redactedCount += 1;
+    return ok;
+  });
+
+  const commitments = db
+    .prepare('SELECT * FROM commitments WHERE undertaking_id = ? ORDER BY created_at ASC')
+    .all(undertakingId)
+    .map(mapCommitment)
+    .filter((c) => {
+      if (actor.institutionId === 'INST-RVSW-CON') {
+        const ok = c.promisorInstitutionId === 'INST-RVSW-CON';
+        if (!ok) redactedCount += 1;
+        return ok;
+      }
+      return true;
+    });
+
+  const activities = db
+    .prepare('SELECT * FROM activities WHERE undertaking_id = ? ORDER BY observed_at DESC')
+    .all(undertakingId)
+    .map(mapActivity)
+    .filter((a) => {
+      const ok = canViewScope(
+        actor,
+        a.visibilityScope,
+        a.institutionId,
+        undertaking.participatingInstitutionIds
+      );
+      if (!ok) redactedCount += 1;
+      return ok;
+    });
+
+  const resMap = new Map(
+    db
+      .prepare('SELECT * FROM resources')
+      .all()
+      .map(mapResource)
+      .map((r) => [r.id, r])
+  );
+
+  const allEnc = db.prepare('SELECT * FROM resource_encumbrances').all().map(mapEncumbrance);
+  const encumbrances = allEnc
+    .filter((e) => e.undertakingId === undertakingId)
+    .map((e) => {
+      const collidingUndertakings = allEnc
+        .filter(
+          (other) =>
+            other.id !== e.id &&
+            other.resourceId === e.resourceId &&
+            other.status !== 'released' &&
+            e.status !== 'released' &&
+            other.startDate <= e.endDate &&
+            other.endDate >= e.startDate
+        )
+        .map((other) => other.undertakingId);
+      return {
+        ...e,
+        resource: resMap.get(e.resourceId),
+        collidingUndertakings,
+      };
+    });
+
+  const claims = db
+    .prepare('SELECT * FROM claims WHERE undertaking_id = ? ORDER BY recorded_at DESC')
+    .all(undertakingId)
+    .map(mapClaim)
+    .filter((c) => {
+      const ok = canViewScope(
+        actor,
+        c.visibilityScope,
+        c.institutionId,
+        undertaking.participatingInstitutionIds
+      );
+      if (!ok) redactedCount += 1;
+      return ok;
+    });
+
+  const valueEntries = db
+    .prepare('SELECT * FROM value_entries WHERE undertaking_id = ? ORDER BY recorded_at DESC')
+    .all(undertakingId)
+    .map(mapValueEntry)
+    .filter((v) => {
+      const ok = canViewScope(
+        actor,
+        v.visibilityScope,
+        v.institutionId,
+        undertaking.participatingInstitutionIds
+      );
+      if (!ok) redactedCount += 1;
+      return ok;
+    });
+
+  const knowledge = db
+    .prepare(
+      `SELECT * FROM knowledge_records WHERE undertaking_id = ? OR resource_id IN (
+         SELECT affected_resource_id FROM intentions WHERE id = ?
+       ) ORDER BY reuse_count DESC`
+    )
+    .all(undertakingId, undertaking.originIntentionId ?? '')
+    .map(mapKnowledge);
+
+  const provenance = db
+    .prepare(
+      `SELECT * FROM provenance_log
+       WHERE entity_id = ?
+          OR entity_id IN (SELECT id FROM claims WHERE undertaking_id = ?)
+          OR entity_id IN (SELECT id FROM activities WHERE undertaking_id = ?)
+          OR entity_id IN (SELECT id FROM commitments WHERE undertaking_id = ?)
+          OR entity_id IN (SELECT id FROM knowledge_records WHERE undertaking_id = ?)
+       ORDER BY seq DESC LIMIT 40`
+    )
+    .all(undertakingId, undertakingId, undertakingId, undertakingId, undertakingId)
+    .map(mapProvenance);
+
+  const lineage = buildLineageGraph({
+    undertaking,
+    originIntention,
+    decisions,
+    commitments,
+    encumbrances,
+    activities,
+    claims,
+    valueEntries,
+    knowledge,
+  });
+
+  const availableCommands = computeUndertakingCommands({
+    actor,
+    undertaking,
+    workflow,
+    commitments,
+    claims,
+    encumbrances,
+    activities,
+  });
+
+  return {
+    undertaking,
+    originIntention,
+    workflow,
+    decisions,
+    commitments,
+    activities,
+    encumbrances,
+    claims,
+    valueEntries,
+    knowledge,
+    provenance,
+    lineage,
+    availableCommands,
+    redactedCount,
+  };
+}
+
+function computeUndertakingCommands(ctx: {
+  actor: Actor;
+  undertaking: Undertaking;
+  workflow: WorkflowDefinition | null;
+  commitments: Commitment[];
+  claims: Claim[];
+  encumbrances: Array<ResourceEncumbrance & { collidingUndertakings?: string[] }>;
+  activities: Activity[];
+}): CommandGate[] {
+  const { actor, undertaking, workflow, commitments, claims, encumbrances, activities } = ctx;
+  const hasPerm = (p: string) => actor.permissions.includes(p);
+  const gates: CommandGate[] = [];
+
+  const hasCollisions = encumbrances.some(
+    (e) => e.status === 'conflict' || (e.collidingUndertakings?.length ?? 0) > 0
+  );
+  const hasUnresolvedSyncConflict = activities.some(
+    (a) => a.syncConflict && !a.syncConflict.resolved
+  );
+  const proposedCommitment = commitments.find((c) => c.obligationState === 'proposed');
+  const pendingOrContestedClaim = claims.find(
+    (c) => c.claimType === 'completion' && c.assuranceState !== 'independently_verified'
+  );
+  const assureStage = workflow?.stages.find((s) => s.id === 'capture_assure');
+  const minArtifacts = assureStage?.minEvidenceArtifacts ?? 3;
+
+  // 1. Bind proposed commitment
+  if (proposedCommitment) {
+    gates.push({
+      command: 'bind_commitment',
+      label: `Bind Commitment ${proposedCommitment.code}`,
+      allowed: hasPerm('bind_commitment') && !hasCollisions,
+      reasonIfBlocked: !hasPerm('bind_commitment')
+        ? `Requires bind_commitment authority (held by Lead Coordinator or Director).`
+        : hasCollisions
+        ? `Workflow guard blocked: active resource encumbrance collision must be resolved before binding.`
+        : null,
+      requiredAuthority: 'bind_commitment',
+      sodStatus: 'clear',
+      consequence: `Transitions ${proposedCommitment.code} to BOUND, locks preconditions, and advances undertaking to Execution.`,
+      targetId: proposedCommitment.id,
+    });
+  }
+
+  // 2. Resolve encumbrance collision
+  if (hasCollisions) {
+    const col = encumbrances.find((e) => e.status === 'conflict')!;
+    gates.push({
+      command: 'resolve_encumbrance_collision',
+      label: 'De-Conflict Resource Encumbrance',
+      allowed: hasPerm('resolve_encumbrance'),
+      reasonIfBlocked: hasPerm('resolve_encumbrance')
+        ? null
+        : 'Requires resource scheduling authority (resolve_encumbrance).',
+      requiredAuthority: 'resolve_encumbrance',
+      sodStatus: 'clear',
+      consequence: `Re-slots ${col.resourceId} onto a non-overlapping mobilization window and clears workflow collision guard.`,
+      targetId: col.id,
+    });
+  }
+
+  // 3. Resolve offline sync conflict
+  if (hasUnresolvedSyncConflict) {
+    const act = activities.find((a) => a.syncConflict && !a.syncConflict.resolved)!;
+    gates.push({
+      command: 'resolve_sync_conflict',
+      label: `Adjudicate Sync Conflict (${act.code})`,
+      allowed: hasPerm('resolve_sync_conflict'),
+      reasonIfBlocked: hasPerm('resolve_sync_conflict')
+        ? null
+        : 'Requires resolve_sync_conflict authority to reconcile field vs. server records.',
+      requiredAuthority: 'resolve_sync_conflict',
+      sodStatus: 'clear',
+      consequence: `Records explicit bi-temporal resolution without destroying device capture (${act.observedAt}).`,
+      targetId: act.id,
+    });
+  }
+
+  // 4. Submit completion claim (governed by pinned workflow minEvidenceArtifacts!)
+  gates.push({
+    command: 'submit_completion_claim',
+    label: 'Submit Signed Completion Claim',
+    allowed: hasPerm('submit_completion_claim') && undertaking.assuranceState !== 'independently_verified',
+    reasonIfBlocked: !hasPerm('submit_completion_claim')
+      ? 'Only bound executing contractors may submit completion claims.'
+      : undertaking.assuranceState === 'independently_verified'
+      ? 'Undertaking is already independently verified.'
+      : null,
+    requiredAuthority: 'submit_completion_claim',
+    sodStatus: 'clear',
+    consequence: `Computes SHA-256 manifest (pinned wf@${undertaking.workflowVersion} requires >=${minArtifacts} artifacts), signs with institution Ed25519 key, and opens independent assurance.`,
+  });
+
+  // 5. Verify completion claim (strict Separation of Duties!)
+  if (pendingOrContestedClaim) {
+    const isSameSubmitter =
+      pendingOrContestedClaim.submittedBy === actor.id ||
+      pendingOrContestedClaim.institutionId === actor.institutionId;
+    const sodBlocked = (assureStage?.enforceSeparationOfDuties ?? true) && isSameSubmitter;
+
+    gates.push({
+      command: 'verify_claim',
+      label: `Independently Verify ${pendingOrContestedClaim.code}`,
+      allowed: hasPerm('verify_claim') && !sodBlocked,
+      reasonIfBlocked: sodBlocked
+        ? `SEPARATION OF DUTIES BLOCK (SOD-01/02): ${actor.name} / ${actor.institutionId} submitted this claim and is structurally barred from verifying it.`
+        : !hasPerm('verify_claim')
+        ? `Requires independent verify_claim mandate (ISO/IEC 17020 Verifier).`
+        : null,
+      requiredAuthority: 'verify_claim (Independent Verifier)',
+      sodStatus: sodBlocked ? 'blocked_conflict' : 'clear',
+      consequence: `Issues Ed25519 W3C Verifiable Attestation, clears contested assurance standing, and unlocks final treasury settlement.`,
+      targetId: pendingOrContestedClaim.id,
+    });
+
+    gates.push({
+      command: 'challenge_claim',
+      label: `Challenge Evidence on ${pendingOrContestedClaim.code}`,
+      allowed: hasPerm('challenge_claim') && !sodBlocked,
+      reasonIfBlocked: sodBlocked
+        ? 'Separation of duties applies to independent challenge reviews.'
+        : !hasPerm('challenge_claim')
+        ? 'Requires independent reviewer authority (challenge_claim).'
+        : null,
+      requiredAuthority: 'challenge_claim',
+      sodStatus: sodBlocked ? 'blocked_conflict' : 'clear',
+      consequence: `Marks specific artifacts contested, dispatches rework notification via Connect outbox, and freezes settlement.`,
+      targetId: pendingOrContestedClaim.id,
+    });
+  }
+
+  // 6. Adjudicate dispute / issue formal Decision
+  gates.push({
+    command: 'adjudicate_dispute',
+    label: 'Record Formal Institutional Decision',
+    allowed: hasPerm('adjudicate_dispute'),
+    reasonIfBlocked: hasPerm('adjudicate_dispute')
+      ? null
+      : 'Requires Director mandate authority (adjudicate_dispute).',
+    requiredAuthority: 'adjudicate_dispute (Director Mandate)',
+    sodStatus: 'clear',
+    consequence: 'Appends an Ed25519-signed institutional ruling to the mandate ledger and updates undertaking standing.',
+  });
+
+  // 7. Link Authoritative ERP / Finance Reference
+  gates.push({
+    command: 'link_erp_reference',
+    label: 'Reconcile External ERP / IFMIS Pointer',
+    allowed: hasPerm('link_erp_reference'),
+    reasonIfBlocked: hasPerm('link_erp_reference')
+      ? null
+      : 'Restricted to County Finance Controller (link_erp_reference).',
+    requiredAuthority: 'link_erp_reference (Treasury)',
+    sodStatus: 'clear',
+    consequence: 'Links authoritative IFMIS voucher reference into the Value Ledger without replacing external accounting authority.',
+  });
+
+  return gates;
+}
+
+function buildLineageGraph(data: {
+  undertaking: Undertaking;
+  originIntention: Intention | null;
+  decisions: Decision[];
+  commitments: Commitment[];
+  encumbrances: Array<ResourceEncumbrance & { resource?: Resource }>;
+  activities: Activity[];
+  claims: Claim[];
+  valueEntries: ValueEntry[];
+  knowledge: KnowledgeRecord[];
+}): { nodes: LineageNode[]; edges: LineageEdge[] } {
+  const nodes: LineageNode[] = [];
+  const edges: LineageEdge[] = [];
+
+  // Col 0: Intention
+  if (data.originIntention) {
+    nodes.push({
+      id: data.originIntention.id,
+      code: data.originIntention.code,
+      entityType: 'intention',
+      label: data.originIntention.title.slice(0, 36),
+      institutionId: data.originIntention.originInstitutionId,
+      statusTag: `INTENT · ${data.originIntention.lifecycleState}`,
+      epistemicColor: 'authority',
+      column: 0,
+      row: 0,
+    });
+  }
+
+  // Col 1: Decisions
+  data.decisions.slice(0, 3).forEach((d, idx) => {
+    nodes.push({
+      id: d.id,
+      code: d.id,
+      entityType: 'decision',
+      label: d.title.slice(0, 34),
+      institutionId: d.institutionId,
+      statusTag: `DECISION · ${d.decisionType}`,
+      epistemicColor: 'authority',
+      column: 1,
+      row: idx,
+    });
+    if (data.originIntention && idx === 0) {
+      edges.push({
+        id: `e-${data.originIntention.id}-${d.id}`,
+        from: data.originIntention.id,
+        to: d.id,
+        relation: 'qualified_for',
+      });
+    }
+    edges.push({
+      id: `e-${d.id}-${data.undertaking.id}`,
+      from: d.id,
+      to: data.undertaking.id,
+      relation: 'governs',
+    });
+  });
+
+  // Col 2: Undertaking Core
+  nodes.push({
+    id: data.undertaking.id,
+    code: data.undertaking.code,
+    entityType: 'undertaking',
+    label: data.undertaking.title.slice(0, 36),
+    institutionId: data.undertaking.leadInstitutionId,
+    statusTag: `wf@${data.undertaking.workflowVersion} · ${data.undertaking.assuranceState}`,
+    epistemicColor:
+      data.undertaking.assuranceState === 'independently_verified'
+        ? 'verified'
+        : data.undertaking.assuranceState === 'contested'
+        ? 'contested'
+        : data.undertaking.executionState === 'obstructed'
+        ? 'breach'
+        : 'authority',
+    column: 2,
+    row: 0,
+  });
+
+  // Col 3: Commitments & Encumbered Resources
+  data.commitments.slice(0, 3).forEach((c, idx) => {
+    nodes.push({
+      id: c.id,
+      code: c.code,
+      entityType: 'commitment',
+      label: c.title.slice(0, 34),
+      institutionId: c.promisorInstitutionId,
+      statusTag: `OBLIGATION · ${c.obligationState}`,
+      epistemicColor:
+        c.obligationState === 'fulfilled'
+          ? 'verified'
+          : c.obligationState === 'breached'
+          ? 'breach'
+          : 'federated',
+      column: 3,
+      row: idx,
+    });
+    edges.push({
+      id: `e-${data.undertaking.id}-${c.id}`,
+      from: data.undertaking.id,
+      to: c.id,
+      relation: 'binds',
+    });
+  });
+
+  // Col 4: Activities
+  data.activities.slice(0, 3).forEach((a, idx) => {
+    const hasConflict = Boolean(a.syncConflict && !a.syncConflict.resolved);
+    nodes.push({
+      id: a.id,
+      code: a.code,
+      entityType: 'activity',
+      label: a.workPackageTitle.slice(0, 34),
+      institutionId: a.institutionId,
+      statusTag: hasConflict ? 'SYNC CONFLICT' : `EXEC · ${a.executionState}`,
+      epistemicColor:
+        hasConflict || a.activityType === 'defect'
+          ? 'breach'
+          : a.executionState === 'delivered'
+          ? 'verified'
+          : 'neutral',
+      column: 4,
+      row: idx,
+    });
+    const sourceId =
+      a.commitmentId && data.commitments.some((c) => c.id === a.commitmentId)
+        ? a.commitmentId
+        : data.undertaking.id;
+    edges.push({
+      id: `e-${sourceId}-${a.id}`,
+      from: sourceId,
+      to: a.id,
+      relation: a.activityType === 'defect' ? 'defect_reported' : 'executes',
+      contested: hasConflict || a.activityType === 'defect',
+    });
+  });
+
+  // Col 5: Claims & Assurance
+  data.claims.slice(0, 3).forEach((cl, idx) => {
+    nodes.push({
+      id: cl.id,
+      code: cl.code,
+      entityType: 'claim',
+      label: cl.title.slice(0, 34),
+      institutionId: cl.institutionId,
+      statusTag: `ASSURANCE · ${cl.assuranceState}`,
+      epistemicColor:
+        cl.assuranceState === 'independently_verified'
+          ? 'verified'
+          : cl.assuranceState === 'contested'
+          ? 'contested'
+          : cl.claimType === 'contradictory_account'
+          ? 'breach'
+          : 'neutral',
+      column: 5,
+      row: idx,
+    });
+    const actSource = data.activities[0]?.id ?? data.undertaking.id;
+    edges.push({
+      id: `e-${actSource}-${cl.id}`,
+      from: actSource,
+      to: cl.id,
+      relation: cl.claimType === 'contradictory_account' ? 'contradicts' : 'asserts',
+      contested: cl.assuranceState === 'contested' || cl.claimType === 'contradictory_account',
+    });
+  });
+
+  // Col 6: Value Outcomes & Institutional Knowledge
+  const topVal = data.valueEntries.find((v) => v.dimension === 'outcome' || v.dimension === 'external_cost');
+  if (topVal) {
+    nodes.push({
+      id: topVal.id,
+      code: topVal.externalErpRef ?? topVal.id,
+      entityType: 'value',
+      label: topVal.title.slice(0, 34),
+      institutionId: topVal.institutionId,
+      statusTag: `VALUE · ${topVal.dimension}`,
+      epistemicColor: topVal.assuranceStanding === 'independently_verified' ? 'verified' : 'contested',
+      column: 6,
+      row: 0,
+    });
+    const src = data.claims[0]?.id ?? data.undertaking.id;
+    edges.push({
+      id: `e-${src}-${topVal.id}`,
+      from: src,
+      to: topVal.id,
+      relation: 'accounts_value',
+    });
+  }
+
+  data.knowledge.slice(0, 2).forEach((k, idx) => {
+    nodes.push({
+      id: k.id,
+      code: k.code,
+      entityType: 'knowledge',
+      label: k.title.slice(0, 34),
+      institutionId: k.institutionId,
+      statusTag: `MEMORY · ${k.kind}`,
+      epistemicColor: 'authority',
+      column: 6,
+      row: topVal ? idx + 1 : idx,
+    });
+    const src = data.claims[0]?.id ?? data.undertaking.id;
+    edges.push({
+      id: `e-${src}-${k.id}`,
+      from: src,
+      to: k.id,
+      relation: 'compounds_memory',
+    });
+  });
+
+  return { nodes, edges };
+}
+
+// ---------- Network Operational Readiness Query ----------
+
+export function queryNetworkReadiness(
+  db: Database.Database,
+  params: { capability?: string; startDate?: string; endDate?: string }
+) {
+  const cap = (params.capability ?? '').trim().toLowerCase();
+  const start = params.startDate ?? '2026-12-01';
+  const end = params.endDate ?? '2026-12-10';
+
+  const instMap = new Map(
+    db
+      .prepare('SELECT * FROM institutions')
+      .all()
+      .map(mapInstitution)
+      .map((i) => [i.id, i])
+  );
+
+  const actors = db
+    .prepare("SELECT * FROM actors WHERE actor_type != 'ai_agent'")
+    .all()
+    .map((r) => mapActor(r, instMap))
+    .filter((a) =>
+      !cap
+        ? true
+        : a.capabilities.some((c) => c.toLowerCase().includes(cap)) ||
+          a.certifications.some((c) => c.toLowerCase().includes(cap)) ||
+          a.role.toLowerCase().includes(cap)
+    );
+
+  const allEnc = db.prepare('SELECT * FROM resource_encumbrances').all().map(mapEncumbrance);
+  const resources = db
+    .prepare('SELECT * FROM resources')
+    .all()
+    .map(mapResource)
+    .filter((r) =>
+      !cap
+        ? true
+        : r.capabilityTags.some((t) => t.toLowerCase().includes(cap)) ||
+          r.name.toLowerCase().includes(cap)
+    )
+    .map((r) => {
+      const activeOverlaps = allEnc.filter(
+        (e) =>
+          e.resourceId === r.id &&
+          e.status !== 'released' &&
+          e.startDate <= end &&
+          e.endDate >= start
+      );
+      const encumberedQty = activeOverlaps.reduce((sum, e) => sum + e.qty, 0);
+      const hasCollision =
+        activeOverlaps.some((e) => e.status === 'conflict') || encumberedQty > r.availableQty;
+      return {
+        ...r,
+        ownerName: instMap.get(r.ownerInstitutionId)?.name ?? r.ownerInstitutionId,
+        custodianName: instMap.get(r.custodianInstitutionId)?.name ?? r.custodianInstitutionId,
+        encumberedQty,
+        freeQty: Math.max(0, r.availableQty - encumberedQty),
+        hasCollision,
+        overlappingUndertakings: activeOverlaps.map((e) => e.undertakingId),
+      };
+    });
+
+  return { actors, resources, queryWindow: { start, end, capability: cap || 'all' } };
+}
+
+// ---------- Live Studio Workflow Validator & Simulator ----------
+
+export function validateWorkflowDefinition(wf: {
+  stages: WorkflowStageDef[];
+  transitions: WorkflowTransitionDef[];
+  mandatoryEvidenceChecklist: string[];
+}) {
+  const issues: Array<{ severity: 'error' | 'warning'; message: string }> = [];
+  if (wf.stages.length < 3) {
+    issues.push({ severity: 'error', message: 'Workflow requires at least 3 governed stages.' });
+  }
+  const stageIds = new Set(wf.stages.map((s) => s.id));
+  for (const t of wf.transitions) {
+    if (!stageIds.has(t.from) || !stageIds.has(t.to)) {
+      issues.push({
+        severity: 'error',
+        message: `Transition ${t.id} references unknown stage (${t.from} → ${t.to}).`,
+      });
+    }
+  }
+  const assure = wf.stages.find((s) => s.id === 'capture_assure' || s.label.toLowerCase().includes('assur'));
+  if (assure && !assure.enforceSeparationOfDuties) {
+    issues.push({
+      severity: 'error',
+      message: 'Assurance stage MUST enforce Separation of Duties (SOD-01/02 constitutional invariant).',
+    });
+  }
+  if (assure && assure.minEvidenceArtifacts < 1) {
+    issues.push({
+      severity: 'error',
+      message: 'Assurance stage must require at least 1 SHA-256 hashed evidence artifact.',
+    });
+  }
+  if (wf.mandatoryEvidenceChecklist.length < 2) {
+    issues.push({
+      severity: 'warning',
+      message: 'Consider adding at least 2 explicit evidence checklist items for audit defensibility.',
+    });
+  }
+
+  return {
+    valid: !issues.some((i) => i.severity === 'error'),
+    issues,
+  };
+}
+
+export function simulateWorkflow(
+  db: Database.Database,
+  workflowId: string,
+  testActorId: string,
+  artifactCount: number,
+  sameSubmitterAsVerifier: boolean
+) {
+  const wfRow = db.prepare('SELECT * FROM workflow_definitions WHERE id = ?').get(workflowId);
+  if (!wfRow) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', `Workflow ${workflowId} not found`);
+  const wf = mapWorkflow(wfRow);
+  const actor = getActorOrThrow(db, testActorId);
+
+  const steps = wf.stages.map((stage) => {
+    const hasAuthority = actor.permissions.includes(stage.requiredAuthority);
+    const evidenceMet =
+      stage.id === 'capture_assure' ? artifactCount >= stage.minEvidenceArtifacts : true;
+    const sodPassed =
+      stage.enforceSeparationOfDuties && stage.id === 'capture_assure'
+        ? !sameSubmitterAsVerifier
+        : true;
+
+    const passed = hasAuthority && evidenceMet && sodPassed;
+    const reasons: string[] = [];
+    if (!hasAuthority) reasons.push(`Actor lacks required authority "${stage.requiredAuthority}"`);
+    if (!evidenceMet)
+      reasons.push(
+        `Evidence guard failed: supplied ${artifactCount}, workflow v${wf.version} requires >= ${stage.minEvidenceArtifacts}`
+      );
+    if (!sodPassed) reasons.push('Separation of Duties violation: submitter cannot independently verify');
+
+    return {
+      stageId: stage.id,
+      stageLabel: stage.label,
+      passed,
+      slaHours: stage.slaHours,
+      requiredAuthority: stage.requiredAuthority,
+      reasons,
+    };
+  });
+
+  return {
+    workflowId: wf.id,
+    workflowVersion: wf.version,
+    testedActor: actor.name,
+    testedRole: actor.role,
+    summary: steps.every((s) => s.passed)
+      ? `All ${steps.length} stage guards passed for ${actor.name}.`
+      : `${steps.filter((s) => !s.passed).length} stage gate(s) enforced hard governance blocks — confirming policy discipline.`,
+    steps,
+  };
+}
+
+// ---------- Transactional Governed Command Runtime ----------
+
+export function executeCommand(
+  db: Database.Database,
+  input: {
+    actorId: string;
+    command: string;
+    payload: Record<string, any>;
+    idempotencyKey?: string;
+  }
+): Record<string, unknown> {
+  const { actorId, command, payload = {}, idempotencyKey } = input;
+  const actor = getActorOrThrow(db, actorId);
+
+  // Check idempotency key
+  if (idempotencyKey) {
+    const existing = db
+      .prepare('SELECT result_json FROM idempotency_keys WHERE key = ?')
+      .get(idempotencyKey) as { result_json: string } | undefined;
+    if (existing) {
+      return { idempotentReplay: true, ...JSON.parse(existing.result_json) };
+    }
+  }
+
+  const requirePerm = (perm: string) => {
+    if (!actor.permissions.includes(perm)) {
+      throw new EngineError(
+        403,
+        'AUTHORITY_DENIED',
+        `Actor ${actor.name} (${actor.role}) lacks required authority "${perm}" for command "${command}".`
+      );
+    }
+  };
+
+  const runTx = db.transaction(() => {
+    const now = new Date().toISOString();
+
+    switch (command) {
+      // ---------- WORKFLOW A: Intake -> Qualify -> Authorise & Constitute ----------
+      case 'submit_intention': {
+        requirePerm('report_need');
+        const title = String(payload.title ?? '').trim();
+        const description = String(payload.description ?? '').trim();
+        if (!title || !description) {
+          throw new EngineError(400, 'INVALID_PAYLOAD', 'Title and condition description are required.');
+        }
+        // Automatic duplicate similarity check against existing intentions
+        const existingIntents = db.prepare('SELECT id, code, title, affected_resource_id FROM intentions').all() as any[];
+        const lowerTitle = title.toLowerCase();
+        const dup = existingIntents.find(
+          (i) =>
+            (payload.affectedResourceId && i.affected_resource_id === payload.affectedResourceId) ||
+            lowerTitle.split(/\s+/).filter((w) => w.length > 4 && i.title.toLowerCase().includes(w)).length >= 3
+        );
+
+        const count = (db.prepare('SELECT COUNT(*) as c FROM intentions').get() as { c: number }).c;
+        const code = `INT-2026-${String(94 + count).padStart(3, '0')}`;
+        const id = code;
+
+        db.prepare(`
+          INSERT INTO intentions (id, code, title, description, origin_institution_id, submitted_by, affected_resource_id, location, urgency_score, exposure_score, feasibility_score, rubric_rationale, duplicate_of, visibility_scope, observed_at, recorded_at, lifecycle_state, undertaking_id, domain_pack_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          id,
+          code,
+          title,
+          description,
+          actor.institutionId,
+          actor.id,
+          payload.affectedResourceId || null,
+          String(payload.location || 'Kirinyaga County'),
+          Number(payload.urgencyScore ?? 75),
+          Number(payload.exposureScore ?? 75),
+          Number(payload.feasibilityScore ?? 80),
+          String(payload.rubricRationale || 'Submitted via structured operational intake; pending technical qualification.'),
+          dup ? dup.id : null,
+          String(payload.visibilityScope || 'public_commons'),
+          String(payload.observedAt || now),
+          now,
+          'submitted',
+          null,
+          String(payload.domainPackId || 'pack/facilities-maintenance')
+        );
+
+        appendProvenance(db, {
+          entityType: 'intention',
+          entityId: id,
+          commandName: command,
+          actor,
+          rationale: dup
+            ? `Registered need ${code} (flagged potential duplicate of ${dup.code})`
+            : `Registered structured need ${code}`,
+          payload: { code, title, duplicateOf: dup?.code ?? null },
+        });
+
+        return { intentionId: id, code, duplicateDetected: dup?.code ?? null };
+      }
+
+      case 'authorise_and_constitute_undertaking': {
+        requirePerm('authorise_undertaking');
+        const intentionId = String(payload.intentionId ?? '');
+        const intRow = db.prepare('SELECT * FROM intentions WHERE id = ?').get(intentionId);
+        if (!intRow) throw new EngineError(404, 'INTENTION_NOT_FOUND', `Intention ${intentionId} not found.`);
+        const intention = mapIntention(intRow);
+        if (intention.undertakingId) {
+          throw new EngineError(409, 'ALREADY_CONSTITUTED', `Intention ${intention.code} already constituted ${intention.undertakingId}.`);
+        }
+
+        // LIVE STUDIO COMPILATION: Pick latest PUBLISHED workflow version for this domain pack!
+        const latestWfRow = db
+          .prepare(
+            `SELECT * FROM workflow_definitions
+             WHERE domain_pack_id = ? AND status = 'published'
+             ORDER BY published_at DESC LIMIT 1`
+          )
+          .get(intention.domainPackId) ??
+          db
+            .prepare("SELECT * FROM workflow_definitions WHERE status = 'published' ORDER BY published_at DESC LIMIT 1")
+            .get();
+        if (!latestWfRow) {
+          throw new EngineError(500, 'NO_PUBLISHED_WORKFLOW', 'No published Studio workflow found.');
+        }
+        const wf = mapWorkflow(latestWfRow);
+
+        const undCount = (db.prepare('SELECT COUNT(*) as c FROM undertakings').get() as { c: number }).c;
+        const undCode = `UND-2026-${String(426 + undCount).padStart(4, '0')}`;
+        const budgetKes = Number(payload.budgetEnvelopeKes ?? 3250000);
+        const rationale = String(
+          payload.rationale ||
+            `Authorised from qualified need ${intention.code} (Urgency ${intention.urgencyScore}, Exposure ${intention.exposureScore}). Pinned to live Studio workflow ${wf.code}@${wf.version}.`
+        );
+        const mandateText = String(
+          payload.mandateText ||
+            `By formal institutional mandate under ${actor.role}, ${undCode} is constituted to execute "${intention.title}", bounded at KES ${budgetKes.toLocaleString()} and governed by pinned workflow ${wf.code}@${wf.version}.`
+        );
+
+        const participants = Array.from(
+          new Set([
+            actor.institutionId,
+            intention.originInstitutionId,
+            'INST-RVSW-CON',
+            'INST-EAQA-VER',
+            'INST-KRY-FIN',
+          ])
+        );
+
+        db.prepare(`
+          INSERT INTO undertakings (id, code, title, purpose, domain_pack_id, workflow_id, workflow_version, current_stage, lead_institution_id, accountable_actor_id, origin_intention_id, budget_envelope_kes, external_erp_ref, lifecycle_state, obligation_state, execution_state, assurance_state, mandate_text, acceptance_criteria_json, participating_institutions_json, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          undCode,
+          undCode,
+          String(payload.title || intention.title),
+          intention.description,
+          intention.domainPackId,
+          wf.id,
+          wf.version,
+          'assemble_capacity',
+          actor.institutionId,
+          actor.id,
+          intention.id,
+          budgetKes,
+          `IFMIS-KRY-2026-${Math.floor(93000 + Math.random() * 6000)}`,
+          'active',
+          'proposed',
+          'unscheduled',
+          'unverified',
+          mandateText,
+          JSON.stringify(
+            wf.mandatoryEvidenceChecklist.map((item, idx) => ({
+              id: `ac-new-${idx + 1}`,
+              label: item,
+              standardRef: `${wf.code}@${wf.version}`,
+              satisfied: false,
+            }))
+          ),
+          JSON.stringify(participants),
+          now,
+          now
+        );
+
+        db.prepare("UPDATE intentions SET lifecycle_state = 'active', undertaking_id = ? WHERE id = ?").run(
+          undCode,
+          intention.id
+        );
+
+        // Sign formal constitution Decision with Ed25519
+        const decId = `DEC-2026-${Math.floor(200 + Math.random() * 700)}`;
+        const privKey = getInstitutionPrivateKey(db, actor.institutionId);
+        const signed = signPayloadEd25519(
+          { decId, undCode, budgetKes, workflowVersion: wf.version, rationale, at: now },
+          privKey
+        );
+
+        db.prepare(`
+          INSERT INTO decisions (id, undertaking_id, decision_type, title, rationale, actor_id, institution_id, mandate_authority, visibility_scope, payload_json, payload_hash, signature_b64, adjudicated_at, recorded_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          decId,
+          undCode,
+          'authorise',
+          `Mandate Constitution (${wf.code}@${wf.version})`,
+          rationale,
+          actor.id,
+          actor.institutionId,
+          `${actor.role} Mandate`,
+          'undertaking_scoped',
+          JSON.stringify({ budgetKes, workflowId: wf.id, workflowVersion: wf.version }),
+          signed.payloadHash,
+          signed.signatureB64,
+          now,
+          now
+        );
+
+        enqueueOutbox(db, {
+          eventType: 'undertaking.mandate_authorised',
+          aggregateId: undCode,
+          actor,
+          targetSystem: 'Kenya IFMIS Treasury Bridge',
+          payload: { undertakingCode: undCode, budgetEnvelopeKes: budgetKes, workflowVersion: wf.version },
+        });
+
+        appendProvenance(db, {
+          entityType: 'undertaking',
+          entityId: undCode,
+          commandName: command,
+          actor,
+          rationale: `Authorised ${intention.code} → constituted ${undCode} pinned to Studio ${wf.code}@${wf.version}`,
+          payload: { undCode, intentionId: intention.id, workflowVersion: wf.version, budgetKes },
+        });
+
+        return { undertakingId: undCode, workflowVersion: wf.version, decisionId: decId };
+      }
+
+      // ---------- WORKFLOW B: Capacity Mobilisation, Commitments & Encumbrance De-confliction ----------
+      case 'submit_offer': {
+        requirePerm('submit_offer');
+        const undertakingId = String(payload.undertakingId ?? '');
+        const und = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId);
+        if (!und) throw new EngineError(404, 'UNDERTAKING_NOT_FOUND', 'Undertaking not found.');
+
+        const cCount = (db.prepare('SELECT COUNT(*) as c FROM commitments').get() as { c: number }).c;
+        const code = `COM-${undertakingId.slice(-4)}-${String(cCount + 1).padStart(2, '0')}`;
+        db.prepare(`
+          INSERT INTO commitments (id, code, undertaking_id, title, promisor_institution_id, promisor_actor_id, promisee_institution_id, deliverable_summary, terms_json, amount_kes, due_date, obligation_state, visibility_scope, preconditions_json, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          code,
+          code,
+          undertakingId,
+          String(payload.title || 'External Contractor Mobilisation Offer'),
+          actor.institutionId,
+          actor.id,
+          (und as any).lead_institution_id,
+          String(payload.deliverableSummary || 'Turnkey technical execution under pinned specification.'),
+          JSON.stringify(payload.terms ?? ['10% retention pending independent verification']),
+          Number(payload.amountKes ?? 1450000),
+          String(payload.dueDate || '2026-12-22'),
+          'proposed',
+          'undertaking_scoped',
+          JSON.stringify(payload.preconditions ?? ['Site access & encumbrance clearance']),
+          now
+        );
+
+        appendProvenance(db, {
+          entityType: 'commitment',
+          entityId: code,
+          commandName: command,
+          actor,
+          rationale: `Submitted external capacity offer ${code} against ${undertakingId}`,
+          payload: { code, undertakingId, amountKes: payload.amountKes },
+        });
+
+        return { commitmentId: code };
+      }
+
+      case 'bind_commitment': {
+        requirePerm('bind_commitment');
+        const commitmentId = String(payload.commitmentId ?? '');
+        const cRow = db.prepare('SELECT * FROM commitments WHERE id = ?').get(commitmentId);
+        if (!cRow) throw new EngineError(404, 'COMMITMENT_NOT_FOUND', `Commitment ${commitmentId} not found.`);
+        const commitment = mapCommitment(cRow);
+
+        // Enforce workflow guard: zero active encumbrance collisions!
+        const collisions = db
+          .prepare("SELECT COUNT(*) as c FROM resource_encumbrances WHERE undertaking_id = ? AND status = 'conflict'")
+          .get(commitment.undertakingId) as { c: number };
+        if (collisions.c > 0) {
+          throw new EngineError(
+            409,
+            'WORKFLOW_GUARD_BLOCKED',
+            'Cannot bind commitment while an unresolved resource encumbrance collision exists on this Undertaking. Resolve collision first.'
+          );
+        }
+
+        db.prepare("UPDATE commitments SET obligation_state = 'bound' WHERE id = ?").run(commitmentId);
+        db.prepare(
+          `UPDATE undertakings
+           SET obligation_state = 'bound', execution_state = 'in_progress', current_stage = 'execute_coordinate', updated_at = ?
+           WHERE id = ?`
+        ).run(now, commitment.undertakingId);
+
+        enqueueOutbox(db, {
+          eventType: 'commitment.bound',
+          aggregateId: commitment.undertakingId,
+          actor,
+          targetSystem: 'Partner Notification Webhook',
+          payload: { commitmentCode: commitment.code, promisor: commitment.promisorInstitutionId },
+        });
+
+        appendProvenance(db, {
+          entityType: 'commitment',
+          entityId: commitmentId,
+          commandName: command,
+          actor,
+          rationale: `Bound commitment ${commitment.code}; mobilised ${commitment.undertakingId} into execution`,
+          payload: { commitmentId, undertakingId: commitment.undertakingId },
+        });
+
+        return { commitmentId, status: 'bound', undertakingId: commitment.undertakingId };
+      }
+
+      case 'resolve_encumbrance_collision': {
+        requirePerm('resolve_encumbrance');
+        const encId = String(payload.encumbranceId ?? '');
+        const encRow = db.prepare('SELECT * FROM resource_encumbrances WHERE id = ?').get(encId);
+        if (!encRow) throw new EngineError(404, 'ENCUMBRANCE_NOT_FOUND', `Encumbrance ${encId} not found.`);
+        const enc = mapEncumbrance(encRow);
+
+        const newStart = String(payload.newStartDate || '2026-12-10');
+        const newEnd = String(payload.newEndDate || '2026-12-15');
+
+        db.prepare(
+          `UPDATE resource_encumbrances
+           SET start_date = ?, end_date = ?, status = 'active', notes = ?
+           WHERE id = ?`
+        ).run(
+          newStart,
+          newEnd,
+          `De-conflicted by ${actor.name}: re-slotted to ${newStart}–${newEnd} (zero overlap).`,
+          encId
+        );
+
+        // Re-evaluate peer encumbrances on the same resource
+        const peers = db
+          .prepare("SELECT * FROM resource_encumbrances WHERE resource_id = ? AND id != ? AND status = 'conflict'")
+          .all(enc.resourceId, encId)
+          .map(mapEncumbrance);
+        for (const p of peers) {
+          if (p.endDate < newStart || p.startDate > newEnd) {
+            db.prepare("UPDATE resource_encumbrances SET status = 'active', notes = ? WHERE id = ?").run(
+              `Collision cleared after ${enc.undertakingId} re-slotted to ${newStart}–${newEnd}.`,
+              p.id
+            );
+          }
+        }
+
+        appendProvenance(db, {
+          entityType: 'resource_encumbrance',
+          entityId: encId,
+          commandName: command,
+          actor,
+          rationale: `Resolved encumbrance collision on ${enc.resourceId}; re-slotted ${enc.undertakingId} to ${newStart}–${newEnd}`,
+          payload: { encId, resourceId: enc.resourceId, newStart, newEnd },
+        });
+
+        return { encumbranceId: encId, status: 'active', newWindow: `${newStart}..${newEnd}` };
+      }
+
+      // ---------- WORKFLOW C: Field Execution, Offline Batch Sync & Conflict Resolution ----------
+      case 'log_field_activity':
+      case 'sync_field_batch': {
+        requirePerm('log_field_activity');
+        const items: any[] =
+          command === 'sync_field_batch' && Array.isArray(payload.items) ? payload.items : [payload];
+        const results: Array<{ activityId: string; code: string; conflictDetected: boolean }> = [];
+
+        for (const item of items) {
+          const undertakingId = String(item.undertakingId ?? 'UND-2026-0422');
+          const actCount = (db.prepare('SELECT COUNT(*) as c FROM activities').get() as { c: number }).c;
+          const code = `FLD-${undertakingId.slice(-4)}-${String(actCount + 1).padStart(2, '0')}`;
+          const id = `ACTV-${Date.now().toString(36).toUpperCase()}-${actCount + 1}`;
+          const observedAt = String(item.observedAt || now);
+          const syncedAt = now;
+          const simulateConflict = Boolean(item.simulateConflict);
+
+          const syncConflict = simulateConflict
+            ? {
+                conflictId: `SYNC-CONF-${actCount + 1}`,
+                field: 'progress_measurement',
+                serverValue: `Coordinator desk record updated at ${now.slice(11, 16)}Z prior to offline upload.`,
+                fieldValue: String(item.summary || 'Offline field progress capture'),
+                serverRecordedAt: now,
+                deviceObservedAt: observedAt,
+                deviceId: String(item.deviceId || 'OFFLINE-FIELD-CLIENT'),
+                resolved: false,
+              }
+            : null;
+
+          const attachments = item.artifactCaption
+            ? [
+                {
+                  id: `att-${Date.now()}`,
+                  filename: String(item.artifactFilename || 'field_capture_evidence.jpg'),
+                  kind: 'photo',
+                  caption: String(item.artifactCaption),
+                  sha256: String(
+                    item.artifactSha256 ||
+                      sha256Hex(`${code}:${item.artifactCaption}:${observedAt}`)
+                  ),
+                  capturedAt: observedAt,
+                },
+              ]
+            : [];
+
+          db.prepare(`
+            INSERT INTO activities (id, code, undertaking_id, commitment_id, work_package_title, activity_type, actor_id, institution_id, summary, location_coords, execution_state, observed_at, recorded_at, synced_at, device_id, sync_conflict_json, visibility_scope, attachments_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            id,
+            code,
+            undertakingId,
+            item.commitmentId || null,
+            String(item.workPackageTitle || 'Field Progress Capture'),
+            String(item.activityType || 'field_log'),
+            actor.id,
+            actor.institutionId,
+            String(item.summary || 'Recorded field work progress.'),
+            String(item.locationCoords || '-0.4989, 37.2803'),
+            simulateConflict ? 'obstructed' : String(item.executionState || 'in_progress'),
+            observedAt,
+            now,
+            syncedAt,
+            String(item.deviceId || 'WEB-FIELD-SURFACE'),
+            syncConflict ? JSON.stringify(syncConflict) : null,
+            'undertaking_scoped',
+            JSON.stringify(attachments)
+          );
+
+          appendProvenance(db, {
+            entityType: 'activity',
+            entityId: id,
+            commandName: command,
+            actor,
+            rationale: simulateConflict
+              ? `Synced offline capture ${code} (observed ${observedAt}) — concurrent edit conflict flagged without overwrite`
+              : `Logged field activity ${code} (observed ${observedAt}, synced ${syncedAt})`,
+            payload: { code, undertakingId, observedAt, syncedAt, conflict: simulateConflict },
+          });
+
+          results.push({ activityId: id, code, conflictDetected: simulateConflict });
+        }
+
+        return { syncedCount: results.length, results };
+      }
+
+      case 'resolve_sync_conflict': {
+        requirePerm('resolve_sync_conflict');
+        const activityId = String(payload.activityId ?? '');
+        const actRow = db.prepare('SELECT * FROM activities WHERE id = ?').get(activityId);
+        if (!actRow) throw new EngineError(404, 'ACTIVITY_NOT_FOUND', `Activity ${activityId} not found.`);
+        const act = mapActivity(actRow);
+        if (!act.syncConflict) {
+          throw new EngineError(400, 'NO_CONFLICT', 'Activity has no open sync conflict.');
+        }
+
+        const choice = String(payload.choice || 'adopt_field'); // 'adopt_field' | 'retain_server' | 'merge'
+        const resolutionNote = String(
+          payload.resolutionNote ||
+            `Explicitly resolved (${choice}) by ${actor.name}; both device observed_at (${act.observedAt}) and server history preserved in provenance.`
+        );
+        const updatedConflict = {
+          ...act.syncConflict,
+          resolved: true,
+          resolutionNote,
+        };
+
+        db.prepare(
+          `UPDATE activities SET sync_conflict_json = ?, execution_state = 'in_progress' WHERE id = ?`
+        ).run(JSON.stringify(updatedConflict), activityId);
+
+        // If no more conflicts on undertaking, clear obstructed state if applicable
+        const remainingConflicts = (
+          db
+            .prepare(
+              `SELECT COUNT(*) as c FROM activities
+               WHERE undertaking_id = ? AND sync_conflict_json IS NOT NULL AND sync_conflict_json LIKE '%"resolved":false%'`
+            )
+            .get(act.undertakingId) as { c: number }
+        ).c;
+        if (remainingConflicts === 0) {
+          db.prepare(
+            "UPDATE undertakings SET execution_state = 'in_progress', updated_at = ? WHERE id = ? AND execution_state = 'obstructed'"
+          ).run(now, act.undertakingId);
+        }
+
+        appendProvenance(db, {
+          entityType: 'activity',
+          entityId: activityId,
+          commandName: command,
+          actor,
+          rationale: resolutionNote,
+          payload: { activityId, choice, conflictId: act.syncConflict.conflictId },
+        });
+
+        return { activityId, resolved: true, choice };
+      }
+
+      // ---------- WORKFLOW D: Claims, Contradictory Accounts, Challenge & Separation-of-Duties Verification ----------
+      case 'submit_completion_claim':
+      case 'submit_contradictory_claim': {
+        const isContra = command === 'submit_contradictory_claim';
+        requirePerm(isContra ? 'submit_contradictory_claim' : 'submit_completion_claim');
+
+        const undertakingId = String(payload.undertakingId ?? '');
+        const undRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId);
+        if (!undRow) throw new EngineError(404, 'UNDERTAKING_NOT_FOUND', 'Undertaking not found.');
+        const und = mapUndertakingRaw(undRow);
+
+        // Enforce pinned Studio workflow minimum evidence guard for completion claims!
+        const wfRow = db.prepare('SELECT * FROM workflow_definitions WHERE id = ?').get(und.workflowId);
+        const wf = wfRow ? mapWorkflow(wfRow) : null;
+        const assureStage = wf?.stages.find((s) => s.id === 'capture_assure');
+        const minRequired = assureStage?.minEvidenceArtifacts ?? 2;
+
+        const rawArtifacts: any[] = Array.isArray(payload.artifacts) ? payload.artifacts : [];
+        const artifacts = rawArtifacts.map((a, idx) => ({
+          id: `art-${Date.now()}-${idx + 1}`,
+          label: String(a.label || `Evidence Artifact #${idx + 1}`),
+          kind: a.kind || 'photo',
+          summary: String(a.summary || 'Field evidence supporting assertion'),
+          sha256: String(a.sha256 || sha256Hex(`${undertakingId}:${a.label}:${a.summary}:${now}`)),
+          capturedAt: String(a.capturedAt || now),
+          challenged: false,
+        }));
+
+        if (!isContra && artifacts.length < minRequired) {
+          throw new EngineError(
+            400,
+            'WORKFLOW_EVIDENCE_GUARD_FAILED',
+            `Pinned workflow ${wf?.code}@${und.workflowVersion} mandates at least ${minRequired} hashed evidence artifacts; only ${artifacts.length} provided.`
+          );
+        }
+
+        const clmCount = (db.prepare('SELECT COUNT(*) as c FROM claims').get() as { c: number }).c;
+        const code = `CLM-${undertakingId.slice(-4)}-${String(clmCount + 1).padStart(2, '0')}`;
+        const title = String(
+          payload.title ||
+            (isContra ? 'Contradictory Custodial Observation' : 'Contractor Completion Claim')
+        );
+        const assertionText = String(
+          payload.assertionText || 'Submitted formal operational claim with hashed supporting artifacts.'
+        );
+        const observedAt = String(payload.observedAt || now);
+
+        const privKey = getInstitutionPrivateKey(db, actor.institutionId);
+        const signed = signPayloadEd25519(
+          buildClaimSigningPayload({
+            code,
+            undertakingId,
+            title,
+            assertionText,
+            submittedBy: actor.id,
+            observedAt,
+            evidenceArtifacts: artifacts,
+          }),
+          privKey
+        );
+
+        db.prepare(`
+          INSERT INTO claims (id, code, undertaking_id, commitment_id, title, claim_type, assertion_text, submitted_by, institution_id, evidence_artifacts_json, payload_hash, issuer_signature_b64, lifecycle_state, assurance_state, review_disposition, reviewer_id, review_notes, challenged_items_json, adjudicated_at, observed_at, recorded_at, visibility_scope)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          code,
+          code,
+          undertakingId,
+          payload.commitmentId || null,
+          title,
+          isContra ? 'contradictory_account' : 'completion',
+          assertionText,
+          actor.id,
+          actor.institutionId,
+          JSON.stringify(artifacts),
+          signed.payloadHash,
+          signed.signatureB64,
+          'submitted',
+          isContra ? 'contested' : 'unverified',
+          'pending',
+          null,
+          null,
+          JSON.stringify([]),
+          null,
+          observedAt,
+          now,
+          'undertaking_scoped'
+        );
+
+        if (isContra) {
+          db.prepare(
+            "UPDATE undertakings SET assurance_state = 'contested', updated_at = ? WHERE id = ?"
+          ).run(now, undertakingId);
+        } else {
+          db.prepare(
+            "UPDATE undertakings SET execution_state = 'delivered', current_stage = 'capture_assure', updated_at = ? WHERE id = ?"
+          ).run(now, undertakingId);
+        }
+
+        enqueueOutbox(db, {
+          eventType: isContra ? 'claim.contradictory_account_filed' : 'claim.completion_submitted',
+          aggregateId: undertakingId,
+          actor,
+          targetSystem: 'EAQA Independent Verifier Queue',
+          payload: { claimCode: code, payloadHash: signed.payloadHash, artifactCount: artifacts.length },
+        });
+
+        appendProvenance(db, {
+          entityType: 'claim',
+          entityId: code,
+          commandName: command,
+          actor,
+          rationale: isContra
+            ? `Preserved contradictory claim ${code} without overwriting contractor record`
+            : `Submitted completion claim ${code} (${artifacts.length} SHA-256 artifacts, Ed25519 signed)`,
+          payload: { code, undertakingId, payloadHash: signed.payloadHash },
+        });
+
+        return { claimId: code, payloadHash: signed.payloadHash };
+      }
+
+      case 'challenge_claim': {
+        requirePerm('challenge_claim');
+        const claimId = String(payload.claimId ?? '');
+        const cRow = db.prepare('SELECT * FROM claims WHERE id = ?').get(claimId);
+        if (!cRow) throw new EngineError(404, 'CLAIM_NOT_FOUND', `Claim ${claimId} not found.`);
+        const claim = mapClaim(cRow);
+
+        if (claim.submittedBy === actor.id || claim.institutionId === actor.institutionId) {
+          throw new EngineError(
+            403,
+            'SEPARATION_OF_DUTIES_VIOLATION',
+            'Submitter institution cannot challenge or adjudicate its own claim.'
+          );
+        }
+
+        const reason = String(
+          payload.reason || 'Physical inspection found non-conformance requiring corrective rework.'
+        );
+        const artifactId = payload.artifactId ? String(payload.artifactId) : null;
+        const updatedArtifacts = claim.evidenceArtifacts.map((a) =>
+          artifactId && a.id === artifactId ? { ...a, challenged: true, challengeReason: reason } : a
+        );
+        const challengedItems = artifactId
+          ? Array.from(new Set([...claim.challengedItems, artifactId]))
+          : claim.challengedItems;
+
+        db.prepare(
+          `UPDATE claims
+           SET assurance_state = 'contested', review_disposition = 'challenged', reviewer_id = ?, review_notes = ?, evidence_artifacts_json = ?, challenged_items_json = ?, adjudicated_at = ?
+           WHERE id = ?`
+        ).run(actor.id, reason, JSON.stringify(updatedArtifacts), JSON.stringify(challengedItems), now, claimId);
+
+        db.prepare(
+          "UPDATE undertakings SET assurance_state = 'contested', updated_at = ? WHERE id = ?"
+        ).run(now, claim.undertakingId);
+
+        enqueueOutbox(db, {
+          eventType: 'claim.challenged_rework_dispatched',
+          aggregateId: claim.undertakingId,
+          actor,
+          targetSystem: 'Contractor Partner Webhook',
+          payload: { claimCode: claim.code, artifactId, reason },
+        });
+
+        appendProvenance(db, {
+          entityType: 'claim',
+          entityId: claimId,
+          commandName: command,
+          actor,
+          rationale: `Challenged ${claim.code}: ${reason}`,
+          payload: { claimId, artifactId, reason },
+        });
+
+        return { claimId, assuranceState: 'contested', reviewDisposition: 'challenged' };
+      }
+
+      case 'verify_claim': {
+        const claimId = String(payload.claimId ?? '');
+        const cRow = db.prepare('SELECT * FROM claims WHERE id = ?').get(claimId);
+        if (!cRow) throw new EngineError(404, 'CLAIM_NOT_FOUND', `Claim ${claimId} not found.`);
+        const claim = mapClaim(cRow);
+
+        // HARD SEPARATION OF DUTIES CHECK (checked first so self-verification always surfaces SOD-01/02 explicitly)
+        if (claim.submittedBy === actor.id || claim.institutionId === actor.institutionId) {
+          throw new EngineError(
+            403,
+            'SEPARATION_OF_DUTIES_VIOLATION',
+            `SOD-01/02 HARD BLOCK: ${actor.name} (${actor.institutionId}) submitted ${claim.code} and is constitutionally forbidden from independently verifying it.`
+          );
+        }
+        requirePerm('verify_claim');
+
+        const reviewNotes = String(
+          payload.reviewNotes ||
+            'Physical rework re-inspected and verified against pinned acceptance criteria. Signed Ed25519 attestation issued.'
+        );
+
+        const clearedArtifacts = claim.evidenceArtifacts.map((a) => ({ ...a, challenged: false }));
+        const verifierKey = getInstitutionPrivateKey(db, actor.institutionId);
+        const signed = signPayloadEd25519(
+          buildClaimSigningPayload({
+            code: claim.code,
+            undertakingId: claim.undertakingId,
+            title: claim.title,
+            assertionText: claim.assertionText,
+            submittedBy: claim.submittedBy,
+            observedAt: claim.observedAt,
+            evidenceArtifacts: clearedArtifacts,
+          }),
+          verifierKey
+        );
+
+        db.prepare(
+          `UPDATE claims
+           SET lifecycle_state = 'active', assurance_state = 'independently_verified', review_disposition = 'accepted',
+               reviewer_id = ?, review_notes = ?, evidence_artifacts_json = ?, challenged_items_json = '[]',
+               payload_hash = ?, issuer_signature_b64 = ?, adjudicated_at = ?
+           WHERE id = ?`
+        ).run(
+          actor.id,
+          reviewNotes,
+          JSON.stringify(clearedArtifacts),
+          signed.payloadHash,
+          signed.signatureB64,
+          now,
+          claimId
+        );
+
+        // Mark undertaking acceptance criteria satisfied & advance to Realise/Compound
+        const undRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(claim.undertakingId);
+        if (undRow) {
+          const und = mapUndertakingRaw(undRow);
+          const criteria = und.acceptanceCriteria.map((c) => ({ ...c, satisfied: true }));
+          db.prepare(
+            `UPDATE undertakings
+             SET assurance_state = 'independently_verified', obligation_state = 'fulfilled',
+                 execution_state = 'delivered', current_stage = 'realise_compound',
+                 acceptance_criteria_json = ?, updated_at = ?
+             WHERE id = ?`
+          ).run(JSON.stringify(criteria), now, claim.undertakingId);
+        }
+
+        if (claim.commitmentId) {
+          db.prepare("UPDATE commitments SET obligation_state = 'fulfilled' WHERE id = ?").run(
+            claim.commitmentId
+          );
+        }
+
+        enqueueOutbox(db, {
+          eventType: 'assurance.vc_attestation_issued',
+          aggregateId: claim.undertakingId,
+          actor,
+          targetSystem: 'Kenya IFMIS Treasury Bridge',
+          payload: { claimCode: claim.code, assuranceState: 'independently_verified', payloadHash: signed.payloadHash },
+        });
+
+        appendProvenance(db, {
+          entityType: 'claim',
+          entityId: claimId,
+          commandName: command,
+          actor,
+          rationale: `Independently verified ${claim.code} with Ed25519 attestation: ${reviewNotes}`,
+          payload: { claimId, payloadHash: signed.payloadHash },
+        });
+
+        return { claimId, assuranceState: 'independently_verified', payloadHash: signed.payloadHash };
+      }
+
+      case 'adjudicate_dispute': {
+        requirePerm('adjudicate_dispute');
+        const undertakingId = String(payload.undertakingId ?? '');
+        const undRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId);
+        if (!undRow) throw new EngineError(404, 'UNDERTAKING_NOT_FOUND', 'Undertaking not found.');
+
+        const title = String(payload.title || 'Formal Institutional Dispute Ruling');
+        const rationale = String(payload.rationale || '').trim();
+        if (rationale.length < 12) {
+          throw new EngineError(400, 'RATIONALE_REQUIRED', 'Institutional decisions require an explicit rationale (>= 12 chars).');
+        }
+        const decisionType = String(payload.decisionType || 'adjudicate_dispute');
+        const decId = `DEC-2026-${Math.floor(300 + Math.random() * 650)}`;
+        const privKey = getInstitutionPrivateKey(db, actor.institutionId);
+        const signed = signPayloadEd25519(
+          { decId, undertakingId, decisionType, title, rationale, at: now },
+          privKey
+        );
+
+        db.prepare(`
+          INSERT INTO decisions (id, undertaking_id, decision_type, title, rationale, actor_id, institution_id, mandate_authority, visibility_scope, payload_json, payload_hash, signature_b64, adjudicated_at, recorded_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          decId,
+          undertakingId,
+          decisionType,
+          title,
+          rationale,
+          actor.id,
+          actor.institutionId,
+          `${actor.role} Binding Ruling`,
+          String(payload.visibilityScope || 'undertaking_scoped'),
+          JSON.stringify(payload.extra ?? { resolvedContestedClaims: true }),
+          signed.payloadHash,
+          signed.signatureB64,
+          now,
+          now
+        );
+
+        if (decisionType === 'reopen') {
+          db.prepare(
+            "UPDATE undertakings SET execution_state = 'reopened', assurance_state = 'contested', current_stage = 'execute_coordinate', updated_at = ? WHERE id = ?"
+          ).run(now, undertakingId);
+        }
+
+        appendProvenance(db, {
+          entityType: 'decision',
+          entityId: decId,
+          commandName: command,
+          actor,
+          rationale: `Recorded signed decision ${decId}: ${title}`,
+          payload: { decId, undertakingId, decisionType, payloadHash: signed.payloadHash },
+        });
+
+        return { decisionId: decId, payloadHash: signed.payloadHash };
+      }
+
+      // ---------- WORKFLOW E: Value Accounting, ERP Pointer & Compounding Memory ----------
+      case 'record_value_entry':
+      case 'link_erp_reference': {
+        requirePerm(command === 'link_erp_reference' ? 'link_erp_reference' : 'record_value');
+        const undertakingId = String(payload.undertakingId ?? '');
+        const valId = `VAL-${Date.now().toString(36).toUpperCase()}`;
+        const dimension =
+          command === 'link_erp_reference' ? 'external_cost' : String(payload.dimension || 'outcome');
+
+        db.prepare(`
+          INSERT INTO value_entries (id, undertaking_id, dimension, title, actor_id, institution_id, quantity, unit, monetary_ref_kes, external_erp_ref, external_system, methodology, variance_note, assurance_standing, visibility_scope, recorded_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          valId,
+          undertakingId,
+          dimension,
+          String(payload.title || 'Reconciled Operational Value Entry'),
+          actor.id,
+          actor.institutionId,
+          Number(payload.quantity ?? 1),
+          String(payload.unit || (dimension === 'external_cost' ? 'ifmis_voucher' : 'units')),
+          payload.monetaryRefKes != null ? Number(payload.monetaryRefKes) : null,
+          payload.externalErpRef ? String(payload.externalErpRef) : null,
+          payload.externalSystem ? String(payload.externalSystem) : dimension === 'external_cost' ? 'Kenya IFMIS Treasury Ledger' : null,
+          String(payload.methodology || 'Directly attributed to verified undertaking activity.'),
+          payload.varianceNote ? String(payload.varianceNote) : null,
+          dimension === 'external_cost' ? 'independently_verified' : 'corroborated',
+          String(payload.visibilityScope || 'undertaking_scoped'),
+          now
+        );
+
+        if (payload.externalErpRef) {
+          db.prepare('UPDATE undertakings SET external_erp_ref = ?, updated_at = ? WHERE id = ?').run(
+            String(payload.externalErpRef),
+            now,
+            undertakingId
+          );
+          enqueueOutbox(db, {
+            eventType: 'value.erp_pointer_reconciled',
+            aggregateId: undertakingId,
+            actor,
+            targetSystem: 'Kenya IFMIS Treasury Bridge',
+            payload: { externalErpRef: payload.externalErpRef, monetaryRefKes: payload.monetaryRefKes },
+          });
+        }
+
+        appendProvenance(db, {
+          entityType: 'value_entry',
+          entityId: valId,
+          commandName: command,
+          actor,
+          rationale: `Recorded ${dimension} ledger entry (${payload.title})`,
+          payload: { valId, undertakingId, dimension, externalErpRef: payload.externalErpRef ?? null },
+        });
+
+        return { valueEntryId: valId };
+      }
+
+      case 'publish_knowledge_record': {
+        requirePerm('publish_knowledge');
+        const kCount = (db.prepare('SELECT COUNT(*) as c FROM knowledge_records').get() as { c: number }).c;
+        const code = `KNW-2026-${String(95 + kCount).padStart(3, '0')}`;
+        db.prepare(`
+          INSERT INTO knowledge_records (id, code, undertaking_id, resource_id, kind, title, summary, body, reusable_tags_json, author_id, institution_id, visibility_scope, reuse_count, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          code,
+          code,
+          payload.undertakingId || null,
+          payload.resourceId || null,
+          String(payload.kind || 'lesson'),
+          String(payload.title || 'Compounded Institutional Lesson'),
+          String(payload.summary || 'Reusable technical finding captured from active undertaking.'),
+          String(payload.body || payload.summary || ''),
+          JSON.stringify(payload.reusableTags ?? ['institutional_memory', 'validated']),
+          actor.id,
+          actor.institutionId,
+          String(payload.visibilityScope || 'public_commons'),
+          0,
+          now
+        );
+
+        appendProvenance(db, {
+          entityType: 'knowledge',
+          entityId: code,
+          commandName: command,
+          actor,
+          rationale: `Published reusable ${payload.kind || 'lesson'} ${code} to institutional memory`,
+          payload: { code, undertakingId: payload.undertakingId ?? null },
+        });
+
+        return { knowledgeId: code };
+      }
+
+      // ---------- STUDIO: Live Draft -> Validate -> Simulate -> Publish & Migrate ----------
+      case 'studio_save_draft': {
+        requirePerm('studio_author');
+        const workflowId = String(payload.workflowId ?? '');
+        const existing = db.prepare('SELECT * FROM workflow_definitions WHERE id = ?').get(workflowId);
+        if (!existing) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', `Workflow ${workflowId} not found.`);
+        const wf = mapWorkflow(existing);
+
+        const nextStages: WorkflowStageDef[] = payload.stages ?? wf.stages;
+        const nextTransitions: WorkflowTransitionDef[] = payload.transitions ?? wf.transitions;
+        const nextChecklist: string[] = payload.mandatoryEvidenceChecklist ?? wf.mandatoryEvidenceChecklist;
+
+        if (wf.status === 'draft') {
+          db.prepare(
+            `UPDATE workflow_definitions SET stages_json = ?, transitions_json = ?, mandatory_evidence_json = ? WHERE id = ?`
+          ).run(
+            JSON.stringify(nextStages),
+            JSON.stringify(nextTransitions),
+            JSON.stringify(nextChecklist),
+            wf.id
+          );
+          return { workflowId: wf.id, version: wf.version, status: 'draft' };
+        }
+
+        // Branch a new draft from a published version
+        const parts = wf.version.split('.').map((n) => parseInt(n, 10) || 0);
+        const nextVer = `${parts[0]}.${(parts[1] ?? 0) + 1}-draft`;
+        const newId = `WF-${wf.code.replace(/[^A-Z0-9]/gi, '').toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+
+        db.prepare(`
+          INSERT INTO workflow_definitions (id, code, name, domain_pack_id, version, status, stages_json, transitions_json, mandatory_evidence_json, created_by, published_at, created_at)
+          VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, NULL, ?)
+        `).run(
+          newId,
+          wf.code,
+          wf.name,
+          wf.domainPackId,
+          nextVer,
+          JSON.stringify(nextStages),
+          JSON.stringify(nextTransitions),
+          JSON.stringify(nextChecklist),
+          actor.id,
+          now
+        );
+
+        appendProvenance(db, {
+          entityType: 'workflow_definition',
+          entityId: newId,
+          commandName: command,
+          actor,
+          rationale: `Branched Studio draft ${wf.code}@${nextVer} from ${wf.version}`,
+          payload: { newId, nextVer },
+        });
+
+        return { workflowId: newId, version: nextVer, status: 'draft' };
+      }
+
+      case 'studio_publish_workflow': {
+        requirePerm('studio_publish');
+        const workflowId = String(payload.workflowId ?? '');
+        const row = db.prepare('SELECT * FROM workflow_definitions WHERE id = ?').get(workflowId);
+        if (!row) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', `Workflow ${workflowId} not found.`);
+        const wf = mapWorkflow(row);
+
+        const validation = validateWorkflowDefinition(wf);
+        if (!validation.valid) {
+          throw new EngineError(
+            400,
+            'WORKFLOW_VALIDATION_FAILED',
+            validation.issues.map((i) => i.message).join(' ')
+          );
+        }
+
+        const cleanVersion = wf.version.replace(/-draft$/i, '');
+        db.prepare(
+          `UPDATE workflow_definitions SET version = ?, status = 'published', published_at = ? WHERE id = ?`
+        ).run(cleanVersion, now, wf.id);
+
+        enqueueOutbox(db, {
+          eventType: 'studio.workflow_published',
+          aggregateId: wf.id,
+          actor,
+          targetSystem: 'Operate & Connect Runtime Compiler',
+          payload: { code: wf.code, version: cleanVersion, domainPackId: wf.domainPackId },
+        });
+
+        appendProvenance(db, {
+          entityType: 'workflow_definition',
+          entityId: wf.id,
+          commandName: command,
+          actor,
+          rationale: `Published immutable Studio workflow ${wf.code}@${cleanVersion} — now governing all newly constituted undertakings`,
+          payload: { workflowId: wf.id, version: cleanVersion },
+        });
+
+        return { workflowId: wf.id, version: cleanVersion, status: 'published' };
+      }
+
+      case 'migrate_undertaking_workflow': {
+        requirePerm('migrate_workflow');
+        const undertakingId = String(payload.undertakingId ?? '');
+        const targetWorkflowId = String(payload.targetWorkflowId ?? '');
+        const wfRow = db.prepare("SELECT * FROM workflow_definitions WHERE id = ? AND status = 'published'").get(targetWorkflowId);
+        if (!wfRow) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', 'Target workflow must be published.');
+        const wf = mapWorkflow(wfRow);
+
+        db.prepare('UPDATE undertakings SET workflow_id = ?, workflow_version = ?, updated_at = ? WHERE id = ?').run(
+          wf.id,
+          wf.version,
+          now,
+          undertakingId
+        );
+
+        const decId = `DEC-MIG-${Date.now().toString(36).toUpperCase()}`;
+        const privKey = getInstitutionPrivateKey(db, actor.institutionId);
+        const rationale = String(
+          payload.rationale || `Formal workflow migration to ${wf.code}@${wf.version} approved by mandate holder.`
+        );
+        const signed = signPayloadEd25519({ decId, undertakingId, targetWorkflowId, rationale, now }, privKey);
+
+        db.prepare(`
+          INSERT INTO decisions (id, undertaking_id, decision_type, title, rationale, actor_id, institution_id, mandate_authority, visibility_scope, payload_json, payload_hash, signature_b64, adjudicated_at, recorded_at)
+          VALUES (?, ?, 'migrate_workflow', ?, ?, ?, ?, ?, 'undertaking_scoped', ?, ?, ?, ?, ?)
+        `).run(
+          decId,
+          undertakingId,
+          `Workflow Version Migration → ${wf.code}@${wf.version}`,
+          rationale,
+          actor.id,
+          actor.institutionId,
+          `${actor.role} Governance Migration`,
+          JSON.stringify({ workflowId: wf.id, version: wf.version }),
+          signed.payloadHash,
+          signed.signatureB64,
+          now,
+          now
+        );
+
+        appendProvenance(db, {
+          entityType: 'undertaking',
+          entityId: undertakingId,
+          commandName: command,
+          actor,
+          rationale: `Migrated ${undertakingId} to ${wf.code}@${wf.version}`,
+          payload: { undertakingId, targetWorkflowId, version: wf.version },
+        });
+
+        return { undertakingId, workflowVersion: wf.version, decisionId: decId };
+      }
+
+      case 'studio_save_extension': {
+        requirePerm('studio_author');
+        const extId = String(payload.id ?? `EXT-${Date.now().toString(36).toUpperCase()}`);
+        const existing = db.prepare('SELECT id FROM studio_extensions WHERE id = ?').get(extId);
+        if (existing) {
+          db.prepare('UPDATE studio_extensions SET config_json = ?, status = ?, updated_by = ?, updated_at = ? WHERE id = ?').run(
+            JSON.stringify(payload.config ?? {}),
+            String(payload.status || 'published'),
+            actor.id,
+            now,
+            extId
+          );
+        } else {
+          db.prepare(`
+            INSERT INTO studio_extensions (id, kind, name, domain_pack_id, version, status, config_json, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            extId,
+            String(payload.kind || 'ontology_field'),
+            String(payload.name || 'Custom Domain Extension'),
+            String(payload.domainPackId || 'pack/facilities-maintenance'),
+            '1.0',
+            'published',
+            JSON.stringify(payload.config ?? {}),
+            actor.id,
+            now
+          );
+        }
+        appendProvenance(db, {
+          entityType: 'studio_extension',
+          entityId: extId,
+          commandName: command,
+          actor,
+          rationale: `Updated Studio extension ${extId}`,
+          payload: { extId },
+        });
+        return { extensionId: extId };
+      }
+
+      // ---------- CONNECT: Outbox Dispatch ----------
+      case 'connect_dispatch_webhook': {
+        requirePerm('connect_dispatch');
+        const outboxId = String(payload.outboxId ?? '');
+        const oRow = db.prepare('SELECT * FROM outbox_events WHERE id = ?').get(outboxId);
+        if (!oRow) throw new EngineError(404, 'OUTBOX_NOT_FOUND', `Outbox event ${outboxId} not found.`);
+        db.prepare("UPDATE outbox_events SET delivery_status = 'delivered', delivered_at = ? WHERE id = ?").run(
+          now,
+          outboxId
+        );
+        appendProvenance(db, {
+          entityType: 'outbox_event',
+          entityId: outboxId,
+          commandName: command,
+          actor,
+          rationale: `Dispatched idempotent outbox event ${outboxId} to external connector`,
+          payload: { outboxId, deliveredAt: now },
+        });
+        return { outboxId, deliveryStatus: 'delivered', deliveredAt: now };
+      }
+
+      case 'form_production_cell': {
+        seedPpeIfEmpty(db);
+        const signalId = String(payload.signalId ?? '');
+        const cellName = payload.cellName ? String(payload.cellName) : undefined;
+        const confirmedPoUnits = Number(payload.confirmedPoUnits ?? 5);
+        const formed = executeFormProductionCell(
+          db,
+          signalId,
+          cellName,
+          confirmedPoUnits,
+          actor.id,
+          actor.institutionId
+        );
+        appendProvenance(db, {
+          entityType: 'production_cell',
+          entityId: formed.cellId,
+          commandName: command,
+          actor,
+          rationale: `Formed Production Cell ${formed.code} from economic signal ${signalId} (${formed.jobsCreated} productive jobs, KES ${formed.confirmedPoValueKes.toLocaleString()} confirmed demand)`,
+          payload: { signalId, ...formed },
+        });
+        return formed;
+      }
+
+      case 'issue_capital_packet': {
+        seedPpeIfEmpty(db);
+        const cellId = String(payload.cellId ?? '');
+        const facilityType = String(payload.facilityType ?? 'po_financing') as
+          | 'po_financing'
+          | 'equipment_lease'
+          | 'working_capital';
+        const financierName = String(payload.financierName ?? 'KCB Industrial & Cooperative Finance Desk');
+        const pkt = executeIssueCapitalPacket(
+          db,
+          cellId,
+          facilityType,
+          financierName,
+          actor.institutionId
+        );
+        appendProvenance(db, {
+          entityType: 'capital_packet',
+          entityId: pkt.packetId,
+          commandName: command,
+          actor,
+          rationale: `Proof-to-Capital Rail packet ${pkt.code} underwritten for Production Cell ${cellId} via ${financierName}`,
+          payload: { cellId, facilityType, financierName, ...pkt },
+        });
+        return pkt;
+      }
+
+      case 'spawn_multiplier_signal': {
+        seedPpeIfEmpty(db);
+        const cellId = String(payload.cellId ?? '');
+        const spawned = executeSpawnMultiplierSignal(db, cellId);
+        appendProvenance(db, {
+          entityType: 'economic_signal',
+          entityId: spawned.signalId,
+          commandName: command,
+          actor,
+          rationale: `Industrial Multiplication: Production Cell ${cellId} anchored upstream Tier-2 opportunity ${spawned.code} (${spawned.title})`,
+          payload: { sourceCellId: cellId, ...spawned },
+        });
+        return spawned;
+      }
+
+      case 'push_asset_commit': {
+        const res = executePushAssetCommit(
+          db,
+          actor.id,
+          actor.name,
+          String(payload.assetId ?? 'ASSET-BENBENOS'),
+          String(payload.commitMessage ?? ''),
+          payload.mintUnits != null ? Number(payload.mintUnits) : undefined
+        );
+        appendProvenance(db, {
+          entityType: 'builder_asset',
+          entityId: res.assetId,
+          commandName: command,
+          actor,
+          rationale: `${actor.name} shipped ${res.assetName} ${res.newVersion} (commit #${res.commitsCount}) and minted +${res.mintedDelta} units`,
+          payload: res,
+        });
+        return res;
+      }
+
+      case 'add_wallet_funds': {
+        const res = executeAddWalletFunds(
+          db,
+          actor.id,
+          actor.name,
+          Number(payload.amountKes ?? 50000),
+          payload.rail ? String(payload.rail) : 'M-Pesa Instant Rail'
+        );
+        appendProvenance(db, {
+          entityType: 'user_wallet',
+          entityId: actor.id,
+          commandName: command,
+          actor,
+          rationale: `${actor.name} added KES ${res.addedKes.toLocaleString()} to workspace wallet`,
+          payload: res,
+        });
+        return res;
+      }
+
+      case 'invest_in_asset': {
+        const res = executeInvestInAsset(
+          db,
+          actor.id,
+          actor.name,
+          String(payload.assetId ?? 'ASSET-BENBENOS'),
+          Number(payload.amountKes ?? 50000)
+        );
+        appendProvenance(db, {
+          entityType: 'asset_investment',
+          entityId: res.investmentId,
+          commandName: command,
+          actor,
+          rationale: `${actor.name} backed ${res.assetName} with KES ${res.amountKes.toLocaleString()} (+${res.unitsAllocated} units)`,
+          payload: res,
+        });
+        return res;
+      }
+
+      case 'post_commons_idea': {
+        const res = executePostCommonsIdea(db, actor.id, actor.name, actor.role, {
+          community: (payload.community as any) ?? 'Open Ideas',
+          title: String(payload.title ?? ''),
+          body: String(payload.body ?? ''),
+          seekingCollaborators: Boolean(payload.seekingCollaborators),
+          linkedAssetId: payload.linkedAssetId ? String(payload.linkedAssetId) : null,
+        });
+        appendProvenance(db, {
+          entityType: 'commons_idea',
+          entityId: res.ideaId,
+          commandName: command,
+          actor,
+          rationale: `${actor.name} posted "${res.title}" in Commons`,
+          payload: res,
+        });
+        return res;
+      }
+
+      case 'vote_commons_idea': {
+        return executeVoteCommonsIdea(db, String(payload.ideaId ?? ''));
+      }
+
+      case 'join_asset_collaborator': {
+        const res = executeJoinAssetCollaborator(
+          db,
+          actor.id,
+          actor.name,
+          actor.role,
+          String(payload.assetId ?? 'ASSET-BENBENOS')
+        );
+        appendProvenance(db, {
+          entityType: 'builder_asset',
+          entityId: res.assetId,
+          commandName: command,
+          actor,
+          rationale: `${actor.name} joined ${res.assetName} as a collaborator`,
+          payload: res,
+        });
+        return res;
+      }
+
+      case 'claim_work_opportunity': {
+        const res = executeClaimWorkOpportunity(
+          db,
+          actor.id,
+          actor.name,
+          String(payload.workId ?? '')
+        );
+        appendProvenance(db, {
+          entityType: 'work_opportunity',
+          entityId: res.workId,
+          commandName: command,
+          actor,
+          rationale: `${actor.name} claimed paid work "${res.title}" (KES ${res.rewardKes.toLocaleString()})`,
+          payload: res,
+        });
+        return res;
+      }
+
+      default:
+        throw new EngineError(400, 'UNKNOWN_COMMAND', `Unrecognised governed command: ${command}`);
+    }
+  });
+
+  const result = runTx();
+  if (idempotencyKey) {
+    db.prepare(
+      'INSERT OR IGNORE INTO idempotency_keys (key, command_name, result_json, created_at) VALUES (?, ?, ?, ?)'
+    ).run(idempotencyKey, command, JSON.stringify(result), new Date().toISOString());
+  }
+  return result;
+}
+
+// ---------- W3C Verifiable Credential 2.0 Export & Verification ----------
+
+export function exportClaimVcBundle(
+  db: Database.Database,
+  claimId: string,
+  actorId: string
+): VerifiableEvidenceBundle {
+  getActorOrThrow(db, actorId);
+  const cRow = db.prepare('SELECT * FROM claims WHERE id = ?').get(claimId);
+  if (!cRow) throw new EngineError(404, 'CLAIM_NOT_FOUND', `Claim ${claimId} not found.`);
+  const claim = mapClaim(cRow);
+
+  const uRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(claim.undertakingId);
+  const undertaking = mapUndertakingRaw(uRow);
+
+  // Use verifier institution if independently verified, else submitting institution
+  const issuerInstId =
+    claim.assuranceState === 'independently_verified' ? 'INST-EAQA-VER' : claim.institutionId;
+  const instRow = db.prepare('SELECT * FROM institutions WHERE id = ?').get(issuerInstId) as any;
+  const issuerInst = { ...mapInstitution(instRow), privateKeyPem: instRow.private_key_pem };
+
+  return buildVerifiableEvidenceBundle(claim, undertaking, issuerInst);
+}
+
+export function verifyBundleAgainstRegistry(
+  db: Database.Database,
+  bundle: VerifiableEvidenceBundle
+): VCVerificationResult {
+  const institutions = db.prepare('SELECT * FROM institutions').all().map(mapInstitution);
+  return verifyVerifiableBundle(bundle, institutions);
+}
+
+// ---------- Governed Operational Graph Intelligence Engine ----------
+
+export function runIntelligenceQuery(
+  db: Database.Database,
+  actorId: string,
+  rawQuery: string
+): IntelligenceResponse {
+  const requestingActor = getActorOrThrow(db, actorId);
+  const aiActor = getActorOrThrow(db, 'ACT-AI-GRAPH');
+  const bootstrap = getBootstrap(db, actorId);
+  const q = rawQuery.trim().toLowerCase();
+
+  const findings: IntelligenceResponse['findings'] = [];
+  const uncertaintyDisclosures: string[] = [];
+  const suggestedActions: IntelligenceResponse['suggestedActions'] = [];
+
+  // 1. Contested & under-evidenced claims
+  const contestedClaims = bootstrap.claims.filter(
+    (c) => c.assuranceState === 'contested' || c.claimType === 'contradictory_account'
+  );
+  if (
+    contestedClaims.length > 0 &&
+    (q.includes('evid') || q.includes('claim') || q.includes('contest') || q.includes('risk') || q.includes('audit') || q.includes('all') || q.includes('overview') || !q)
+  ) {
+    const cits: IntelligenceCitation[] = contestedClaims.map((c) => ({
+      entityType: 'claim',
+      entityId: c.id,
+      code: c.code,
+      label: c.title,
+      undertakingId: c.undertakingId,
+    }));
+    findings.push({
+      title: `${contestedClaims.length} Contested / Contradictory Assurance Claims Blocking Settlement`,
+      severity: 'contested',
+      detail:
+        'Kerugoya Girls Dormitory B (UND-2026-0418) holds coexisting conflicting accounts: contractor completion claim CLM-0418-01 is directly contradicted by post-storm custodial account CLM-0418-02 and challenged by EAQA on east ridge flashing (art-0418-3). Remaining IFMIS tranche (KES 1.356M) remains properly frozen.',
+      citations: cits,
+    });
+    suggestedActions.push({
+      label: 'Inspect Split-Screen Adjudicator & Verify Remedial Rework',
+      tier: 'restricted',
+      humanAuthorityRequired: true,
+      undertakingId: 'UND-2026-0418',
+      rationale: 'Independent verification is a Restricted human-only act under AI Policy EXT-AI-01; AI cannot promote claims to Verified.',
+    });
+  }
+
+  // 2. Resource encumbrance collisions & stalled mobilisation
+  const collisions = bootstrap.encumbrances.filter((e) => e.status === 'conflict');
+  if (
+    collisions.length > 0 &&
+    (q.includes('bottleneck') || q.includes('resource') || q.includes('crane') || q.includes('mobilis') || q.includes('stall') || q.includes('conflict') || q.includes('risk') || q.includes('all') || q.includes('overview') || !q)
+  ) {
+    const resIds = Array.from(new Set(collisions.map((c) => c.resourceId)));
+    const undIds = Array.from(new Set(collisions.map((c) => c.undertakingId)));
+    findings.push({
+      title: `Resource Encumbrance Collision Blocking ${undIds.length} Active Undertakings`,
+      severity: 'breach',
+      detail: `Shared County 12-Ton Crane Truck (EQ-CRANE-12T-07) is double-encumbered across ${undIds.join(' and ')} between Dec 01–Dec 09. Workflow guard wf/fac-maint@2.1 structurally blocks binding COM-0425-01 until de-conflicted.`,
+      citations: [
+        ...resIds.map((rid) => ({
+          entityType: 'resource',
+          entityId: rid,
+          code: 'EQ-CRANE-12T-07',
+          label: '12-Ton Hydraulic Crane Truck',
+        })),
+        ...undIds.map((uid) => ({
+          entityType: 'undertaking',
+          entityId: uid,
+          code: uid,
+          label: bootstrap.undertakings.find((u) => u.id === uid)?.title ?? uid,
+          undertakingId: uid,
+        })),
+      ],
+    });
+    suggestedActions.push({
+      label: 'Re-slot Kutus VTC Crane Hoist to Dec 10–Dec 15 Window',
+      tier: 'recommend',
+      humanAuthorityRequired: true,
+      undertakingId: 'UND-2026-0425',
+      rationale: 'De-conflicting EQ-CRANE-12T-07 clears the workflow guard on UND-2026-0425 without delaying Baricho elevated water tank lift.',
+    });
+  }
+
+  // 3. Offline Sync Conflicts & Field Obstructions
+  const syncConflicts = bootstrap.activities.filter((a) => a.syncConflict && !a.syncConflict.resolved);
+  if (
+    syncConflicts.length > 0 &&
+    (q.includes('sync') || q.includes('offline') || q.includes('delay') || q.includes('conflict') || q.includes('field') || q.includes('risk') || q.includes('all') || q.includes('overview') || !q)
+  ) {
+    findings.push({
+      title: `${syncConflicts.length} Unresolved Bi-Temporal Field Sync Conflict`,
+      severity: 'breach',
+      detail: `Baricho borehole variation VAR-0422-01 captured offline at 13:15Z (depth 74m) collided with Coordinator desk state recorded at 14:20Z (paused at 68m). Preserved intact without silent overwrite.`,
+      citations: syncConflicts.map((a) => ({
+        entityType: 'activity',
+        entityId: a.id,
+        code: a.code,
+        label: a.workPackageTitle,
+        undertakingId: a.undertakingId,
+      })),
+    });
+  }
+
+  // 4. Unauthorised Qualified Needs & Duplicate Detection
+  const openNeeds = bootstrap.intentions.filter((i) => !i.undertakingId);
+  if (
+    openNeeds.length > 0 &&
+    (q.includes('need') || q.includes('authoris') || q.includes('stall') || q.includes('duplicat') || q.includes('intent') || q.includes('all') || q.includes('overview') || !q)
+  ) {
+    const dupNeeds = openNeeds.filter((i) => i.duplicateOf);
+    findings.push({
+      title: `${openNeeds.length} Open Needs in Intake (${dupNeeds.length} Potential Duplicate Flagged)`,
+      severity: 'authority',
+      detail: `INT-2026-091 (Kagumo Primary 19mm retaining wall fissure, Urgency 92 / Exposure 91) is fully qualified and awaiting Director mandate constitution. INT-2026-092 was automatically linked as a probable duplicate of active Kerugoya Girls undertaking UND-2026-0418.`,
+      citations: openNeeds.map((i) => ({
+        entityType: 'intention',
+        entityId: i.id,
+        code: i.code,
+        label: i.title,
+      })),
+    });
+    suggestedActions.push({
+      label: 'Authorise & Constitute INT-2026-091 into Governed Undertaking',
+      tier: 'restricted',
+      humanAuthorityRequired: true,
+      rationale: 'Mandate constitution commits public capital envelope; strictly requires Director of Infrastructure signature.',
+    });
+  }
+
+  // 5. Reusable Institutional Memory & Repeated Defects
+  if (
+    q.includes('know') || q.includes('method') || q.includes('reuse') || q.includes('repeat') || q.includes('lesson') || q.includes('history') || q.includes('all') || q.includes('overview') || findings.length === 0
+  ) {
+    findings.push({
+      title: `Institutional Memory Match: Prior Failure Pattern Explains Current Kerugoya Leak`,
+      severity: 'verified',
+      detail: `Asset history KNW-2024-019 previously documented ridge mastic failure under >45mm/hr highland rain across 3 schools — directly explaining the contested flashing defect on UND-2026-0418. Separately, validated method KNW-2026-088 (Floating Raft Bio-Digester) has been reused 6 times, cutting 10-year sanitation lifecycle cost by 58%.`,
+      citations: bootstrap.knowledge.slice(0, 3).map((k) => ({
+        entityType: 'knowledge',
+        entityId: k.id,
+        code: k.code,
+        label: k.title,
+        undertakingId: k.undertakingId ?? undefined,
+      })),
+    });
+  }
+
+  // Explicit uncertainty & sovereignty disclosure
+  if (bootstrap.sovereigntyStats.redactedPrivateCount > 0) {
+    uncertaintyDisclosures.push(
+      `Sovereignty-Bounded Analysis: ${bootstrap.sovereigntyStats.redactedPrivateCount} institutional-private record(s) outside ${requestingActor.institutionId}'s scope were excluded from this graph traversal.`
+    );
+  }
+  uncertaintyDisclosures.push(
+    'External IFMIS Treasury balances are reconciled via pointers, not live bank settlement feeds; verify voucher release directly in IFMIS.'
+  );
+  uncertaintyDisclosures.push(
+    'AI synthesis reflects current operational graph state only and NEVER confers Verified assurance standing.'
+  );
+
+  const prov = appendProvenance(db, {
+    entityType: 'intelligence_query',
+    entityId: `IQ-${Date.now().toString(36).toUpperCase()}`,
+    commandName: 'intelligence_graph_query',
+    actor: aiActor,
+    rationale: `Scoped graph reasoning executed on behalf of ${requestingActor.name} (${requestingActor.institutionId}): "${rawQuery}"`,
+    payload: { requestedBy: requestingActor.id, query: rawQuery, findingCount: findings.length },
+  });
+
+  return {
+    queryId: prov.entityId,
+    query: rawQuery,
+    aiActorId: aiActor.id,
+    tier: 'recommend',
+    headline: `Operational Graph Synthesis (${findings.length} grounded finding${findings.length === 1 ? '' : 's'} across ${bootstrap.undertakings.length} visible undertakings)`,
+    findings,
+    methodology: `Deterministic multi-hop graph traversal over SQLite operational ontology (Undertakings × Commitments × ResourceEncumbrances × Claims × Activities × KnowledgeRecords), strictly filtered by ${requestingActor.institutionId} sovereignty boundary (${bootstrap.sovereigntyStats.activeScopeLabel}).`,
+    uncertaintyDisclosures,
+    suggestedActions,
+    provenanceEntryHash: prov.entryHash,
+    executedAt: prov.createdAt,
+  };
+}
