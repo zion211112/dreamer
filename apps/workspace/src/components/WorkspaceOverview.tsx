@@ -66,6 +66,15 @@ interface SavedLayout {
   sections: OverviewSectionConfig[];
 }
 
+/** First sentence of a spec or evidence line, minus parenthesised detail, capped at 18 words. */
+function leadSentence(text: string, maxWords = 18): string {
+  let plain = text;
+  while (/\([^()]*\)/.test(plain)) plain = plain.replace(/\s*\([^()]*\)/g, '');
+  const first = (plain.split(/(?<=[.!?])\s+/)[0] ?? '').trim();
+  const words = first.split(/\s+/);
+  return words.length > maxWords ? `${words.slice(0, maxWords).join(' ')}…` : first;
+}
+
 interface Favorites {
   objectTypes: string[];
   groups: string[];
@@ -170,7 +179,7 @@ export function WorkspaceOverview({
         dependencies: data.provenance.length + data.commitments.length + data.claims.length,
         groupName: 'Facilities',
         groupMosaic: ['undertaking', 'commitment', 'resource', 'claim'] as EmblemKind[],
-        description: 'Constituted unit of coordinated work pinning versioned workflow authority.',
+        description: 'Scoped work with owners, dates and approvals.',
         onOpen: () => onNavigate('operate', 'undertakings'),
       },
       {
@@ -181,7 +190,7 @@ export function WorkspaceOverview({
         dependencies: data.claims.reduce((s, c) => s + c.evidenceArtifacts.length, 0),
         groupName: 'Assurance',
         groupMosaic: ['claim', 'credential', 'decision', 'exception'] as EmblemKind[],
-        description: 'Bi-temporal assertions sealed with SHA-256 digests and Ed25519 signatures.',
+        description: 'Claims with dated evidence and tamper-evident records.',
         onOpen: () => onNavigate('operate', 'assurance'),
       },
       {
@@ -192,7 +201,7 @@ export function WorkspaceOverview({
         dependencies: data.encumbrances.length,
         groupName: 'Custody & Fleet',
         groupMosaic: ['resource', 'activity', 'undertaking', 'exception'] as EmblemKind[],
-        description: 'Physical assets tracking legal owner, active custodian, and time-windowed encumbrances.',
+        description: 'Physical assets, who owns them, and who holds them now.',
         onOpen: () => onNavigate('operate', 'network'),
       },
       {
@@ -203,7 +212,7 @@ export function WorkspaceOverview({
         dependencies: data.workflows.reduce((s, w) => s + w.stages.length, 0),
         groupName: 'Studio Runtime',
         groupMosaic: ['workflow', 'decision', 'claim', 'undertaking'] as EmblemKind[],
-        description: 'Versioned declarative runtime constitutions with SoD and collision guards.',
+        description: 'Versioned workflows with approval steps and conflict checks.',
         experimental: data.workflows.some((w) => w.status === 'draft'),
         onOpen: () => onNavigate('studio', 'workflows'),
       },
@@ -215,7 +224,7 @@ export function WorkspaceOverview({
         dependencies: openIntentions.length,
         groupName: 'Facilities',
         groupMosaic: ['intention', 'decision', 'undertaking', 'knowledge'] as EmblemKind[],
-        description: 'Structured institutional needs prior to Director authorisation and mandate.',
+        description: 'Institutional needs waiting for approval and a mandate.',
         onOpen: () => onNavigate('operate', 'explore'),
       },
       {
@@ -226,7 +235,7 @@ export function WorkspaceOverview({
         dependencies: data.actors.length,
         groupName: 'Federation',
         groupMosaic: ['institution', 'actor', 'credential', 'commitment'] as EmblemKind[],
-        description: 'Ed25519-keyed authorities enforcing private, bilateral, and commons scopes.',
+        description: 'Institutions that set who sees private, shared and public records.',
         onOpen: () => onNavigate('connect', 'portal'),
       },
       {
@@ -237,7 +246,7 @@ export function WorkspaceOverview({
         dependencies: data.undertakings.length,
         groupName: 'Assurance',
         groupMosaic: ['decision', 'undertaking', 'claim', 'actor'] as EmblemKind[],
-        description: 'Hash-chained mandate grants, dispute adjudications, and reserve authorisations.',
+        description: 'Mandates, disputes and reserved approvals, each on record.',
         onOpen: () => onOpenUndertaking(data.undertakings[0]?.id ?? 'UND-2026-0418', 'mandate'),
       },
       {
@@ -248,7 +257,7 @@ export function WorkspaceOverview({
         dependencies: data.undertakings.length,
         groupName: 'Facilities',
         groupMosaic: ['commitment', 'undertaking', 'value', 'institution'] as EmblemKind[],
-        description: 'Bilateral obligations and contractor offers governed by workflow pre-checks.',
+        description: 'Agreements between parties, with offers checked before signing.',
         onOpen: () => onOpenUndertaking('UND-2026-0425', 'commitments'),
       },
       {
@@ -259,7 +268,7 @@ export function WorkspaceOverview({
         dependencies: data.undertakings.length,
         groupName: 'Institutional Memory',
         groupMosaic: ['knowledge', 'undertaking', 'claim', 'intention'] as EmblemKind[],
-        description: 'Compounded operational lessons, field methods, and preventive triggers.',
+        description: 'Lessons from past work and the checks that prevent repeats.',
         onOpen: () => onNavigate('operate', 'explore'),
       },
     ],
@@ -272,7 +281,7 @@ export function WorkspaceOverview({
       {
         id: 'dom-facilities',
         name: 'Facilities',
-        description: 'Kirinyaga school infrastructure maintenance, equipment custody, and encumbrance dispatch.',
+        description: 'School maintenance, equipment custody and dispatch.',
         mosaic: ['undertaking', 'commitment', 'resource', 'activity'],
         targetSurface: 'operate',
         targetTab: 'undertakings',
@@ -340,7 +349,7 @@ export function WorkspaceOverview({
       {
         id: 'dom-assurance',
         name: 'Assurance',
-        description: 'Contested completion adjudication, Separation of Duties, and independent Ed25519 attestations.',
+        description: 'Disputed completions, reviewed by a second person and signed.',
         mosaic: ['claim', 'decision', 'credential', 'exception'],
         targetSurface: 'operate',
         targetTab: 'assurance',
@@ -397,7 +406,7 @@ export function WorkspaceOverview({
       {
         id: 'dom-federation',
         name: 'Federation',
-        description: 'Cross-institution sovereignty boundaries, transactional webhook outbox, and IFMIS ledger pointers.',
+        description: 'Boundaries between institutions and the records they share.',
         mosaic: ['institution', 'actor', 'value', 'credential'],
         targetSurface: 'connect',
         targetTab: 'portal',
@@ -455,7 +464,7 @@ export function WorkspaceOverview({
       {
         id: 'dom-studio',
         name: 'Studio Runtime',
-        description: 'Live metaprogramming workflow definitions, domain packs, and constitutional guardrails.',
+        description: 'Live workflow definitions, domain packs and their guardrails.',
         mosaic: ['workflow', 'decision', 'knowledge', 'undertaking'],
         targetSurface: 'studio',
         targetTab: 'workflows',
@@ -502,7 +511,7 @@ export function WorkspaceOverview({
       {
         id: 'dom-mwea',
         name: 'Mwea Cooperative',
-        description: 'Agricultural cooperative harvest intake, moisture QA grading, and custody pack.',
+        description: 'Cooperative harvest intake, grading and custody.',
         mosaic: ['intention', 'resource', 'claim', 'value'],
         targetSurface: 'studio',
         targetTab: 'packs',
@@ -564,21 +573,21 @@ export function WorkspaceOverview({
       <div className="oma-page-head">
         <div>
           <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ep-verified)', marginBottom: 4 }}>
-            PRODUCTIVE POWER INFRASTRUCTURE · {data.currentInstitution.name.toUpperCase()}
+            {data.currentInstitution.name.toUpperCase()}
           </div>
-          <h1 className="constitutional-title">Institutional Ontology &amp; Productive Capacity Overview</h1>
+          <h1 className="constitutional-title">Overview</h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {data.sovereigntyStats.redactedPrivateCount > 0 && (
             <span className="ep-pill federated">
-              <Lock size={9.5} /> {data.sovereigntyStats.redactedPrivateCount} private redacted
+              <Lock size={9.5} /> {data.sovereigntyStats.redactedPrivateCount} private records hidden
             </span>
           )}
           <button className="btn btn-sm btn-verified" onClick={() => onNavigate('operate', 'intelligence')}>
-            Open PPE Engine <ArrowRight size={12} />
+            Open intelligence <ArrowRight size={12} />
           </button>
           <button className="btn btn-sm" onClick={() => setCustomizeOpen(true)}>
-            <LayoutGrid size={12} /> Configure workspace
+            <LayoutGrid size={12} /> Customize homepage
           </button>
         </div>
       </div>
@@ -586,36 +595,36 @@ export function WorkspaceOverview({
       {/* Strategic Productive Power Metrics (NOT vanity SaaS metrics) */}
       <div className="pp-metric-strip">
         <div className="pp-kpi">
-          <span className="pp-kpi-label">ACTIVE PRODUCTION CELLS</span>
+          <span className="pp-kpi-label">Active cells</span>
           <span className="pp-kpi-val">{data.ppe.metrics.activeProductionCells}</span>
-          <span className="pp-kpi-sub">{data.ppe.signals.length} PPE economic signals</span>
+          <span className="pp-kpi-sub">{data.ppe.signals.length} open signals</span>
         </div>
         <div className="pp-kpi">
-          <span className="pp-kpi-label">DOMESTIC VALUE ADDED</span>
+          <span className="pp-kpi-label">Local value added</span>
           <span className="pp-kpi-val">{data.ppe.metrics.domesticValueAddedAvgPct}%</span>
-          <span className="pp-kpi-sub">Local value capture</span>
+          <span className="pp-kpi-sub">Average across cells</span>
         </div>
         <div className="pp-kpi">
-          <span className="pp-kpi-label">IMPORT SUBSTITUTION / YR</span>
+          <span className="pp-kpi-label">Imports replaced a year</span>
           <span className="pp-kpi-val">{formatKes(data.ppe.metrics.importSubstitutionAnnualKes)}</span>
-          <span className="pp-kpi-sub">Retained domestic demand</span>
+          <span className="pp-kpi-sub">Demand kept local</span>
         </div>
         <div className="pp-kpi">
-          <span className="pp-kpi-label">NET NEW JOBS</span>
+          <span className="pp-kpi-label">Net new jobs</span>
           <span className="pp-kpi-val">{data.ppe.metrics.netNewProductiveJobs}</span>
-          <span className="pp-kpi-sub">+{data.ppe.metrics.activeApprenticeships} apprenticeships</span>
+          <span className="pp-kpi-sub">{data.ppe.metrics.activeApprenticeships} apprenticeships</span>
         </div>
         <div className="pp-kpi">
-          <span className="pp-kpi-label">CAPABILITY ACCUMULATION</span>
+          <span className="pp-kpi-label">Capability score</span>
           <span className="pp-kpi-val">{data.ppe.metrics.capabilityAccumulationScore}/100</span>
           <span className="pp-kpi-sub">
-            {data.ppe.metrics.multiplierChainsActive} Tier-2 multiplier chain{data.ppe.metrics.multiplierChainsActive === 1 ? '' : 's'}
+            {data.ppe.metrics.multiplierChainsActive} multiplier chain{data.ppe.metrics.multiplierChainsActive === 1 ? '' : 's'}
           </span>
         </div>
         <div className="pp-kpi">
-          <span className="pp-kpi-label">PROOF-TO-CAPITAL POs</span>
+          <span className="pp-kpi-label">Financeable orders</span>
           <span className="pp-kpi-val">{formatKes(data.ppe.metrics.proofToCapitalEligibleKes)}</span>
-          <span className="pp-kpi-sub">{data.ppe.capitalPackets.length} Ed25519 packets</span>
+          <span className="pp-kpi-sub">{data.ppe.capitalPackets.length} signed packet{data.ppe.capitalPackets.length === 1 ? '' : 's'}</span>
         </div>
       </div>
 
@@ -623,19 +632,19 @@ export function WorkspaceOverview({
       <section className="oma-section" style={{ marginBottom: 18 }}>
         <div className="oma-section-bar">
           <div className="oma-section-title-group">
-            <h2 className="oma-section-title">Active Production Cells &amp; Productive Possibility Signals</h2>
+            <h2 className="oma-section-title">Active cells and signals</h2>
             <span className="oma-count-chip">{data.ppe.cells.length + data.ppe.signals.filter((s) => !s.formedCellId).length}</span>
           </div>
           <div className="oma-section-actions">
             <button className="oma-link-btn" onClick={() => onNavigate('operate', 'workbench')}>
-              Production Cell Foundry <ArrowRight size={12} />
+              Open workbench <ArrowRight size={12} />
             </button>
             <button className="oma-link-btn" onClick={() => onNavigate('connect', 'capital')}>
-              Proof-to-Capital Rail <ArrowRight size={12} />
+              Open capital <ArrowRight size={12} />
             </button>
           </div>
         </div>
-        <div className="oma-card-grid">
+        <div className="oma-card-grid oma-card-grid-cells">
           {data.ppe.cells.map((cell) => (
             <button
               key={cell.id}
@@ -645,15 +654,15 @@ export function WorkspaceOverview({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
                 <span className="mono" style={{ fontSize: 10, color: 'var(--ep-verified)' }}>
-                  {cell.code} · PRODUCTION CELL
+                  {cell.code}
                 </span>
-                <EpistemicPill label={`${cell.domesticValueAddedPct}% DVA`} tone="verified" dot={false} />
+                <EpistemicPill label={`${cell.domesticValueAddedPct}% local value`} tone="verified" dot={false} />
               </div>
               <div className="oma-card-name" style={{ marginTop: 4 }}>{cell.name}</div>
               <div className="oma-card-deps">
-                {cell.jobsCreated} jobs (+{cell.apprenticeshipsCreated} apprentices) · {formatKes(cell.confirmedPoValueKes)} PO
+                {cell.jobsCreated} jobs · {formatKes(cell.confirmedPoValueKes)} confirmed
               </div>
-              <div className="oma-card-desc">{cell.productSpec}</div>
+              <div className="oma-card-desc">{leadSentence(cell.productSpec)}</div>
             </button>
           ))}
           {data.ppe.signals
@@ -667,15 +676,15 @@ export function WorkspaceOverview({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
                   <span className="mono" style={{ fontSize: 10, color: 'var(--ep-contested)' }}>
-                    {sig.code} · PPE SIGNAL
+                    {sig.code}
                   </span>
-                  <EpistemicPill label={`${sig.domesticValueCapturePct}% DVA`} tone="contested" dot={false} />
+                  <EpistemicPill label={`${sig.domesticValueCapturePct}% local value`} tone="contested" dot={false} />
                 </div>
                 <div className="oma-card-name" style={{ marginTop: 4 }}>{sig.title}</div>
                 <div className="oma-card-deps">
-                  {formatKes(sig.annualSpendKes)}/yr import leak · {sig.localCapabilityMatchPct}% local match
+                  {formatKes(sig.annualSpendKes)}/yr imported · {sig.localCapabilityMatchPct}% local match
                 </div>
-                <div className="oma-card-desc">{sig.problemEvidence}</div>
+                <div className="oma-card-desc">{leadSentence(sig.problemEvidence)}</div>
               </button>
             ))}
         </div>
@@ -687,7 +696,7 @@ export function WorkspaceOverview({
           const pool =
             sec.kind === 'favorite_object_types'
               ? allObjectTypes.filter((o) => favorites.objectTypes.includes(o.id))
-              : allObjectTypes;
+              : allObjectTypes.filter((o) => !favorites.objectTypes.includes(o.id));
           const items = pool.slice(0, layout.itemsPerSection);
           return (
             <section key={sec.id} className="oma-section">
@@ -698,17 +707,21 @@ export function WorkspaceOverview({
                 </div>
                 <div className="oma-section-actions">
                   <button className="oma-link-btn" onClick={() => setCustomizeOpen(true)}>
-                    <LayoutGrid size={12} /> Configure
+                    <LayoutGrid size={12} /> Customize section
                   </button>
                   <button className="oma-link-btn" onClick={() => onNavigate('studio', 'ontology')}>
-                    See all <ArrowRight size={12} />
+                    See all object types <ArrowRight size={12} />
                   </button>
                 </div>
               </div>
 
               <div className="oma-card-grid">
                 {items.length === 0 && (
-                  <div className="oma-empty">No favorite object types yet. Star an object type to pin it here.</div>
+                  <div className="oma-empty">
+                    {sec.kind === 'favorite_object_types'
+                      ? 'No favorite object types yet. Star an object type to pin it here.'
+                      : 'Every object type is pinned under favorites.'}
+                  </div>
                 )}
                 {items.map((obj) => (
                   <div key={obj.id} className="oma-entity-wrap">
@@ -734,7 +747,7 @@ export function WorkspaceOverview({
                           className="oma-draft-mark"
                           title="Contains unpublished draft definition in Studio"
                         >
-                          <FlaskConical size={12} />
+                          <FlaskConical size={12} /> Draft
                         </span>
                       )}
                     </div>
@@ -769,7 +782,7 @@ export function WorkspaceOverview({
                 </div>
                 <div className="oma-section-actions">
                   <button className="oma-link-btn" onClick={() => setCustomizeOpen(true)}>
-                    <LayoutGrid size={12} /> Configure
+                    <LayoutGrid size={12} /> Customize section
                   </button>
                   <button className="oma-link-btn" onClick={() => onNavigate('operate', 'assurance')}>
                     Assurance docket <ArrowRight size={12} />
@@ -897,10 +910,10 @@ export function WorkspaceOverview({
                 </div>
                 <div className="oma-section-actions">
                   <button className="oma-link-btn" onClick={() => setCustomizeOpen(true)}>
-                    <LayoutGrid size={12} /> Configure
+                    <LayoutGrid size={12} /> Customize section
                   </button>
                   <button className="oma-link-btn" onClick={() => onNavigate('operate', 'undertakings')}>
-                    See all <ArrowRight size={12} />
+                    See all undertakings <ArrowRight size={12} />
                   </button>
                 </div>
               </div>
@@ -949,7 +962,7 @@ export function WorkspaceOverview({
                 </div>
                 <div className="oma-section-actions">
                   <button className="oma-link-btn" onClick={() => setCustomizeOpen(true)}>
-                    <LayoutGrid size={12} /> Configure
+                    <LayoutGrid size={12} /> Customize section
                   </button>
                   <button
                     className="oma-link-btn"
@@ -999,10 +1012,10 @@ export function WorkspaceOverview({
               </div>
               <div className="oma-section-actions">
                 <button className="oma-link-btn" onClick={() => setCustomizeOpen(true)}>
-                  <LayoutGrid size={12} /> Configure
+                  <LayoutGrid size={12} /> Customize section
                 </button>
                 <button className="oma-link-btn" onClick={() => onNavigate('studio', 'packs')}>
-                  See all <ArrowRight size={12} />
+                  See all groups <ArrowRight size={12} />
                 </button>
               </div>
             </div>

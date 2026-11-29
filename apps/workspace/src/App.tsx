@@ -638,7 +638,7 @@ export function App() {
                         <div className="rec-row-top">
                           <span className="rec-row-code">{asset.version}</span>
                           <span className="mono" style={{ fontSize: 10, color: 'var(--gold)' }}>
-                            {asset.progressPct}%
+                            {asset.progressPct}% done
                           </span>
                         </div>
                         <div className="rec-row-title">{asset.name}</div>
@@ -808,7 +808,7 @@ export function App() {
               </span>
               {data.sovereigntyStats.redactedPrivateCount > 0 ? (
                 <span className="mono" style={{ fontSize: 9.5, color: 'var(--ep-federated)' }}>
-                  <Lock size={9} style={{ verticalAlign: -1 }} /> {data.sovereigntyStats.redactedPrivateCount} redacted
+                  <Lock size={9} style={{ verticalAlign: -1 }} /> {data.sovereigntyStats.redactedPrivateCount} hidden
                 </span>
               ) : (
                 <span className="mono" style={{ fontSize: 9.5, color: 'var(--ep-verified)' }}>
@@ -898,7 +898,7 @@ export function App() {
           deepOverview ? (
             <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
               <div style={{ padding: '10px 26px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="sublime-eyebrow">DEEP ONTOLOGY &amp; PRODUCTIVE POWER OVERVIEW</span>
+                <span className="sublime-eyebrow">Homepage</span>
                 <button className="btn-sublime-ghost" style={{ padding: '5px 12px', fontSize: 11.5 }} onClick={() => setDeepOverview(false)}>
                   ← Back to My Desk
                 </button>
