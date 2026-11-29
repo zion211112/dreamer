@@ -21,8 +21,9 @@ import type { BootstrapPayload, Claim, Intention, KnowledgeRecord } from '../../
 import { EpistemicPill, HashBadge, ScopeBadge, formatKes, formatShortTime } from './EpistemicUI';
 import { DomainMosaic, EntityEmblem, type EmblemKind } from './OntologyGlyphs';
 import type { UndertakingStratum } from './UndertakingWorkspace';
+import { BenbenosPilotSurface } from './BenbenosPilotSurface';
 
-type CommonsView = 'stream' | 'blueprints' | 'board' | 'matrix' | 'panes' | 'briefs';
+type CommonsView = 'pilot' | 'stream' | 'blueprints' | 'board' | 'matrix' | 'panes' | 'briefs';
 
 interface SlidingPaneItem {
   id: string;
@@ -53,6 +54,7 @@ interface Props {
   data: BootstrapPayload;
   onExecuteCommand: (command: string, payload: Record<string, unknown>) => Promise<any>;
   onOpenUndertaking: (undertakingId: string, stratum?: UndertakingStratum) => void;
+  onOpenWorkbench: () => void;
   onOpenIntelligencePpe?: () => void;
 }
 
@@ -64,8 +66,8 @@ function deriveMaturity(k: KnowledgeRecord): { label: string; horizon: string } 
   return { label: 'PROTOTYPE', horizon: 'Review in 90d' };
 }
 
-export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpenIntelligencePpe }: Props) {
-  const [view, setView] = useState<CommonsView>('stream');
+export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpenWorkbench, onOpenIntelligencePpe }: Props) {
+  const [view, setView] = useState<CommonsView>('pilot');
   const [communityFilter, setCommunityFilter] = useState<'All' | 'Sociology' | 'Builders' | 'Industrial' | 'Open Ideas'>('All');
   const [ideaTitle, setIdeaTitle] = useState('');
   const [ideaBody, setIdeaBody] = useState('');
@@ -281,57 +283,70 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
   return (
     <div className="canvas-scroll">
       {/* Header */}
-      <div className="oma-page-head">
-        <div>
-          <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-            01 · LIVING EVIDENTIARY COMMONS · TYPED CITATIONS &amp; BRIEF COMPILER
+      {view !== 'pilot' && (
+        <div className="oma-page-head">
+          <div>
+            <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
+              01 · LIVING EVIDENTIARY COMMONS · TYPED CITATIONS &amp; BRIEF COMPILER
+            </div>
+            <h1 className="constitutional-title">Commons &amp; Institutional Memory</h1>
           </div>
-          <h1 className="constitutional-title">Commons &amp; Institutional Memory</h1>
-        </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          {selectedIds.length > 0 && (
-            <button className="btn btn-sm btn-verified" onClick={crystallizeSelectedToBrief}>
-              <Sparkles size={12} /> Crystallize {selectedIds.length} → Opportunity Brief
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {selectedIds.length > 0 && (
+              <button className="btn btn-sm btn-verified" onClick={crystallizeSelectedToBrief}>
+                <Sparkles size={12} /> Crystallize {selectedIds.length} → Opportunity Brief
+              </button>
+            )}
+            <button
+              className="btn btn-sm btn-authority"
+              onClick={() => {
+                setView('briefs');
+                setShowBriefForm(true);
+              }}
+            >
+              <Plus size={12} /> New Opportunity Brief
             </button>
-          )}
-          <button
-            className="btn btn-sm btn-authority"
-            onClick={() => {
-              setView('briefs');
-              setShowBriefForm(true);
-            }}
-          >
-            <Plus size={12} /> New Opportunity Brief
-          </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Curated Channels + Mode Switcher Bar */}
-      <div className="module-toolbar">
-        <div className="channel-strip">
-          {channels.map((ch) => (
-            <button
-              key={ch.id}
-              className={`channel-pill ${activeChannel === ch.id ? 'active' : ''}`}
-              onClick={() => setActiveChannel(ch.id)}
-            >
-              <DomainMosaic kinds={ch.mosaic} size={13} />
-              <span>{ch.label}</span>
-            </button>
-          ))}
-        </div>
+      <div className={`module-toolbar ${view === 'pilot' ? 'pilot-module-toolbar' : ''}`}>
+        {view !== 'pilot' && (
+          <div className="channel-strip">
+            {channels.map((ch) => (
+              <button
+                key={ch.id}
+                className={`channel-pill ${activeChannel === ch.id ? 'active' : ''}`}
+                onClick={() => setActiveChannel(ch.id)}
+              >
+                <DomainMosaic kinds={ch.mosaic} size={13} />
+                <span>{ch.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <input
-            className="input"
-            style={{ width: 210, padding: '5px 9px', fontSize: 12 }}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter evidence, methods, claims…"
-          />
+          {view !== 'pilot' && (
+            <input
+              className="input"
+              style={{ width: 210, padding: '5px 9px', fontSize: 12 }}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter evidence, methods, claims…"
+            />
+          )}
 
-          <div className="view-switch" role="tablist">
+          <div className="view-switch" role="group" aria-label="Commons views">
+            <button
+              className={`view-switch-btn ${view === 'pilot' ? 'active' : ''}`}
+              onClick={() => setView('pilot')}
+              title="Benbenos biology animation pilot"
+            >
+              <BookOpen size={12} /> Animation pilot
+            </button>
             <button
               className={`view-switch-btn ${view === 'stream' ? 'active' : ''}`}
               onClick={() => setView('stream')}
@@ -377,6 +392,8 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
           </div>
         </div>
       </div>
+
+      {view === 'pilot' && <BenbenosPilotSurface mode="commons" onOpenWorkbench={onOpenWorkbench} />}
 
       {/* ====================================================================
           DEFAULT SUBLIME VIEW: COMMUNITY IDEAS & SOCIOLOGY COMMONS

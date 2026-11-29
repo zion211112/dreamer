@@ -7,11 +7,23 @@
       "skillPath": ".agents/skills/agent-md-refactor/SKILL.md",
       "installMode": "copy"
     },
+    "angular-migration": {
+      "source": "local",
+      "sourceType": "local",
+      "skillPath": ".agents/skills/angular-migration/SKILL.md",
+      "installMode": "copy"
+    },
     "caveman": {
       "source": "JuliusBrussee/caveman",
       "sourceType": "github",
       "skillPath": ".agents/skills/caveman/SKILL.md",
       "computedHash": "71b600c88c8d1d36f18c4875db23b53c5d6cb9ba3195e19451d6b1bb67db07c4",
+      "installMode": "copy"
+    },
+    "design-taste-frontend": {
+      "source": "local",
+      "sourceType": "local",
+      "skillPath": ".agents/skills/design-taste-frontend/SKILL.md",
       "installMode": "copy"
     },
     "diagram-design": {
@@ -40,6 +52,12 @@
       "sourceType": "github",
       "skillPath": ".agents/skills/ponytail/SKILL.md",
       "computedHash": "9feedbe220d039ba30720217b3fce16214817063fb54a48843d89368c86554e9",
+      "installMode": "copy"
+    },
+    "premium-frontend-ui": {
+      "source": "local",
+      "sourceType": "local",
+      "skillPath": ".agents/skills/premium-frontend-ui/SKILL.md",
       "installMode": "copy"
     },
     "ui-workflow": {

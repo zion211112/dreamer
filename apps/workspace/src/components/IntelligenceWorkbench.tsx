@@ -52,17 +52,26 @@ export function IntelligenceWorkbench({
   onOpenProductionCells,
   onOpenCapitalRail,
 }: Props) {
+  // Defensive: guard against missing arrays
+  const ppe = data.ppe ?? { signals: [], cells: [], ledgers: [], capitalPackets: [], metrics: {} };
+  const intelligence = data.intelligence ?? { findings: [], citations: [] };
+  const undertakings = data.undertakings ?? [];
+  const claims = data.claims ?? [];
+  const activities = data.activities ?? [];
+  const resources = data.resources ?? [];
+  const encumbrances = data.encumbrances ?? [];
+  
   const [intelLevel, setIntelLevel] = useState<IntelligenceLevel>('autopilot');
   const [selectedSignalId, setSelectedSignalId] = useState<string>(
-    data.ppe.signals.find((s) => !s.formedCellId)?.id ?? data.ppe.signals[0]?.id ?? 'SIG-2026-01'
+    ppe.signals.find((s) => !s.formedCellId)?.id ?? ppe.signals[0]?.id ?? 'SIG-2026-01'
   );
   const [customCellName, setCustomCellName] = useState('');
   const [poUnits, setPoUnits] = useState(6);
   const [formingCell, setFormingCell] = useState(false);
 
   const selectedSignal: EconomicSignal | undefined = useMemo(
-    () => data.ppe.signals.find((s) => s.id === selectedSignalId) ?? data.ppe.signals[0],
-    [data.ppe.signals, selectedSignalId]
+    () => ppe.signals.find((s) => s.id === selectedSignalId) ?? ppe.signals[0],
+    [ppe.signals, selectedSignalId]
   );
 
   const [query, setQuery] = useState(PRESET_LENSES[0].query);
@@ -107,10 +116,10 @@ export function IntelligenceWorkbench({
     const contested = data.undertakings.filter((u) => u.assuranceState === 'contested').length;
     const active = totalUnd - verified - contested;
 
-    const totalRes = Math.max(1, data.resources.length);
-    const encumberedRes = new Set(data.encumbrances.map((e) => e.resourceId)).size;
+    const totalRes = Math.max(1, resources.length);
+    const encumberedRes = new Set(encumbrances.map((e) => e.resourceId)).size;
     const collisionRes = new Set(
-      data.encumbrances.filter((e) => e.status === 'conflict').map((e) => e.resourceId)
+      encumbrances.filter((e) => e.status === 'conflict').map((e) => e.resourceId)
     ).size;
 
     return {
@@ -175,7 +184,7 @@ export function IntelligenceWorkbench({
         >
           <Factory size={13} />
           <span>Level 3 · Industrial (PPE)</span>
-          <span className="intel-level-badge">{data.ppe.signals.length} signals</span>
+          <span className="intel-level-badge">{ppe.signals.length} signals</span>
         </button>
         <button
           className={`intel-level-btn ${intelLevel === 'enterprise' ? 'active' : ''}`}
@@ -183,7 +192,7 @@ export function IntelligenceWorkbench({
         >
           <Building2 size={13} />
           <span>Level 2 · Enterprise (Cells)</span>
-          <span className="intel-level-badge">{data.ppe.cells.length} active</span>
+          <span className="intel-level-badge">{ppe.cells.length} active</span>
         </button>
         <button
           className={`intel-level-btn ${intelLevel === 'operational' ? 'active' : ''}`}
@@ -344,7 +353,7 @@ export function IntelligenceWorkbench({
 
           {/* Signal Selector Cards (Kenya Industrial Demand & Tier-2 Multiplier Signals) */}
           <div className="ppe-signal-grid">
-            {data.ppe.signals.map((sig) => (
+            {ppe.signals.map((sig) => (
               <button
                 key={sig.id}
                 className={`ppe-signal-card ${selectedSignal.id === sig.id ? 'selected' : ''}`}
@@ -581,32 +590,32 @@ export function IntelligenceWorkbench({
           <div className="pp-metric-strip">
             <div className="pp-kpi">
               <span className="pp-kpi-label">ACTIVE PRODUCTION CELLS</span>
-              <span className="pp-kpi-val">{data.ppe.metrics.activeProductionCells}</span>
+              <span className="pp-kpi-val">{ppe.metrics.activeProductionCells}</span>
               <span className="pp-kpi-sub">Accountable enterprise units</span>
             </div>
             <div className="pp-kpi">
               <span className="pp-kpi-label">AVG DOMESTIC VALUE ADDED</span>
-              <span className="pp-kpi-val">{data.ppe.metrics.domesticValueAddedAvgPct}%</span>
+              <span className="pp-kpi-val">{ppe.metrics.domesticValueAddedAvgPct}%</span>
               <span className="pp-kpi-sub">Retained local value</span>
             </div>
             <div className="pp-kpi">
               <span className="pp-kpi-label">IMPORT SUBSTITUTION / YR</span>
-              <span className="pp-kpi-val">{formatKes(data.ppe.metrics.importSubstitutionAnnualKes)}</span>
+              <span className="pp-kpi-val">{formatKes(ppe.metrics.importSubstitutionAnnualKes)}</span>
               <span className="pp-kpi-sub">Displaced import outflow</span>
             </div>
             <div className="pp-kpi">
               <span className="pp-kpi-label">NET NEW JOBS</span>
-              <span className="pp-kpi-val">{data.ppe.metrics.netNewProductiveJobs}</span>
-              <span className="pp-kpi-sub">+{data.ppe.metrics.activeApprenticeships} apprentices</span>
+              <span className="pp-kpi-val">{ppe.metrics.netNewProductiveJobs}</span>
+              <span className="pp-kpi-sub">+{ppe.metrics.activeApprenticeships} apprentices</span>
             </div>
             <div className="pp-kpi">
               <span className="pp-kpi-label">CAPABILITY SCORE</span>
-              <span className="pp-kpi-val">{data.ppe.metrics.capabilityAccumulationScore}/100</span>
+              <span className="pp-kpi-val">{ppe.metrics.capabilityAccumulationScore}/100</span>
               <span className="pp-kpi-sub">Local graph depth</span>
             </div>
             <div className="pp-kpi">
               <span className="pp-kpi-label">MULTIPLIER CHAINS</span>
-              <span className="pp-kpi-val">{data.ppe.metrics.multiplierChainsActive}</span>
+              <span className="pp-kpi-val">{ppe.metrics.multiplierChainsActive}</span>
               <span className="pp-kpi-sub">Tier-2 supplier spawns</span>
             </div>
           </div>
@@ -630,7 +639,7 @@ export function IntelligenceWorkbench({
                 </tr>
               </thead>
               <tbody>
-                {data.ppe.cells.map((c) => {
+                {ppe.cells.map((c) => {
                   const trainingRoles = c.jobsBlueprint.filter((r) => r.availability === 'training_required');
                   const importSubsystems = c.subsystems.filter((s) => s.sourcingMode === 'import_phase_1');
                   const localCost = c.subsystems.reduce((s, sub) => s + sub.unitCostKes, 0);

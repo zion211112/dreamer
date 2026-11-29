@@ -23,8 +23,9 @@ import type {
 } from '../../shared/types';
 import { EpistemicPill, FourAxisPips, formatKes } from './EpistemicUI';
 import { UndertakingWorkspace, type UndertakingStratum } from './UndertakingWorkspace';
+import { BenbenosPilotSurface } from './BenbenosPilotSurface';
 
-type StageFilter = 'assets' | 'cells' | 'all' | 'intake';
+type StageFilter = 'pilot' | 'assets' | 'cells' | 'all' | 'intake';
 
 interface Props {
   data: BootstrapPayload;
@@ -32,6 +33,8 @@ interface Props {
   selectedAssetId?: string;
   onSelectAsset?: (id: string) => void;
   selectedUndertakingId: string;
+  showSelectedUndertaking?: boolean;
+  showSelectedAsset?: boolean;
   activeStratum: UndertakingStratum;
   onSelectUndertaking: (id: string) => void;
   onChangeStratum: (s: UndertakingStratum) => void;
@@ -50,6 +53,8 @@ export function WorkbenchModule({
   selectedAssetId,
   onSelectAsset,
   selectedUndertakingId,
+  showSelectedUndertaking = false,
+  showSelectedAsset = false,
   activeStratum,
   onSelectUndertaking,
   onChangeStratum,
@@ -61,7 +66,9 @@ export function WorkbenchModule({
   onOpenStudioPacks,
   onOpenIntelligencePpe,
 }: Props) {
-  const [stageFilter, setStageFilter] = useState<StageFilter>('assets');
+  const [stageFilter, setStageFilter] = useState<StageFilter>(
+    showSelectedUndertaking ? 'all' : showSelectedAsset ? 'assets' : 'pilot',
+  );
   const [internalAssetId, setInternalAssetId] = useState<string>(
     data.human.assets[0]?.id ?? 'ASSET-BENBENOS'
   );
@@ -138,25 +145,27 @@ export function WorkbenchModule({
         <div className="wb-stage-tabs">
           {(
             [
-              ['assets', 'Assets & Builds', stageCounts.assets],
-              ['cells', 'Production Cells', stageCounts.cells],
-              ['all', 'Undertakings', stageCounts.all],
-              ['intake', 'Intake', stageCounts.intake],
-            ] as Array<[StageFilter, string, number]>
-          ).map(([id, label, count]) => (
+              { id: 'pilot', label: 'Animation pilot' },
+              { id: 'assets', label: 'Assets & Builds', count: stageCounts.assets },
+              { id: 'cells', label: 'Production Cells', count: stageCounts.cells },
+              { id: 'all', label: 'Undertakings', count: stageCounts.all },
+              { id: 'intake', label: 'Intake', count: stageCounts.intake },
+            ] as Array<{ id: StageFilter; label: string; count?: number }>
+          ).map(({ id, label, count }) => (
             <button
               key={id}
               className={`wb-stage-pill ${stageFilter === id ? 'active' : ''}`}
               onClick={() => setStageFilter(id)}
             >
               <span>{label}</span>
-              <span className="wb-stage-count">{count}</span>
+              {count !== undefined && <span className="wb-stage-count">{count}</span>}
             </button>
           ))}
         </div>
 
-        <div className="wb-quick-switcher">
-          {stageFilter === 'assets' ? (
+        {stageFilter !== 'pilot' && (
+          <div className="wb-quick-switcher">
+            {stageFilter === 'assets' ? (
             data.human.assets.map((a) => (
               <button
                 key={a.id}
@@ -169,58 +178,61 @@ export function WorkbenchModule({
                 </span>
               </button>
             ))
-          ) : stageFilter === 'cells' ? (
-            <>
-              {data.ppe.cells.map((c) => (
-                <button
-                  key={c.id}
-                  className={`wb-work-chip ${selectedCell?.id === c.id ? 'active' : ''}`}
-                  onClick={() => setSelectedCellId(c.id)}
-                  title={c.name}
-                >
-                  <span className="mono">{c.code}</span>
-                  <span className="mono" style={{ fontSize: 10, color: 'var(--ep-verified)' }}>
-                    {c.domesticValueAddedPct}% DVA
-                  </span>
-                </button>
-              ))}
-              {onOpenIntelligencePpe && (
-                <button className="btn btn-sm btn-verified" onClick={onOpenIntelligencePpe}>
-                  <Sparkles size={11} /> Form New Cell
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              {stageFilter !== 'intake' &&
-                visibleUndertakings.map((u) => (
+            ) : stageFilter === 'cells' ? (
+              <>
+                {data.ppe.cells.map((c) => (
                   <button
-                    key={u.id}
-                    className={`wb-work-chip ${u.id === selectedUndertakingId ? 'active' : ''}`}
-                    onClick={() => onSelectUndertaking(u.id)}
-                    title={u.title}
+                    key={c.id}
+                    className={`wb-work-chip ${selectedCell?.id === c.id ? 'active' : ''}`}
+                    onClick={() => setSelectedCellId(c.id)}
+                    title={c.name}
                   >
-                    <span className="mono">{u.code.replace('UND-2026-', '#')}</span>
-                    <FourAxisPips
-                      lifecycle={u.lifecycleState}
-                      obligation={u.obligationState}
-                      execution={u.executionState}
-                      assurance={u.assuranceState}
-                    />
+                    <span className="mono">{c.code}</span>
+                    <span className="mono" style={{ fontSize: 10, color: 'var(--ep-verified)' }}>
+                      {c.domesticValueAddedPct}% DVA
+                    </span>
                   </button>
                 ))}
-              <button className="btn btn-sm" onClick={onOpenCommonsBriefs}>
-                <Plus size={11} /> Intake
-              </button>
-            </>
-          )}
-        </div>
+                {onOpenIntelligencePpe && (
+                  <button className="btn btn-sm btn-verified" onClick={onOpenIntelligencePpe}>
+                    <Sparkles size={11} /> Form New Cell
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {stageFilter !== 'intake' &&
+                  visibleUndertakings.map((u) => (
+                    <button
+                      key={u.id}
+                      className={`wb-work-chip ${u.id === selectedUndertakingId ? 'active' : ''}`}
+                      onClick={() => onSelectUndertaking(u.id)}
+                      title={u.title}
+                    >
+                      <span className="mono">{u.code.replace('UND-2026-', '#')}</span>
+                      <FourAxisPips
+                        lifecycle={u.lifecycleState}
+                        obligation={u.obligationState}
+                        execution={u.executionState}
+                        assurance={u.assuranceState}
+                      />
+                    </button>
+                  ))}
+                <button className="btn btn-sm" onClick={onOpenCommonsBriefs}>
+                  <Plus size={11} /> Intake
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ====================================================================
           DEFAULT SUBLIME VIEW: ASSETS & BUILDS (BENBENOS, APT-LABS, ETC.)
           ==================================================================== */}
-      {stageFilter === 'assets' && activeAsset ? (() => {
+      {stageFilter === 'pilot' ? (
+        <BenbenosPilotSurface mode="workbench" onOpenCommons={onOpenCommonsBriefs} />
+      ) : stageFilter === 'assets' && activeAsset ? (() => {
         const fundedPct = Math.min(
           100,
           Math.round((activeAsset.fundingRaisedKes / Math.max(1, activeAsset.fundingGoalKes)) * 100)

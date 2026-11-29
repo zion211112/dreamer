@@ -69,6 +69,13 @@ export function NetworkModule({
   onOpenStudioPacks,
   onOpenIntelligencePpe,
 }: Props) {
+  // Defensive: guard against missing arrays
+  const resources = data.resources ?? [];
+  const institutions = data.institutions ?? [];
+  const actors = data.actors ?? [];
+  const undertakings = data.undertakings ?? [];
+  const encumbrances = data.encumbrances ?? [];
+
   const [view, setView] = useState<NetworkView>('work');
   const [workFilter, setWorkFilter] = useState<'All' | 'Builders' | 'Sociology' | 'Industrial'>('All');
   const [busyWorkId, setBusyWorkId] = useState<string | null>(null);
@@ -76,7 +83,7 @@ export function NetworkModule({
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<SelectedEntityRef>({
     kind: 'resource',
-    id: data.resources[0]?.id ?? 'RES-EQ-007',
+    id: resources[0]?.id ?? 'RES-EQ-007',
   });
 
   // Graph interactive filters (Bloom + Kumu style)
@@ -190,7 +197,7 @@ export function NetworkModule({
     });
 
     // Encumbrances (including live collisions!)
-    for (const enc of data.encumbrances) {
+    for (const enc of encumbrances) {
       const isConflict = enc.status === 'conflict';
       edges.push({
         id: `e-enc-${enc.id}`,
@@ -837,7 +844,7 @@ export function NetworkModule({
                 </thead>
                 <tbody>
                   {matchingResources.map((r) => {
-                    const hasCollision = data.encumbrances.some(
+                    const hasCollision = encumbrances.some(
                       (e) => e.resourceId === r.id && e.status === 'conflict'
                     );
                     return (
@@ -1167,7 +1174,7 @@ export function NetworkModule({
                     </tr>
                   </thead>
                   <tbody>
-                    {data.encumbrances
+                    {encumbrances
                       .filter((e) => e.resourceId === profileResource.id)
                       .map((e) => (
                         <tr key={e.id}>
