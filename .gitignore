@@ -40,3 +40,10 @@ inspect-spacing-*.json
 /playwright/.auth/
 .taste-skill/
 dist-preact/
+
+# Generated design/audit output (regenerable, not source)
+/shots/
+/design-extract-output/
+/.bd-check/
+/.taste-skill/
+/.playwright-mcp/
