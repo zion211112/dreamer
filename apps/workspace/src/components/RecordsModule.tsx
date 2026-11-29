@@ -367,7 +367,7 @@ export function RecordsModule({ data, onOpenUndertaking, onExportVcToVerifier }:
           </div>
         </div>
         <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', maxWidth: 340 }}>
-          Every commit, deposit, and asset backing below is reconciled automatically by background agents into three authoritative ledgers.
+          Commits, deposits and backings reconcile automatically.
         </div>
       </div>
 
@@ -430,7 +430,7 @@ export function RecordsModule({ data, onOpenUndertaking, onExportVcToVerifier }:
             </div>
             <strong style={{ fontSize: 13.5 }}>Production &amp; Rights Ledger</strong>
             <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-              Protects local creators&apos; engineering blueprints, BOM IP, royalty shares &amp; verified output against extraction.
+              Protects creators&apos; blueprints, IP and royalty shares.
             </div>
             <div className="mono" style={{ fontSize: 10.5, color: 'var(--ep-verified)', marginTop: 3 }}>
               {data.ppe.ledgers.filter((l) => l.ledgerType === 'production_rights').length} protected IP &amp; output records

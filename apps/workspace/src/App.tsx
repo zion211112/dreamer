@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   Briefcase,
-  ChevronDown,
   Cpu,
   Database,
   Fingerprint,
@@ -66,7 +65,7 @@ interface ToastItem {
 }
 
 const MODULE_META: Record<ModuleId, { title: string; tag: string }> = {
-  operate: { title: 'Operate', tag: '5 MODULES' },
+  operate: { title: 'Operate', tag: '' },
   studio: { title: 'Studio', tag: 'CONFIGURE' },
   connect: { title: 'Connect', tag: 'INTEROP' },
 };
@@ -528,7 +527,7 @@ export function App() {
           <div className="pane-header">
             <div className="nav-module-heading">
               <span className="nav-module-word">{MODULE_META[moduleId].title}</span>
-              <span className="nav-module-tag">{MODULE_META[moduleId].tag}</span>
+              {MODULE_META[moduleId].tag && <span className="nav-module-tag">{MODULE_META[moduleId].tag}</span>}
             </div>
             <button
               className="btn btn-sm btn-ghost"
@@ -616,40 +615,6 @@ export function App() {
                   </button>
                 </div>
 
-                <div className="nav-divider" />
-
-                <div className="nav-group" style={{ flex: 1 }}>
-                  <div className="nav-section-head">
-                    <span>ACTIVE ASSETS</span>
-                    <span>{data.human.assets.length}</span>
-                  </div>
-                  {data.human.assets.map((asset) => {
-                    const isSelected =
-                      operateModule === 'workbench' && asset.id === selectedAssetId;
-                    return (
-                      <button
-                        key={asset.id}
-                        className={`rec-row ${isSelected ? 'active' : ''}`}
-                        onClick={() => {
-                          setSelectedAssetId(asset.id);
-                          setOperateModule('workbench');
-                        }}
-                      >
-                        <div className="rec-row-top">
-                          <span className="rec-row-code">{asset.version}</span>
-                          <span className="mono" style={{ fontSize: 10, color: 'var(--gold)' }}>
-                            {asset.progressPct}% done
-                          </span>
-                        </div>
-                        <div className="rec-row-title">{asset.name}</div>
-                        <div className="rec-row-sub">
-                          <span>{asset.ownerName}</span>
-                          <span>{asset.mintedUnits.toLocaleString()} units</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
               </>
             )}
 
@@ -871,16 +836,6 @@ export function App() {
                 <span style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>Backer</span>
               </button>
             </div>
-
-            <button
-              className="sovereignty-chip"
-              onClick={() => setPersonaPopover((p) => (p === 'topbar' ? 'none' : 'topbar'))}
-              title="All Institutional & Sovereign Personas"
-            >
-              <MonogramAvatar monogram={data.currentActor.monogram} tone={actorTone} size="sm" />
-              <span style={{ fontWeight: 500 }}>{data.currentActor.name}</span>
-              <ChevronDown size={12} style={{ color: 'var(--ink-tertiary)' }} />
-            </button>
 
             <button
               className={`btn btn-sm ${inspectorOpen ? '' : 'btn-ghost'}`}

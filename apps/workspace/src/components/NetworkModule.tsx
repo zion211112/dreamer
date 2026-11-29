@@ -318,7 +318,7 @@ export function NetworkModule({
       </div>
 
       {/* ====================================================================
-          DEFAULT SUBLIME VIEW: FIND PAID WORK & COLLABORATORS IN ONE TAP
+          PAID WORK & COLLABORATORS
           ==================================================================== */}
       {view === 'work' && (() => {
         const filteredWork = data.human.opportunities.filter(
@@ -345,7 +345,7 @@ export function NetworkModule({
                 ))}
               </div>
               <span style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                Escrow &amp; payout verification handled automatically by background agents.
+                Escrow and payouts verify automatically.
               </span>
             </div>
 
@@ -1108,7 +1108,7 @@ export function NetworkModule({
         <div className="section-block">
           <div className="section-head">
             <span className="section-head-title">
-              UNIFIED ENTITY PROFILE · CONNECTED ACROSS WORKBENCH, RECORDS &amp; INTELLIGENCE
+              ENTITY PROFILE
             </span>
             <button className="btn btn-sm" onClick={() => setView('directory')}>
               ← Back to Directory

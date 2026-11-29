@@ -103,7 +103,7 @@ export function LineageGraph({
         }}
       >
         <span className="section-head-title">
-          CAUSAL LINEAGE &amp; SOVEREIGN CUSTODY GRAPH · CLICK ANY NODE
+          LINEAGE
         </span>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {custodyHalos.map((h) => (

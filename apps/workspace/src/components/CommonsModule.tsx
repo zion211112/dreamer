@@ -639,7 +639,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
         <div className="section-block" style={{ overflow: 'hidden' }}>
           <div className="section-head">
             <span className="section-head-title">
-              SPATIAL SYNTHESIS CANVAS · SELECT CARDS TO CRYSTALLIZE AN OPPORTUNITY BRIEF
+              SYNTHESIS CANVAS
             </span>
             <div style={{ display: 'flex', gap: 10, fontSize: 10.5 }} className="mono">
               <span style={{ color: 'var(--ep-verified)' }}>━ SUPPORTS</span>
@@ -775,7 +775,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
         <div className="section-block">
           <div className="section-head">
             <span className="section-head-title">
-              EVIDENCE COMPARISON MATRIX · MATURITY × EPISTEMIC STANDING × TYPED CITATIONS
+              EVIDENCE MATRIX
             </span>
             <span className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)' }}>
               Click any row to inspect source in sliding panes
@@ -1014,7 +1014,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
       )}
 
       {/* ====================================================================
-          MODE 4: OPPORTUNITY BRIEFS & MANDATE INTAKE (Operational Compiler)
+          OPPORTUNITY BRIEFS
           ==================================================================== */}
       {view === 'briefs' && (
         <>
@@ -1022,7 +1022,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
             <div className="section-block">
               <div className="section-head">
                 <span className="section-head-title">
-                  CRYSTALLIZE OPPORTUNITY BRIEF · COMMONS → WORKBENCH INTAKE
+                  OPPORTUNITY BRIEF
                 </span>
                 <button className="btn btn-sm btn-ghost" onClick={() => setShowBriefForm(false)}>
                   <X size={12} />
@@ -1146,10 +1146,10 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
           <div className="section-block">
             <div className="section-head">
               <span className="section-head-title">
-                OPPORTUNITY BRIEFS &amp; MANDATE AUTHORISATION ({data.intentions.length})
+                BRIEFS TO AUTHORISE ({data.intentions.length})
               </span>
               <span className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)' }}>
-                Director authorisation constitutes a live Undertaking in 03 · Workbench
+                Authorising a brief creates an undertaking in Workbench.
               </span>
             </div>
             <table className="ledger-table">

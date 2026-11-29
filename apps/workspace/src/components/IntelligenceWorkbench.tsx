@@ -196,7 +196,7 @@ export function IntelligenceWorkbench({
       </div>
 
       {/* ====================================================================
-          AUTOPILOT AGENTS: WHAT HUMANS DO (1 TAP) VS WHAT LLMS HANDLE SILENTLY
+          AUTOPILOT
           ==================================================================== */}
       {intelLevel === 'autopilot' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -204,19 +204,16 @@ export function IntelligenceWorkbench({
             {/* Human Minimal Intent Column */}
             <div className="sublime-card sublime-card-gold">
               <div className="sublime-eyebrow sublime-gold-text" style={{ marginBottom: 8 }}>
-                WHAT THE HUMAN DOES (ONLY 6 SIMPLE DECISIONS)
+                YOUR ACTIONS
               </div>
-              <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', margin: '0 0 18px', lineHeight: 1.55 }}>
-                You never manage raw tables, cryptographic hashes, or manual ledger spreadsheets. You only express real-world human intent:
-              </p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 {[
-                  ['01 · Ship Work', 'Click "Push Commit & Mint" on BenbenOS or APT-LABS.'],
-                  ['02 · Add Funds', 'Click "+ Add Funds" via M-Pesa or bank rail.'],
-                  ['03 · Back Builders', 'Click "Back Asset" to invest in projects you trust.'],
-                  ['04 · Share Ideas', 'Post in Sociology or Builders Commons in plain language.'],
-                  ['05 · Claim Paid Work', 'Accept open tasks or join an asset team in one tap.'],
-                  ['06 · Greenlight Cells', 'Approve forming a new local Production Cell in PPE.'],
+                  ['01 · Ship work', 'Push & mint on BenbenOS or APT-LABS.'],
+                  ['02 · Add funds', 'M-Pesa or bank transfer.'],
+                  ['03 · Back a builder', 'Back an asset you trust.'],
+                  ['04 · Share an idea', 'Post to Commons.'],
+                  ['05 · Claim paid work', 'Accept an open task.'],
+                  ['06 · Greenlight a cell', 'Approve a new Production Cell.'],
                 ].map(([title, desc]) => (
                   <div
                     key={title}
@@ -240,17 +237,14 @@ export function IntelligenceWorkbench({
             <div className="sublime-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <span className="autopilot-dot" />
-                <span className="sublime-eyebrow sublime-sage-text">HANDLED SILENTLY BY BACKGROUND AGENTS</span>
+                <span className="sublime-eyebrow sublime-sage-text">AGENTS HANDLE THE REST</span>
               </div>
-              <p style={{ fontSize: 13, color: 'var(--ink-secondary)', margin: '0 0 14px', lineHeight: 1.5 }}>
-                Every time you click one of the 6 buttons above, four specialist agents handle the heavy machinery automatically:
-              </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {[
-                  ['Build & Mint Agent', 'Seals SHA-256 commit hashes, signs Ed25519 receipts, mints creator units & protects IP royalties.'],
-                  ['Settlement & Cap-Table Agent', 'Reconciles M-Pesa deposits, allocates asset units & keeps all 3 Authoritative Ledgers balanced.'],
-                  ['Commons Matchmaker Agent', 'Connects Sociology essays, builder pitches, open work & collaborators automatically.'],
-                  ['Possibility & Capital Agent', 'Scans import leaks, builds 5-point Proof-to-Capital packets & proposes Tier-2 supplier cells.'],
+                  ['Build & mint', 'Signs commits and mints units.'],
+                  ['Settlement', 'Reconciles deposits and ledgers.'],
+                  ['Matching', 'Connects ideas, work and collaborators.'],
+                  ['Capital packets', 'Builds Proof-to-Capital packets.'],
                 ].map(([name, role]) => (
                   <div
                     key={name}
@@ -454,7 +448,7 @@ export function IntelligenceWorkbench({
               {/* Stage 5: Auto-Generated Jobs & Apprenticeship Blueprint */}
               <div className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)', marginBottom: 6 }}>
                 <Users size={11} style={{ verticalAlign: -1, marginRight: 5 }} />
-                JOBS ENGINE · PROJECTED PRODUCTIVE ROLES &amp; APPRENTICESHIPS
+                JOBS &amp; APPRENTICESHIPS
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8, marginBottom: 16 }}>
                 {selectedSignal.jobsBlueprint.map((j) => (
@@ -580,7 +574,7 @@ export function IntelligenceWorkbench({
       )}
 
       {/* ====================================================================
-          LEVEL 2 · ENTERPRISE: PRODUCTION CELL ECONOMICS & BOTTLENECKS
+          CELL ECONOMICS
           ==================================================================== */}
       {intelLevel === 'enterprise' && (
         <div>
@@ -680,7 +674,7 @@ export function IntelligenceWorkbench({
       )}
 
       {/* ====================================================================
-          LEVEL 1 · OPERATIONAL: QUIVER PIPELINE & SCOPED SQLITE NOTEBOOK
+          PIPELINE
           ==================================================================== */}
       {intelLevel === 'operational' && (
         <>
@@ -792,7 +786,7 @@ export function IntelligenceWorkbench({
         <div className="section-head">
           <span className="section-head-title">CELL 03 · SCOPED OPERATIONAL QUESTION</span>
           <span className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>
-            Enforces {data.currentInstitution.code} sovereignty visibility
+            Visibility for {data.currentInstitution.code}
           </span>
         </div>
         <div className="section-body">

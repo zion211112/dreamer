@@ -23,170 +23,6 @@ interface Props {
   onToggleDeepOverview: () => void;
 }
 
-/**
- * Sacred-Geometry Golden Orbit (φ = 1.618)
- * Pure mathematical proportion: nested Fibonacci radii + golden spiral curve
- * mapping active workspace assets into a calm, interactive celestial diagram.
- */
-function GoldenOrbitDiagram({
-  assets,
-  selectedAssetId,
-  onSelectAsset,
-}: {
-  assets: BuilderAsset[];
-  selectedAssetId: string;
-  onSelectAsset: (id: string) => void;
-}) {
-  const cx = 170;
-  const cy = 148;
-  const fibRadii = [28, 45, 73, 118]; // Approximate φ scaling: 28 * 1.618 ≈ 45 * 1.618 ≈ 73 * 1.618 ≈ 118
-
-  // Logarithmic golden spiral path (r = 10 * e^(0.19 * theta))
-  const spiralPath = useMemo(() => {
-    const pts: string[] = [];
-    for (let i = 0; i <= 72; i++) {
-      const theta = i * 0.16;
-      const r = Math.min(126, 9 * Math.exp(0.215 * theta));
-      const x = cx + r * Math.cos(theta - Math.PI / 2);
-      const y = cy + r * Math.sin(theta - Math.PI / 2);
-      pts.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`);
-    }
-    return pts.join(' ');
-  }, []);
-
-  const nodes = useMemo(() => {
-    const angles = [-0.62, 0.78, 2.38, -2.18];
-    const rings = [73, 118, 96, 56];
-    return assets.slice(0, 4).map((asset, idx) => {
-      const ang = angles[idx % angles.length];
-      const rad = rings[idx % rings.length];
-      return {
-        asset,
-        x: cx + rad * Math.cos(ang),
-        y: cy + rad * Math.sin(ang),
-        r: Math.max(5.5, Math.min(11, 5 + (asset.progressPct / 100) * 5.5)),
-      };
-    });
-  }, [assets]);
-
-  return (
-    <svg
-      viewBox="0 0 340 296"
-      style={{ width: '100%', height: 'auto', display: 'block', overflow: 'visible' }}
-      aria-label="Golden ratio asset constellation"
-    >
-      <defs>
-        <radialGradient id="cosmicCore" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="var(--gold)" stopOpacity="0.22" />
-          <stop offset="65%" stopColor="var(--ep-verified)" stopOpacity="0.06" />
-          <stop offset="100%" stopColor="var(--gold)" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="spiralStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="var(--gold)" stopOpacity="0.52" />
-          <stop offset="100%" stopColor="var(--ep-verified)" stopOpacity="0.16" />
-        </linearGradient>
-      </defs>
-
-      {/* Subtle cosmic aura */}
-      <circle cx={cx} cy={cy} r={128} fill="url(#cosmicCore)" />
-
-      {/* Golden axis crosshairs */}
-      <line x1={cx - 134} y1={cy} x2={cx + 134} y2={cy} stroke="var(--border-subtle)" strokeWidth="0.7" />
-      <line x1={cx} y1={cy - 134} x2={cx} y2={cy + 134} stroke="var(--border-subtle)" strokeWidth="0.7" />
-
-      {/* Nested Fibonacci rings */}
-      {fibRadii.map((rad, i) => (
-        <circle
-          key={rad}
-          cx={cx}
-          cy={cy}
-          r={rad}
-          fill="none"
-          stroke={i === 2 ? 'var(--gold-border)' : 'var(--border-subtle)'}
-          strokeDasharray={i === 3 ? '2 6' : undefined}
-          strokeWidth={i === 2 ? '0.9' : '0.7'}
-        />
-      ))}
-
-      {/* Golden spiral curve */}
-      <path d={spiralPath} fill="none" stroke="url(#spiralStroke)" strokeWidth="1.25" />
-
-      {/* Harmonic links between origin & assets */}
-      {nodes.map((n) => (
-        <line
-          key={`link-${n.asset.id}`}
-          x1={cx}
-          y1={cy}
-          x2={n.x}
-          y2={n.y}
-          stroke={n.asset.id === selectedAssetId ? 'var(--gold)' : 'var(--border-hairline)'}
-          strokeWidth={n.asset.id === selectedAssetId ? '1.1' : '0.6'}
-          strokeOpacity={n.asset.id === selectedAssetId ? '0.7' : '0.45'}
-        />
-      ))}
-
-      {/* Center origin point */}
-      <circle cx={cx} cy={cy} r={4} fill="var(--gold)" />
-      <circle cx={cx} cy={cy} r={10} fill="none" stroke="var(--gold)" strokeOpacity="0.32" strokeWidth="0.8" />
-
-      {/* Interactive asset orbital points */}
-      {nodes.map((n) => {
-        const active = n.asset.id === selectedAssetId;
-        const labelX = n.x > cx ? n.x + 13 : n.x - 13;
-        const anchor = n.x > cx ? 'start' : 'end';
-        return (
-          <g
-            key={n.asset.id}
-            style={{ cursor: 'pointer' }}
-            onClick={() => onSelectAsset(n.asset.id)}
-          >
-            {active && (
-              <circle
-                cx={n.x}
-                cy={n.y}
-                r={n.r + 7}
-                fill="none"
-                stroke="var(--gold)"
-                strokeWidth="1"
-                strokeOpacity="0.65"
-              />
-            )}
-            <circle
-              cx={n.x}
-              cy={n.y}
-              r={n.r}
-              fill={active ? 'var(--gold)' : 'var(--ep-verified)'}
-              stroke="var(--bg-canvas)"
-              strokeWidth="2"
-            />
-            <text
-              x={labelX}
-              y={n.y - 2}
-              textAnchor={anchor}
-              fill={active ? 'var(--ink-primary)' : 'var(--ink-secondary)'}
-              fontSize="11"
-              fontFamily="var(--font-sans)"
-              fontWeight={active ? 600 : 400}
-            >
-              {n.asset.name.length > 18 ? n.asset.name.slice(0, 17) + '…' : n.asset.name}
-            </text>
-            <text
-              x={labelX}
-              y={n.y + 11}
-              textAnchor={anchor}
-              fill="var(--ink-tertiary)"
-              fontSize="9.5"
-              fontFamily="var(--font-mono)"
-            >
-              {n.asset.progressPct}% · {n.asset.version}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 export function SublimeDesk({
   data,
   onExecuteCommand,
@@ -307,7 +143,7 @@ export function SublimeDesk({
       <header className="sublime-greeting">
         <div>
           <div className="sublime-eyebrow" style={{ marginBottom: 8 }}>
-            MY DESK · {actor.role.toUpperCase()}
+            MY DESK
           </div>
           <h1 className="sublime-display">
             {isInvestorLead
@@ -316,8 +152,8 @@ export function SublimeDesk({
           </h1>
           <p className="sublime-sub">
             {isInvestorLead
-              ? 'Add funds, back local builders like Kemoly, or contribute in the Sociology Commons. Background agents handle every receipt and ledger entry quietly.'
-              : 'Pick up right where you left off on BenbenOS and APT-LABS. Push your work in one click — autonomous agents sign, verify, and mint in the background.'}
+              ? 'Back local builders from your wallet.'
+              : 'Pick up where you left off.'}
           </p>
         </div>
 
@@ -332,7 +168,7 @@ export function SublimeDesk({
             <Plus size={12} />
           </button>
           <button className="btn-sublime-ghost" onClick={onToggleDeepOverview}>
-            <Layers size={13} /> Ontology View
+            <Layers size={13} /> Ontology
           </button>
         </div>
       </header>
@@ -352,10 +188,8 @@ export function SublimeDesk({
           }}
         >
           <div>
-            <div className="sublime-eyebrow sublime-gold-text">INSTANT WALLET TOP-UP · M-PESA &amp; BANK RAIL</div>
-            <div style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 4 }}>
-              Funds settle directly into your Monetary Settlement Ledger — ready to back any project in 1 tap.
-            </div>
+            <div className="sublime-eyebrow sublime-gold-text">ADD FUNDS</div>
+            <div style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 4 }}>M-PESA or bank transfer</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {[50000, 150000, 500000].map((amt) => (
@@ -399,79 +233,27 @@ export function SublimeDesk({
           {!isInvestorLead && activeAsset ? (
             /* KEMOLY / BUILDER EFFORTLESS 1-TAP WORK & MINT CARD */
             <div className="sublime-card sublime-card-gold">
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                  marginBottom: 16,
-                }}
-              >
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {assets.map((a) => (
-                    <button
-                      key={a.id}
-                      className={`persona-pill-btn ${a.id === activeAsset.id ? 'active' : ''}`}
-                      style={{
-                        border:
-                          a.id === activeAsset.id
-                            ? '1px solid var(--gold-border)'
-                            : '1px solid var(--border-subtle)',
-                      }}
-                      onClick={() => setSelectedAssetId(a.id)}
-                    >
-                      <span>{a.name}</span>
-                      <span className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>
-                        {a.version}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  className="btn-sublime-ghost"
-                  onClick={() => onOpenAssetInWorkbench(activeAsset.id)}
-                >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+                <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 26, fontWeight: 400, margin: 0 }}>
+                  {activeAsset.name}
+                </h2>
+                <button className="btn-sublime-ghost" onClick={() => onOpenAssetInWorkbench(activeAsset.id)}>
                   Open Studio <ArrowRight size={12} />
                 </button>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-                <div>
-                  <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 26, fontWeight: 400, margin: 0 }}>
-                    {activeAsset.name}
-                  </h2>
-                  <p style={{ margin: '5px 0 0', fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-                    {activeAsset.tagline}
-                  </p>
-                </div>
-                <span className="sublime-chip sublime-chip-gold mono">
-                  <Coins size={12} /> {activeAsset.mintedUnits.toLocaleString()} minted units
-                </span>
               </div>
 
               {/* Clean Progress & Backing Bar */}
               <div style={{ margin: '20px 0 18px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 7 }}>
                   <span style={{ color: 'var(--ink-secondary)' }}>
-                    Release Progress · <strong style={{ color: 'var(--ink-primary)' }}>{activeAsset.progressPct}%</strong>{' '}
-                    ({activeAsset.commitsCount} verified commits)
+                    <strong style={{ color: 'var(--ink-primary)' }}>{activeAsset.progressPct}%</strong> released · {activeAsset.commitsCount} commits
                   </span>
                   <span className="mono" style={{ color: 'var(--gold)' }}>
-                    {formatKes(activeAsset.fundingRaisedKes)} / {formatKes(activeAsset.fundingGoalKes)} backed
+                    {formatKes(activeAsset.fundingRaisedKes)} of {formatKes(activeAsset.fundingGoalKes)}
                   </span>
                 </div>
                 <div className="sublime-progress-track">
                   <div className="sublime-progress-fill" style={{ width: `${activeAsset.progressPct}%` }} />
-                </div>
-                <div
-                  className="mono"
-                  style={{ fontSize: 11, color: 'var(--ink-tertiary)', marginTop: 8, display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}
-                >
-                  <span>Last commit: “{activeAsset.latestCommitMsg}”</span>
-                  <span>sha256:{activeAsset.latestCommitHash.slice(0, 10)}</span>
                 </div>
               </div>
 
@@ -488,10 +270,7 @@ export function SublimeDesk({
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <span className="sublime-eyebrow">ONE-TAP BUILD &amp; MINT</span>
-                  <span style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>
-                    Agents auto-sign receipt &amp; update ledgers
-                  </span>
+                  <span className="sublime-eyebrow">SHIP WORK</span>
                 </div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                   <input
@@ -499,7 +278,7 @@ export function SublimeDesk({
                     style={{ flex: '1 1 260px' }}
                     value={commitMsg}
                     onChange={(e) => setCommitMsg(e.target.value)}
-                    placeholder={`What did you ship on ${activeAsset.name}? (e.g. faster boot kernel)`}
+                    placeholder="What did you ship?"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleQuickCommit();
                     }}
@@ -521,7 +300,7 @@ export function SublimeDesk({
                     onClick={handleQuickCommit}
                   >
                     <GitCommitHorizontal size={15} />
-                    {busyKey === 'commit' ? 'Shipping…' : 'Push Commit & Mint'}
+                    {busyKey === 'commit' ? 'Shipping…' : 'Push & mint'}
                   </button>
                 </div>
               </div>
@@ -536,13 +315,13 @@ export function SublimeDesk({
                   </span>
                   <span>
                     <Coins size={13} style={{ verticalAlign: -2, marginRight: 5, color: 'var(--gold)' }} />
-                    Your total minted: <strong style={{ color: 'var(--ink-primary)' }}>{wallet.mintedUnits.toLocaleString()}</strong>
+                    Your units: <strong style={{ color: 'var(--ink-primary)' }}>{wallet.mintedUnits.toLocaleString()}</strong>
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-sublime-ghost" onClick={() => setShowQuickIdea((v) => !v)}>
-                    <Sparkles size={13} /> Post Idea / Seek Collaborator
+                    <Sparkles size={13} /> Post idea
                   </button>
                   <button className="btn-sublime-ghost" onClick={() => onNavigate('operate', 'network')}>
                     Find Work <ArrowRight size={12} />
@@ -555,7 +334,7 @@ export function SublimeDesk({
             <div className="sublime-card sublime-card-gold">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
                 <div>
-                  <div className="sublime-eyebrow sublime-gold-text">YOUR CAPITAL &amp; IMPACT WALLET</div>
+                  <div className="sublime-eyebrow sublime-gold-text">WALLET</div>
                   <div className="sublime-stat-row" style={{ marginTop: 10 }}>
                     <div>
                       <div className="sublime-stat-val">{formatKes(wallet.cashKes)}</div>
@@ -585,7 +364,7 @@ export function SublimeDesk({
               <div className="sublime-divider" />
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
-                <span className="sublime-eyebrow">BACK A BUILDER IN ONE TAP</span>
+                <span className="sublime-eyebrow">BACK A BUILDER</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>Ticket size:</span>
                   {[25000, 50000, 100000].map((amt) => (
@@ -676,7 +455,7 @@ export function SublimeDesk({
           {showQuickIdea && (
             <div className="sublime-card" style={{ padding: '20px 24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <span className="sublime-eyebrow sublime-sage-text">SHARE AN IDEA OR COLLABORATION CALL</span>
+                <span className="sublime-eyebrow sublime-sage-text">POST AN IDEA</span>
                 <select
                   className="sublime-input"
                   style={{ width: 165, padding: '6px 10px', fontSize: 12 }}
@@ -694,7 +473,7 @@ export function SublimeDesk({
                 style={{ marginBottom: 10 }}
                 value={ideaTitle}
                 onChange={(e) => setIdeaTitle(e.target.value)}
-                placeholder="Give your idea or reflection a clear headline…"
+                placeholder="Headline"
               />
               <textarea
                 className="sublime-input"
@@ -731,18 +510,28 @@ export function SublimeDesk({
 
         {/* RIGHT GOLDEN COLUMN (38.2%): SACRED ORBIT + QUIET AUTONOMOUS AGENTS */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div className="sublime-card" style={{ padding: '18px 20px 14px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <span className="sublime-eyebrow">φ · LIVE ASSET HARMONICS</span>
-              <span className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>
-                Click any orbit
-              </span>
+          <div className="sublime-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="sublime-eyebrow">YOUR ASSETS</span>
+              <button className="btn-sublime-ghost" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => onNavigate('operate', 'workbench')}>
+                Workbench <ArrowRight size={11} />
+              </button>
             </div>
-            <GoldenOrbitDiagram
-              assets={assets}
-              selectedAssetId={activeAsset?.id ?? 'ASSET-BENBENOS'}
-              onSelectAsset={setSelectedAssetId}
-            />
+            {assets.map((a) => (
+              <button
+                key={a.id}
+                onClick={() => setSelectedAssetId(a.id)}
+                style={{ display: 'flex', flexDirection: 'column', gap: 7, textAlign: 'left', background: 'rgba(0,0,0,0.16)', border: a.id === activeAsset?.id ? '1px solid var(--gold-border)' : '1px solid var(--border-subtle)', borderRadius: 12, padding: '11px 13px', color: 'inherit', cursor: 'pointer' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
+                  <span>{a.name}</span>
+                  <span className="mono sublime-gold-text" style={{ fontSize: 12 }}>{a.progressPct}%</span>
+                </div>
+                <div style={{ height: 4, borderRadius: 4, background: 'var(--border-subtle)', overflow: 'hidden' }}>
+                  <div style={{ width: `${a.progressPct}%`, height: '100%', background: 'var(--gold)' }} />
+                </div>
+              </button>
+            ))}
           </div>
 
           {/* QUIET AUTONOMOUS BACKGROUND AGENTS */}
@@ -750,7 +539,7 @@ export function SublimeDesk({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 500 }}>
                 <span className="autopilot-dot" />
-                Handled quietly by agents
+                Agent activity
               </span>
               <span className="mono" style={{ fontSize: 10.5, color: 'var(--ep-verified)' }}>
                 ~{totalMinutesSaved}m saved
@@ -782,7 +571,7 @@ export function SublimeDesk({
               style={{ width: '100%', marginTop: 10, justifyContent: 'space-between' }}
               onClick={() => onNavigate('operate', 'intelligence')}
             >
-              <span>Inspect AI Agents &amp; Possibility Engine</span>
+              <span>All agents</span>
               <ArrowRight size={12} />
             </button>
           </div>
@@ -845,7 +634,7 @@ export function SublimeDesk({
         {/* LANE 2: SOCIOLOGY & BUILDER COMMONS */}
         <div className="sublime-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="sublime-eyebrow">SOCIOLOGY &amp; BUILDER COMMONS</span>
+            <span className="sublime-eyebrow">COMMONS</span>
             <button className="btn-sublime-ghost" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => onNavigate('operate', 'commons')}>
               Open Commons <ArrowRight size={11} />
             </button>
@@ -887,7 +676,7 @@ export function SublimeDesk({
         <div className="sublime-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="sublime-eyebrow">
-              {isInvestorLead ? 'YOUR BACKED ASSETS' : 'REAL-ECONOMY PRODUCTION CELLS'}
+              {isInvestorLead ? 'YOUR BACKED ASSETS' : 'PRODUCTION CELLS'}
             </span>
             <button
               className="btn-sublime-ghost"

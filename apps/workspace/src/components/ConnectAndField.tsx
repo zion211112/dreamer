@@ -332,7 +332,7 @@ export function ConnectSurface({
         protocol: 'Transactional Outbox · SHA-256 Chain',
         latency: '4 ms',
         description:
-          'Emits signed domain events on commitment binding, dispute adjudication, and independent claim verification.',
+          'Emits signed events on commitments, disputes and claims.',
         outboxMatch: data.outbox[0],
       },
       {
@@ -346,7 +346,7 @@ export function ConnectSurface({
         protocol: 'Ed25519 Envelope · 4-Scope Filter',
         latency: '2 ms',
         description:
-          'Strips Institutional Private payloads (e.g., County reserve prices) before payloads leave the sovereign boundary.',
+          'Strips private institutional data before anything leaves.',
         outboxMatch: data.outbox[0],
       },
       {
@@ -362,7 +362,7 @@ export function ConnectSurface({
         protocol: 'Pointer Sync · Mutual TLS + Ed25519',
         latency: '142 ms',
         description:
-          'Reconciles authoritative IFMIS settlement vouchers against independently verified Undertakings without duplicating accounting ledgers.',
+          'Reconciles IFMIS vouchers against verified undertakings.',
         outboxMatch:
           data.outbox.find((o) => o.targetSystem.toLowerCase().includes('ifmis')) ??
           data.outbox[0],
@@ -380,7 +380,7 @@ export function ConnectSurface({
         protocol: 'W3C Verifiable Credential 2.0 JSON-LD',
         latency: '89 ms',
         description:
-          'Dispatches signed completion evidence dossiers to East Africa Quality Assurance Bureau under hard Separation of Duties.',
+          'Sends signed completion dossiers to the quality bureau.',
         outboxMatch:
           data.outbox.find((o) => o.targetSystem.toLowerCase().includes('eaqa')) ??
           data.outbox[1],
@@ -431,7 +431,7 @@ export function ConnectSurface({
           <div className="section-block" style={{ marginBottom: 0, overflow: 'hidden' }}>
             <div className="section-head">
               <span className="section-head-title">
-                LIVE EXECUTION TOPOLOGY · CLICK ANY CONNECTOR NODE TO INSPECT OR DISPATCH
+                CONNECTORS
               </span>
               <span className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>
                 Ed25519 Signed Boundary
@@ -627,7 +627,7 @@ export function ConnectSurface({
             </div>
             <h1 className="constitutional-title">Scoped External Partner Portal</h1>
             <p style={{ margin: '5px 0 0', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-              Independent contractors, suppliers, and verifiers participate without joining the host tenant or seeing private institutional records.
+              Contractors, suppliers and verifiers join without seeing private records.
             </p>
           </div>
           {!isExternal && (
@@ -646,7 +646,7 @@ export function ConnectSurface({
                 <strong>{data.sovereigntyStats.redactedPrivateCount}</strong> host institutional-private records (including internal budget ceilings &amp; confidential memos) are physically stripped at the API boundary.
               </>
             ) : (
-              'Switch to Samuel Kiprop (External Contractor) or Eng. Amina Odhiambo (EAQA Verifier) to witness live partner redaction.'
+              'Switch to a partner persona to see redaction.'
             )}
           </div>
           <span className="ep-pill federated">
@@ -708,7 +708,7 @@ export function ConnectSurface({
       <div className="canvas-scroll">
         <div style={{ paddingBottom: 14, borderBottom: '1px solid var(--border-hairline)', marginBottom: 16 }}>
           <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-            CONNECT · TRANSACTIONAL OUTBOX &amp; EXTERNAL SYSTEM BRIDGES
+            OUTBOX &amp; BRIDGES
           </div>
           <h1 className="constitutional-title">Idempotent Event Outbox &amp; ERP Reconciliation Log</h1>
           <p style={{ margin: '5px 0 0', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
@@ -793,7 +793,7 @@ export function ConnectSurface({
     <div className="canvas-scroll">
       <div style={{ paddingBottom: 14, borderBottom: '1px solid var(--border-hairline)', marginBottom: 16 }}>
         <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-          CONNECT · PORTABLE TRUST &amp; W3C VERIFIABLE CREDENTIALS 2.0
+          PORTABLE TRUST
         </div>
         <h1 className="constitutional-title">Independent Cryptographic Evidence Verifier</h1>
         <p style={{ margin: '5px 0 0', fontSize: 12.5, color: 'var(--ink-secondary)' }}>

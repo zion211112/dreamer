@@ -272,14 +272,14 @@ export function CommandPalette({
       {
         id: 'nav-studio-wf',
         group: 'SURFACE',
-        label: 'Studio · Versioned Workflow State Machine Compiler',
-        sub: 'Draft, Validate, Simulate & Publish live semver workflows',
+        label: 'Studio · Workflows',
+        sub: 'Draft, validate and publish workflows',
         run: () => onNavigateSurface('studio', 'workflows'),
       },
       {
         id: 'nav-connect-vc',
         group: 'SURFACE',
-        label: 'Connect · W3C Verifiable Credential 2.0 Tamper Verifier',
+        label: 'Connect · Credential verifier',
         sub: 'Test Ed25519 signatures & SHA-256 payload integrity',
         run: () => onNavigateSurface('connect', 'vc_verifier'),
       },

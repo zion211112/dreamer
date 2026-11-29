@@ -390,7 +390,7 @@ export function StudioSurface({
                 </div>
                 <div className="section-body">
                   <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--ink-secondary)' }}>
-                    Every newly constituted Undertaking under this workflow automatically inherits these acceptance standards:
+                    New undertakings under this workflow inherit these standards:
                   </p>
                   <textarea
                     className="textarea mono"
@@ -449,7 +449,7 @@ export function StudioSurface({
           </div>
           <h1 className="constitutional-title">Governed Domain Packs (One Permanent Ontology)</h1>
           <p style={{ margin: '5px 0 0', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-            Domain packs extend vocabulary, workflows, authority policies, and evidence standards without ever creating separate disconnected databases.
+            Domain packs add vocabulary, workflows, policies and evidence standards.
           </p>
         </div>
 
@@ -491,7 +491,7 @@ export function StudioSurface({
           <div className="section-body">
             <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
               Whenever the Productive Possibility Engine identifies a role marked <span className="mono">training_required</span>{' '}
-              inside a Production Cell, Studio automatically publishes a governed apprenticeship &amp; competency verification workflow so local capability accumulates permanently.
+              inside a Production Cell, Studio publishes an apprenticeship and competency workflow.
             </p>
             <table className="ledger-table">
               <thead>

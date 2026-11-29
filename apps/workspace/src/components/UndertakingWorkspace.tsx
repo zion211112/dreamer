@@ -382,7 +382,7 @@ export function UndertakingWorkspace({
               <div className="section-block">
                 <div className="section-head">
                   <span className="section-head-title">
-                    ORIGINATING NEED &amp; EXPLAINABLE PRIORITISATION ({dossier.originIntention.code})
+                    ORIGIN NEED ({dossier.originIntention.code})
                   </span>
                   <ScopeBadge scope={dossier.originIntention.visibilityScope} />
                 </div>

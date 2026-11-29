@@ -988,7 +988,7 @@ export function WorkbenchModule({
                 {openIntake.length === 0 && (
                   <tr>
                     <td colSpan={4} style={{ textAlign: 'center', color: 'var(--ink-tertiary)', padding: 24 }}>
-                      All submitted Opportunity Briefs have been authorised into active Undertakings.
+                      All briefs are authorised.
                     </td>
                   </tr>
                 )}

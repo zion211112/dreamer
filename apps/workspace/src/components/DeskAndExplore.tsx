@@ -594,7 +594,7 @@ export function ExploreCommonsView({
       >
         <div>
           <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-            EXPLORE &amp; COMMONS · WORKFLOW A INTAKE &amp; INSTITUTIONAL MEMORY
+            INTAKE
           </div>
           <h1 className="constitutional-title">Needs Intake, Prioritisation &amp; Reusable Knowledge Commons</h1>
         </div>
