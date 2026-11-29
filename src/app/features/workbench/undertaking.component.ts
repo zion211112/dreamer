@@ -65,7 +65,7 @@ import { WorkspaceDataService, describeWorkspaceError, type UndertakingDetail } 
                         @if (interest.declined) { <span class="chip">Declined</span> }
                       </div>
                       <p class="body small">{{ interest.message }}</p>
-                      @if (!interest.declined && work.actions.canIssueOffer) {
+                      @if (!interest.declined && work.actions.canIssueOffer.allowed) {
                         <div class="inline-form">
                           <label [for]="'offer-' + interest.id">Offer this person the work</label>
                           <input [id]="'offer-' + interest.id" [name]="'offer-' + interest.id" [(ngModel)]="offerText[interest.id]" placeholder="What is offered, by when, and on what terms?" />
@@ -130,7 +130,7 @@ import { WorkspaceDataService, describeWorkspaceError, type UndertakingDetail } 
                 }
               }
 
-              @if (work.actions.canReport) {
+              @if (work.actions.canReport.allowed) {
                 <form class="inline-form" (submit)="report(work, $event)">
                   <label for="report-text">Report delivered work</label>
                   <textarea id="report-text" name="report" rows="3" [(ngModel)]="reportText" placeholder="What was delivered, what remains, and what the organization should verify."></textarea>
@@ -139,7 +139,7 @@ import { WorkspaceDataService, describeWorkspaceError, type UndertakingDetail } 
               }
             </section>
 
-            @if (work.status === 'closed' && (work.actions.canReflect || work.reflections.length > 0)) {
+            @if (work.status === 'closed' && (work.actions.canReflect.allowed || work.reflections.length > 0)) {
               <section class="panel" aria-labelledby="reflection-title">
                 <h2 id="reflection-title">Personal reflection</h2>
                 <p class="muted">Post-close learning and local value, written by each participant. This is not a delivery report or organizational review.</p>
@@ -151,7 +151,7 @@ import { WorkspaceDataService, describeWorkspaceError, type UndertakingDetail } 
                     <h3>Financial-record assessment</h3><p class="body small">{{ reflection.financialRecordAssessment.replaceAll('_', ' ') }} · {{ reflection.financialRecordRationale }}</p>
                   </article>
                 }
-                @if (work.actions.canReflect) {
+                @if (work.actions.canReflect.allowed) {
                   <form class="inline-form" (submit)="saveReflection(work, $event)">
                     <label for="reflection-learning">What did you learn?</label>
                     <textarea id="reflection-learning" name="learning" rows="3" maxlength="10000" [(ngModel)]="reflectionLearning" required></textarea>
@@ -200,7 +200,7 @@ import { WorkspaceDataService, describeWorkspaceError, type UndertakingDetail } 
                     <button type="button" [disabled]="busy() === offer.id" (click)="decide(work, offer.id, 'declined')">Decline</button>
                   </div>
                 </div>
-              } @else if (work.actions.canRegisterInterest) {
+              } @else if (work.actions.canRegisterInterest.allowed) {
                 <form class="inline-form" (submit)="interest(work, $event)">
                   <label for="interest-text">Why you can deliver this scope</label>
                   <textarea id="interest-text" name="interest" rows="3" [(ngModel)]="interestText" placeholder="Relevant work, availability, and what you would need."></textarea>
@@ -208,7 +208,7 @@ import { WorkspaceDataService, describeWorkspaceError, type UndertakingDetail } 
                 </form>
               }
 
-              @if (work.actions.canClose) {
+              @if (work.actions.canClose.allowed) {
                 <div class="panel-inner">
                   <h3>Close the undertaking</h3>
                   <p class="muted">Closing stops new interest, offers and reports. History remains readable.</p>

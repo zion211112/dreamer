@@ -26,6 +26,9 @@ export interface AuditEntryInput {
  * Called inside the caller's transaction so state change and audit are atomic.
  */
 export async function appendAudit(tx: DbExecutor, input: AuditEntryInput): Promise<void> {
+  // Serialize chain appends across concurrent transactions so two writers
+  // cannot read the same tail and fork the sequence.
+  await tx.execute(sql`select pg_advisory_xact_lock(728192)`);
   const [last] = await tx.select({ seq: auditEvents.seq, entryHash: auditEvents.entryHash })
     .from(auditEvents)
     .orderBy(sql`${auditEvents.seq} desc nulls last`)

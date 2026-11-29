@@ -63,8 +63,8 @@ export function workActions(position: WorkPosition): WorkActions {
     canTriageInterests: gate(managing && live, managing ? 'Work is closed' : 'Requires a managing organization role'),
     canIssueOffer: gate(managing && live, managing ? 'Work is closed' : 'Requires a managing organization role'),
     canClose: gate(managing && live, managing ? 'Already closed' : 'Requires a managing organization role'),
-    canRegisterInterest: gate(!managing && open && !position.hasInterest && !position.isParticipant, open ? 'Interest already recorded' : 'Work is closed to new interest'),
-    canAcceptPendingOffer: gate(!managing && live && Boolean(position.pendingOfferId) && !position.isParticipant, position.pendingOfferId ? (position.isParticipant ? 'Already a participant' : 'Work is closed') : 'No pending offer'),
+    canRegisterInterest: gate(!managing && open && !position.hasInterest && !position.isParticipant, position.isParticipant ? 'Already a participant' : position.hasInterest ? 'Interest already recorded' : 'Work is closed to new interest'),
+    canAcceptPendingOffer: gate(!managing && live && Boolean(position.pendingOfferId) && !position.isParticipant, position.pendingOfferId ? (position.isParticipant ? 'Already a participant' : managing ? 'Managing roles do not accept offers' : 'Work is closed') : 'No pending offer'),
     canReport: gate(position.isParticipant && live, position.isParticipant ? 'Work is closed' : 'Participants only'),
     canReflect: gate(position.isParticipant && position.status === 'closed', position.isParticipant ? 'Available after close' : 'Participants only'),
   };

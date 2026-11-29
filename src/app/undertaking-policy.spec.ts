@@ -23,45 +23,61 @@ describe('workbench authority', () => {
 
   it('lets a manager publish, triage and close while open', () => {
     const actions = workActions({ ...base, role: 'manager' });
-    expect(actions).toMatchObject({ canPostWork: true, canTriageInterests: true, canIssueOffer: true, canClose: true });
-    expect(actions.canRegisterInterest).toBe(false);
-    expect(actions.canReport).toBe(false);
+    expect([actions.canPostWork, actions.canTriageInterests, actions.canIssueOffer, actions.canClose].every((gate) => gate.allowed)).toBe(true);
+    expect(actions.canRegisterInterest.allowed).toBe(false);
+    expect(actions.canReport.allowed).toBe(false);
+  });
+
+  it('carries a terse reason on every blocked gate and none on allowed ones', () => {
+    for (const role of ['viewer', 'member', 'manager'] as const) {
+      for (const status of ['open', 'active', 'closed'] as const) {
+        for (const gate of Object.values(workActions({ ...base, role, status }))) {
+          if (gate.allowed) expect(gate.reason).toBeNull();
+          else {
+            expect(typeof gate.reason).toBe('string');
+            expect(gate.reason!.length).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
   });
 
   it('stops new decisions on a closed undertaking but keeps the record readable', () => {
     const actions = workActions({ ...base, role: 'administrator', status: 'closed' });
-    expect(actions.canClose).toBe(false);
-    expect(actions.canIssueOffer).toBe(false);
-    expect(actions.canReport).toBe(false);
-    expect(actions.canReflect).toBe(false);
-    expect(actions.canRegisterInterest).toBe(false);
+    expect(actions.canClose.allowed).toBe(false);
+    expect(actions.canIssueOffer.allowed).toBe(false);
+    expect(actions.canReport.allowed).toBe(false);
+    expect(actions.canReflect.allowed).toBe(false);
+    expect(actions.canRegisterInterest.allowed).toBe(false);
   });
 
   it('lets an outsider express interest only while the undertaking is open', () => {
-    expect(workActions({ ...base, role: null }).canRegisterInterest).toBe(true);
-    expect(workActions({ ...base, role: null, status: 'active' }).canRegisterInterest).toBe(false);
-    expect(workActions({ ...base, role: null, hasInterest: true }).canRegisterInterest).toBe(false);
-    expect(workActions({ ...base, role: null, isParticipant: true }).canRegisterInterest).toBe(false);
+    expect(workActions({ ...base, role: null }).canRegisterInterest.allowed).toBe(true);
+    expect(workActions({ ...base, role: null, status: 'active' }).canRegisterInterest.allowed).toBe(false);
+    expect(workActions({ ...base, role: null, hasInterest: true }).canRegisterInterest.reason).toBe('Interest already recorded');
+    expect(workActions({ ...base, role: null, isParticipant: true }).canRegisterInterest.reason).toBe('Already a participant');
   });
 
   it('lets an invited participant accept a pending offer and report once accepted', () => {
     const invited = workActions({ ...base, role: null, pendingOfferId: 'offer-1' });
-    expect(invited.canAcceptPendingOffer).toBe(true);
-    expect(invited.canReport).toBe(false);
+    expect(invited.canAcceptPendingOffer.allowed).toBe(true);
+    expect(invited.canReport.allowed).toBe(false);
     const participant = workActions({ ...base, role: null, status: 'active', isParticipant: true });
-    expect(participant.canReport).toBe(true);
-    expect(participant.canReflect).toBe(false);
-    expect(workActions({ ...base, role: null, status: 'closed', isParticipant: true }).canReflect).toBe(true);
-    expect(participant.canRegisterInterest).toBe(false);
+    expect(participant.canReport.allowed).toBe(true);
+    expect(participant.canReflect.allowed).toBe(false);
+    expect(workActions({ ...base, role: null, status: 'closed', isParticipant: true }).canReflect.allowed).toBe(true);
+    expect(participant.canRegisterInterest.reason).toBe('Already a participant');
   });
 
-  it('does not let a recipient accept an offer on a closed undertaking', () => {
-    expect(workActions({ ...base, role: null, status: 'closed', pendingOfferId: 'offer-1' }).canAcceptPendingOffer).toBe(false);
+  it('does not let a recipient accept an offer on a closed undertaking, and reports the real reason', () => {
+    const closed = workActions({ ...base, role: null, status: 'closed', pendingOfferId: 'offer-1' });
+    expect(closed.canAcceptPendingOffer.allowed).toBe(false);
+    expect(closed.canAcceptPendingOffer.reason).toBe('Work is closed');
   });
 });
 
 describe('review separation of duties', () => {
-  const reviewer = { reviewerPersonId: 'reviewer', authorPersonId: 'author', reviewerRole: 'manager' as OrganizationRole, alreadyReviewed: false };
+  const reviewer = { reviewerPersonId: 'reviewer', authorPersonId: 'author', reviewerRole: 'manager' as OrganizationRole, undertakingStatus: 'active' as UndertakingStatus, alreadyReviewed: false };
 
   it('requires a managing role in the owning organization', () => {
     expect(canReviewReport(reviewer)).toBe(true);
@@ -75,6 +91,10 @@ describe('review separation of duties', () => {
 
   it('is one review per report', () => {
     expect(canReviewReport({ ...reviewer, alreadyReviewed: true })).toBe(false);
+  });
+
+  it('accepts no review on a closed undertaking', () => {
+    expect(canReviewReport({ ...reviewer, undertakingStatus: 'closed' })).toBe(false);
   });
 });
 

@@ -5,6 +5,7 @@ import { Workspace } from './workspace';
 import { LandingPage, SignInPage, SignUpPage } from './auth-pages';
 import { AuthProvider, RequireSession } from './session';
 import { AppShell } from './shell';
+import { BenbenApp } from './benben/app';
 import { NotFoundPage } from './shared';
 import './styles.css';
 
@@ -18,6 +19,10 @@ function ProtectedApp() {
   return <RequireSession><AppShell><Workspace /></AppShell></RequireSession>;
 }
 
+function ProtectedBenbenApp() {
+  return <RequireSession><BenbenApp /></RequireSession>;
+}
+
 function App() {
   return <AuthProvider><LocationProvider><Router>
     <Route path="/" component={RootRedirect} />
@@ -26,6 +31,8 @@ function App() {
     <Route path="/sign-up" component={SignUpPage} />
     <Route path="/workspace" component={ProtectedApp} />
     <Route path="/workspace/*" component={ProtectedApp} />
+    <Route path="/benben-os" component={ProtectedBenbenApp} />
+    <Route path="/benben-os/*" component={ProtectedBenbenApp} />
     <Route default component={NotFoundPage} />
   </Router></LocationProvider></AuthProvider>;
 }

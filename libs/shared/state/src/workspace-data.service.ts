@@ -12,15 +12,21 @@ export interface WorkspaceOrganization {
   role: string;
 }
 
+/** Mirrors libs/domain WorkActionGate: the server derives these per viewer. */
+export interface WorkActionGate {
+  allowed: boolean;
+  reason: string | null;
+}
+
 export interface WorkActions {
-  canPostWork: boolean;
-  canTriageInterests: boolean;
-  canIssueOffer: boolean;
-  canClose: boolean;
-  canRegisterInterest: boolean;
-  canAcceptPendingOffer: boolean;
-  canReport: boolean;
-  canReflect: boolean;
+  canPostWork: WorkActionGate;
+  canTriageInterests: WorkActionGate;
+  canIssueOffer: WorkActionGate;
+  canClose: WorkActionGate;
+  canRegisterInterest: WorkActionGate;
+  canAcceptPendingOffer: WorkActionGate;
+  canReport: WorkActionGate;
+  canReflect: WorkActionGate;
 }
 
 export interface WorkspaceUndertaking {

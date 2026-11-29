@@ -25,9 +25,9 @@ html[data-motion='off'] *,html[data-motion='off'] *::before,html[data-motion='of
 .finding-body>strong{color:light-dark(#303b32,#cdd8cf);font-size:12px;font-weight:650;overflow-wrap:anywhere}
 .finding-action{margin:0;color:light-dark(#6c766c,#909a90);font-size:11px;line-height:1.45}
 .severity-dot{width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--muted)}
-.severity-high,.severity-critical{background:light-dark(#974c42,#c4796f)}
-.severity-medium{background:light-dark(#9a6d39,#cea16d)}
-.severity-low,.severity-info{background:light-dark(#426a77,#91b9c6)}
+.severity-contested,.severity-critical{background:light-dark(#974c42,#c4796f)}
+.severity-medium,.severity-attention{background:light-dark(#9a6d39,#cea16d)}
+.severity-neutral,.severity-info{background:light-dark(#426a77,#91b9c6)}
 .citation-row{display:flex;flex-wrap:wrap;gap:6px}
 .citation-chip{padding:2px 7px;border:1px solid var(--line);border-radius:3px;background:light-dark(#f4f4ee,#2a2b27);color:light-dark(#4d6a55,#a8c7b0);font:10px var(--apt-font-mono)}
 .citation-chip:hover{border-color:var(--forest);color:var(--forest)}
