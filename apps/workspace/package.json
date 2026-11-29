@@ -4,9 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev:server": "tsx watch server/index.ts",
     "dev:client": "vite",
     "build": "vite build",
-    "test": "vitest run"
+    "start": "tsx server/index.ts",
+    "test": "vitest run",
+    "test:server": "tsx server/verify.ts"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

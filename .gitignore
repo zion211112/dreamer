@@ -47,3 +47,7 @@ dist-preact/
 /.bd-check/
 /.taste-skill/
 /.playwright-mcp/
+
+# local runtime artifacts (workspace kernel db, curl cookie jars)
+/data/
+cookies.txt

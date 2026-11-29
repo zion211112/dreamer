@@ -54,7 +54,6 @@ export function IntelligenceWorkbench({
 }: Props) {
   // Defensive: guard against missing arrays
   const ppe = data.ppe ?? { signals: [], cells: [], ledgers: [], capitalPackets: [], metrics: {} };
-  const intelligence = data.intelligence ?? { findings: [], citations: [] };
   const undertakings = data.undertakings ?? [];
   const claims = data.claims ?? [];
   const activities = data.activities ?? [];
