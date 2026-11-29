@@ -40,19 +40,21 @@
 - Create: `preact/src/benben/app.tsx`
 - Create: `preact/src/benben/shell.tsx`
 - Create: `preact/src/benben/format.ts`
+- Create: `preact/src/benben/onboarding.tsx`
 - Create: `preact/src/benben/styles.css`
 - Modify: `preact/src/main.tsx`
 - Modify: `preact/src/styles.css`
 - Test: `preact/src/benben/api.test.ts`
+- Test: `preact/src/benben/format.test.ts`
 - Test: `tests/preact/benben.spec.ts`
 
 **Interfaces:**
 - Consumes: Existing Preact `AuthProvider`, `useAuth`, `signOut`; same-origin browser runtime; existing `/api/benbenos` contract and `libs/benbenos/src/permissions.ts` role vocabulary.
-- Produces: `BenbenApi.get<T>(path: string): Promise<T>`, `BenbenApi.send<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T>`; `BenbenSessionProvider`; `useBenbenSession(): { me: Me | null; loading: boolean; error: string | null; needsSchool: boolean; can(capability: string): boolean; refresh(): Promise<void> }`; `<BenbenApp />` route dispatch for all Benben child paths. Preserve explicit `school_selection_required`; do not invent or silently choose a membership.
+- Produces: `BenbenApi.get<T>(path: string): Promise<T>`, `BenbenApi.send<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T>`; `BenbenSessionProvider`; `useBenbenSession(): { me: Me | null; loading: boolean; error: string | null; needsSchool: boolean; can(capability: string): boolean; refresh(): Promise<void>; createSchool(payload: unknown): Promise<void> }`; `<BenbenApp />` route dispatch for all Benben child paths; `BenbenOnboarding({ onCreated })`. Preserve explicit `school_selection_required`; do not invent or silently choose a membership.
 
 - [ ] **Step 1: Add failing API boundary tests** for cookie credentials, JSON mutations, non-JSON/empty response behavior, network errors, and preservation of HTTP status plus API error code.
 - [ ] **Step 2: Run `npm run test:preact -- --reporter=dot`** and confirm the new API contract tests fail before implementation.
-- [ ] **Step 3: Implement the typed Benben API boundary, copied server response types, formatting/error vocabulary, school session context, and role-aware shell**; route `/benben-os` and `/benben-os/*` through `<BenbenApp />` without changing workspace route behavior.
+- [ ] **Step 3: Implement the typed Benben API boundary, copied server response types, formatting/error vocabulary, school session context, role-aware shell, and onboarding form**; route `/benben-os` and `/benben-os/*` through `<BenbenApp />` without changing workspace route behavior.
 - [ ] **Step 4: Add browser tests** for direct Benben routes, loading/retry, sign-out, no-membership onboarding state, and the explicit multi-membership-required error.
 - [ ] **Step 5: Run `npm run test:preact` and `npm run test:e2e:preact`**; expected: existing Preact tests and Benben shell/API tests pass.
 
@@ -136,12 +138,12 @@
 - [ ] **Step 1: Expand route/deep-link tests** to cover every supported workspace/Benben route, root redirect, legacy aliases, refresh, auth redirect preservation, and unknown routes.
 - [ ] **Step 2: Run the full parity/evidence suite on the retained dual tree:** `npm run typecheck`, `npm run build:preact`, `npm run test:preact`, `npm run test:e2e:preact`, `npm run test:workbench-api`, `npm run test:studio-api`, Benben API suite, current `npm run build`, and `npm test`.
 - [ ] **Step 3: Check accessibility/responsive/performance evidence** at 390px, 760px, 1024px, and 1440px; inspect keyboard paths and reduced motion; record measured Preact build output and route-specific load evidence.
-- [ ] **Step 4: Switch root scripts and Vercel output to Preact only if every previous gate passes and independent verification is available.** If a gate or independent verifier is unavailable, keep Angular deployment as-is, record the exact blocked criteria, and do not remove Angular source/dependencies.
+- [ ] **Step 4: Switch root scripts and Vercel output to Preact only if every previous gate passes.** If a gate is unavailable or fails, keep Angular deployment as-is, record the exact blocked criteria, and do not remove Angular source/dependencies.
 - [ ] **Step 5: Remove only Angular frontend files/dependencies proven unused** after cutover approval; rerun root build/typecheck/unit/browser/API suites and inspect the final dependency graph and diff scope.
 
 ## Plan self-review
 
 - Spec coverage: the plan maps the existing workspace routes and every Benben operational workflow into route/auth integration, four implementation slices, and a separately gated build/deployment cutover.
 - Critical review inputs are called out above and attached to owning tasks; server isolation remains tested by existing API suites.
-- Cutover does not assume the Angular routes or APIs are disposable. It explicitly preserves Angular if parity or independent evidence is missing.
+- Cutover does not assume the Angular routes or APIs are disposable. It explicitly preserves Angular if parity evidence is missing.
 - Factory readiness stays bounded to repeatable client build/configuration and verified browser behavior; unverified production operations remain outside the claim.

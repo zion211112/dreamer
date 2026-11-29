@@ -13,9 +13,9 @@ Single source of truth for tools, skills, MCPs, and setup. Read this before star
 | Design constitution | `docs/design/charter.md` | Principles + decisions B1–B9 |
 | Design system | `docs/design/superior-fusion-design-system.md` | 11-source fusion; tokens in `src/styles.css` |
 | Skills (all agents) | `.agents/skills/` | 11 skills (canonical) |
-| MCP servers (shared) | `.mcp.json` | better-design, codebase-memory, sakaniui, systembridge, designlang |
+| MCP servers (shared) | `.mcp.json` | better-design, Graphify, sakaniui, systembridge, designlang |
 | MCP servers (Kilo) | `.kilo/kilo.jsonc` | playwright, context7 |
-| Codebase index | `.codebase-memory/` | codebase-memory-mcp (index_repository, search_graph, …) |
+| Code graph | `graphify-out/` | Graphify local AST graph; branch snapshots merged for cross-branch queries |
 | DSH design engine | `scripts/apt-dsh-tools.mjs` | drives dsh-ui-ux-pro-max offline (see below) |
 | Engine (Python) | `engine/` | llm-exec-engine, venv at `engine/.venv/` |
 
@@ -103,13 +103,14 @@ supplies the *vocabulary and rules*, the repo's tokens supply the *identity*.
 | Server | Transport | Purpose |
 |--------|-----------|---------|
 | `better-design` | HTTP (`better-design.com/api/mcp`) | Design principles, review rules, comprehension, spacing |
-| `codebase-memory` | stdio (VS Code extension binary) | Code graph indexing, symbol search, ADR management |
+| `graphify` | stdio (`graphify-mcp`) | Local code graph queries; no hosted service or repository upload |
 | `systembridge-mcp` | stdio (global bin) | Design-token management, transformation, validation |
 | `designlang` | stdio (global bin) | Extract a site's design language to tokens |
 | `sakaniui` | stdio (global bin) | SakaniUI component reference (Vue) |
 
 All stdio servers call **globally installed binaries** so no session pays a cold `npx` download.
-If one times out at startup, check the global install rather than the config.
+If one times out at startup, check the global install rather than the config. Graphify uses
+`uv tool install 'graphifyy[mcp,sql]'`; generated graphs stay gitignored in `graphify-out/`.
 
 ## Build & test
 
