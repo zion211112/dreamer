@@ -23,6 +23,7 @@ Thumbs.db
 /supabase/.temp/
 
 # Python virtual environments and local tool state
+graphify-out/
 engine/.venv/
 .chainlit/
 .codebase-memory/
@@ -37,3 +38,5 @@ inspect-spacing-*.json
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+.taste-skill/
+dist-preact/
