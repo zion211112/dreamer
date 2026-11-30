@@ -2,17 +2,18 @@
 
 Single source of truth for tools, skills, MCPs, and setup. Read this before starting any coding session.
 
-> **Verified 2026-11-25.** The product frontend is the root-level Angular 22.3 app (standalone,
-> zoneless components). The retired Vite/Vue setup and investor deck are removed.
+> **Verified 2026-11-30.** The current runnable workspace is React/Vite + Express in `apps/workspace/`,
+> with a SQLite prototype engine. B12 requires Better Auth + PostgreSQL/Drizzle; do not treat the
+> existing database dependencies or local Docker service as evidence that the full auth migration is done.
 
 ## Canonical locations
 
 | What | Where | Notes |
 |------|-------|-------|
 | Agent instructions | `AGENTS.md` | Guardrails, commands, architecture |
-| Design constitution | `docs/design/charter.md` | Principles + decisions B1–B9 |
+| Design constitution | `docs/design/charter.md` | Principles + current decisions (B1–B18) |
 | Design system | `docs/design/superior-fusion-design-system.md` | 11-source fusion; tokens in `src/styles.css` |
-| Skills (all agents) | `.agents/skills/` | 11 skills (canonical) |
+| Skills (all agents) | `.agents/skills/` | Canonical repository skills |
 | MCP servers (shared) | `.mcp.json` | better-design, Graphify, sakaniui, systembridge, designlang |
 | MCP servers (Kilo) | `.kilo/kilo.jsonc` | playwright, context7 |
 | Code graph | `graphify-out/` | Graphify local AST graph; branch snapshots merged for cross-branch queries |
@@ -25,30 +26,26 @@ Single source of truth for tools, skills, MCPs, and setup. Read this before star
 ## Fast setup (30 seconds)
 
 ```bash
-# 1. Install frontend deps
+# 1. Install workspace deps
 npm install
 
-# 2. Local identity prototype (requires Docker Desktop running)
-cp .env.example .env
-npm run db:local:up
-npm run db:migrate
-npm start            # API + Angular dev server; http://localhost:4200
+# 2. Run prototype API + client (current runtime uses SQLite)
+npm run dev           # API + Vite client; see apps/workspace/vite.config.ts for port
 
-# 3. Production build
+# 3. Build and verify
 npm run build
+npm run build:api
+npm test
+npm run test:server  # SQLite prototype kernel contracts
 
-# 4. Test gate
-npm test              # Angular unit tests
-npm run test:e2e:chromium  # Playwright route smoke tests
-
-# 5. Type check
-npm run typecheck
+# PostgreSQL/Better Auth integration is in progress; do not run db:migrate
+# against the persistent local identity volume during this implementation.
 
 # Stop local PostgreSQL without deleting its volume
 npm run db:local:down
 ```
 
-Run `npm run build` from the repository root; the Angular CLI app is the sole frontend build.
+Run scripts from the repository root. Check `package.json` and `apps/workspace/package.json` for the current runtime and test commands.
 
 ## Engine (Python) quick setup
 

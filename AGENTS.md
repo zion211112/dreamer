@@ -12,45 +12,38 @@ those before treating anything this file implies as a constraint.
 
 ## Stack
 
-**What it is today** (not a ceiling): Angular 22.3, **zoneless** (`provideZonelessChangeDetection`),
-standalone-component app at the repository root. TypeScript strict. Signal-based reactive state.
+**Current runnable workspace (verified 2026-11-30):** React 18 + Vite 6 + TypeScript client in
+`apps/workspace/`, Express 5 API, and a SQLite prototype kernel. Root scripts delegate build/test
+commands to this workspace. Better Auth, PostgreSQL/Drizzle dependencies and B12 decisions exist,
+but do not infer that runtime integration, tenant isolation, or production operations are complete.
 
-- App: `src/` — single entry `main.ts` → `app.ts`, router in `app/app.routes.ts`.
-- Libraries: `@apt-labs/ontology`, `@apt-labs/domain`, `@apt-labs/shared/{state,ui}`, `@apt-labs/shell`.
-- The Workbench undertaking journey — publish scope, submit interest, issue an offer, accept it,
-  report, and review by a different person — is **server-backed and shared across accounts**
-  (`undertakings`, `undertaking_interests`, `undertaking_offers`, `undertaking_participants`,
-  `work_reports`, `work_reviews`, plus an append-only audit trail). Commons, Network, Records and
-  Workbench read the same authorized records through `WorkspaceDataService`.
-- **Studio is the workspace's typed read layer and (in the Preact shell per B14/B15) its definition environment.** The typed object registry
-  (`libs/domain/src/studio-ontology.ts`), the shared zod query contract
-  (`libs/domain/src/studio-query.ts`), and `/api/studio`, `/api/studio/query`, `/api/studio/graph`
-  expose the same work records as objects and authorized neighborhoods. In the Preact client (`preact/src/`),
-  Studio is mounted as an operating environment at `/workspace/studio` (`/workspace/reference` redirects to it)
-  alongside Operate and Connect. In the Angular tree (`src/app/`), it remains surfaced inside Reference
-  (`/workspace/reference`) until cutover; do not add `/workspace/studio` to Angular routes without a separate decision.
-- Still local or simulated: capability claims and the Intelligence surfaces. Network shows only what the signed-in person may see.
-- Server APIs otherwise cover Better Auth identity, organizations/memberships, organization-scoped
-  opportunities, and the `/api/benbenos` school console.
-- Better Auth + PostgreSQL/Drizzle is the active prototype. There is no supported localStorage auth
-  fallback; Supabase files are legacy and are not a runtime fallback.
+- Client shell: `apps/workspace/src/App.tsx`; Vite entry/config under `apps/workspace/`.
+- API: `apps/workspace/server/index.ts`; domain/kernel files in `apps/workspace/server/`.
+- Shared prototype contracts: `apps/workspace/shared/types.ts`.
+- The SQLite engine and demo records are prototype/reference data, not authenticated identities or a
+  production source of truth. Preserve local DB files and never treat seeded actors as authority.
+- The selected product navigation is task-first under B18: Today, My work, Community, Records.
+  Existing Commons, Network, Workbench, Records and specialist capabilities remain contextual.
+  B14's Preact direction and B15's environment model are separate accepted decisions; they do not
+  describe the current runnable client or override B18's primary presentation.
+- Production identity is not yet evidenced: APIs accepting browser-supplied actor identity must not
+  be described as secure session-derived authorization. B12 requires Better Auth + PostgreSQL/Drizzle;
+  no localStorage auth fallback is supported.
 
-The stack can evolve: any move (e.g. changing state strategy, adding a framework concern, or
-replacing a library) is an ADR decision in `docs/decisions/`, not a breakage of this file. The
-retired Vite/Vue application and investor deck have been removed; historical references in archive
-material are not active product code.
+The stack can evolve: architectural moves require an ADR in `docs/decisions/`. Legacy Angular and
+older client trees must be assessed from the actual routes/scripts before being called active.
 
 ## Key commands (from the repository root)
 
-- `npm start` — `ng serve` dev server
-- `npm run build` — `ng build`
-- `npm test` — `ng test --watch=false`
-- `npm run typecheck` — `tsc -p tsconfig.app.json --noEmit` (the solution-style `tsc --noEmit` checks nothing)
-- `npm run test:workbench-api` — journey and isolation regression against a running local API
-- `npm run test:studio-api` — typed studio query, validation and graph isolation against a running local API
+- `npm run dev` — workspace API + Vite client
+- `npm run build` — Vite client build
+- `npm test` — workspace Vitest suite
+- `npm run build:api` — TypeScript API check
+- `npm run test:server` — SQLite prototype kernel contracts
 
-(These are the commands for the Angular app today; if the tree changes, the commands may change too
-— check the root `package.json` scripts rather than trusting this list verbatim.)
+Check root `package.json` and `apps/workspace/package.json` for current scripts. The root
+`npm run test:server` executes the kernel contract suite; do not call prototype SQLite tests evidence
+of authenticated tenant isolation.
 
 On shared Windows hosts, run builds and tests sequentially. If Vitest reports worker-startup
 timeouts under `npm test -- --watch=false`, run each spec separately with
@@ -59,8 +52,20 @@ configuration for a transient worker-pool failure.
 
 ## Where things live
 
-Descriptive map of the Angular tree **as it is today**. It will drift as the app grows — trust the
-tree over this list when they disagree.
+Current runnable workspace:
+
+```
+apps/workspace/
+  src/App.tsx          — React workspace shell
+  src/api.ts           — browser API client (prototype actor parameter is not authorization)
+  server/index.ts      — Express 5 routes
+  server/db.ts         — SQLite prototype persistence
+  server/engine.ts     — shared-kernel prototype
+  shared/types.ts      — workspace payload contracts
+```
+
+The following is a **legacy Angular tree**, not the current root-script client. It remains useful
+for existing domain/library code; trust the actual package scripts and routes over this map.
 
 ```
 src/
@@ -85,15 +90,16 @@ libs/
 public/                — static assets (only configured assets are copied to the build)
 ```
 
-Older Vue/Preact implementation paths and the migration decision B9 are historical, not active
-application code or constraints. The active application and its UI workflow are Angular; use the
-actual `src/app/` and `libs/` tree.
+Older implementation paths and migration decisions must be checked against active package scripts
+and routing. The active runnable workspace and UI workflow are under `apps/workspace/`; inspect the
+actual tree rather than assuming Angular or Preact is the served client.
 
 ## Workspace modules (intended set — not a fixed contract)
 
-The *intended* module set. Today's Angular features (`src/app/features/`) cover a subset
-of it; the rest are targets to build out. Add, merge, or drop modules as the charter directs — this
-describes intent, not a lock. (Check `app.routes.ts` for what's actually wired right now.)
+The *intended* module set. Legacy Angular features (`src/app/features/`) cover a subset
+of it; the runnable workspace is `apps/workspace/`. These are domain capabilities, not the B18
+primary navigation. Add, merge, or drop modules as the charter directs — this describes intent, not
+a lock. Check active package scripts and `apps/workspace/src/App.tsx` for what is currently wired.
 
 | Module | Job | Intended route |
 |--------|-----|-------|

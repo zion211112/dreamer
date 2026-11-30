@@ -47,9 +47,10 @@ URL map:
 - `/sign-in` — sign-in and account-creation entry; return destination is validated as a same-origin application path.
 - `/recover` — request and complete account recovery.
 - `/join/:invitationToken` — invitation acceptance; token is single-use, scoped, expiring, and never grants authority beyond an explicit membership.
+- `/app/setup` — authenticated first-use state for a person with no active organization membership: create a workspace or accept an invitation. Creating a workspace grants only narrowly scoped membership administration, not work-approval authority.
 - `/app/today`, `/app/work`, `/app/community`, `/app/records` — authenticated destinations with refresh-safe URLs.
 
-Every protected URL checks the server session on boot and refresh. No active organization or no authorized membership leads to a small context-selection/onboarding state, not access to seeded records. Deep links survive auth redirects without allowing open redirects.
+Every protected URL checks the server session on boot and refresh. No active organization or no authorized membership leads to `/app/setup`, not access to seeded records. Deep links survive auth redirects without allowing open redirects.
 
 ### Shared shell
 
@@ -73,7 +74,7 @@ Implement the accepted B12 architecture, not a client-only sign-in imitation:
 - Default deny. Enforce permissions on every mutation and sensitive read. Preserve separation-of-duties and actor attribution in the restored domain engine. Client hiding/disabled controls are helpful presentation only, never security.
 - Remove the persona switcher from the production bundle. Seeded personas remain fixture-only and cannot be reached through an unauthenticated endpoint. Development identity simulation, if retained for automated tests, is gated by explicit test configuration and cannot start in production.
 - Sign-out invalidates the server session, clears the cookie, and returns to `/`; browser back/refresh cannot reopen protected data. Expired/revoked sessions show a concise re-authentication state and preserve only a safe same-origin return path.
-- Sign-up does not ask users to choose a global role. It creates the person identity and provides a secure next step: accept an invitation or create a personal/organization context under the membership rules. Authority is granted by explicit membership/mandate, not onboarding choice.
+- Sign-up does not ask users to choose a global role. It creates the person identity and provides a secure next step: accept an invitation or create a personal/organization context under the membership rules. Organization creation grants only scoped member/invitation administration; it does not grant work authorization, verification, or approval. Authority is granted by explicit membership/mandate, not onboarding choice.
 - Email verification, password recovery, throttling, and abuse controls are active only when a real delivery configuration exists. No pretend Google/GitHub/SSO buttons. Provider outages fail closed and are reported accurately.
 
 ## 5. Persistence and migration

@@ -80,11 +80,11 @@ These are reasoned, revisable decisions. Each carries a decision identifier, dat
 | Date | 2026-11-26 |
 | Rationale | One workspace and shared graph, with a small set of primary destinations and reference material kept secondary to daily work. |
 | Scope | Module structure and navigation |
-| Status | Active |
+| Status | Superseded for primary presentation by B18 |
 | Dependencies | None |
 | Supersedes | B1 six-surface navigation decision (2026-11-13); charter §4 "Hard navigation constraints" (permanent bans converted to revisable decision); prior B1 five-module limit |
 
-The five primary workspace destinations are My desk (labelled Home in the Angular shell, `/workspace`), Commons, Workbench, Network, and Records. In the Angular shell, Reference (`/workspace/reference`) remains supporting material reached from the shell footer and command palette. Per B15 (`docs/decisions/B15-workspace-environments.md`), the Preact shell (`preact/src/`) sits three operating environments — Operate, Studio, and Connect — above those destinations: Operate holds the five destinations unchanged, and Reference becomes Studio's first live lens at `/workspace/studio` (`/workspace/reference` redirects there). Intelligence is not a primary destination in this navigation; its earlier distinct route redirects to the Records Annals lens, without asserting that intelligence analysis itself is implemented there. This is a navigation decision, not a claim that those five destinations exhaust APT-LABS experiences: B13 permits justified role-, task-, and domain-focused experiences over the same authorized records, without separate identities, authority systems, or canonical stores.
+The original five primary destinations were My desk, Commons, Workbench, Network, and Records. B18 (`docs/decisions/B18-task-first-workspace.md`) supersedes those equal-weight visible doors with Today, My work, Community, and Records. Existing domain capabilities remain reachable in task and record context. B15's Operate/Studio/Connect environment model and B14's incremental Preact direction are not blanket-reversed; their navigation presentation must serve the B18 task-first journey. Intelligence is not a primary destination, and no redirect or label implies that analysis is implemented when it is not. This remains one shared, authorized network and canonical record history; B13 permits justified task- and domain-focused experiences without separate identities, authority systems, or canonical stores.
 
 ### B2. Main/Branch prohibition
 
@@ -112,7 +112,7 @@ No Main/Branch workspace modes. The fork glyph (└─) may remain as an identit
 | Dependencies | None |
 | Supersedes | Fixed panel and shell assumptions from prior direction memos |
 
-Current shell ownership: topbar shows working context; in the Preact shell (B15), a 68px environment spine switches among Operate, Studio, and Connect while the secondary rail holds the active environment's destinations (the five Operate modules, Studio's Object explorer plus planned lenses, or Connect's planned capabilities); in the Angular shell, the primary rail switches among Home, Commons, Workbench, Network, and Records and the footer links to Reference; main is the work surface; the footer identifies the current context and communicates that content is the viewer’s authorized view. The former empty dock and unused shell-level selection inspector are retired; object-level inspection remains within the Object Explorer. This layout does not force future focused experiences into five fixed modules (B13).
+Target shell ownership under B18: primary navigation exposes Today, My work, Community, and Records; the header identifies the authenticated person and active organization; main is the work surface; account actions include server-side sign-out. Existing domain/specialist capabilities are reached contextually, with no dead placeholder destinations. B15's environment model and B14's Preact direction remain subject to their own implementation/cutover gates and must not recreate an equal-weight five-door primary rail. The former empty dock and unused shell-level selection inspector are retired; object-level inspection remains within a working record explorer. This layout does not force future focused experiences into fixed modules (B13).
 
 ### B4. Visual design direction
 

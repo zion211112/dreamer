@@ -4,32 +4,28 @@
 |---|---|
 | Decision ID | B15 |
 | Date | 2026-11-27 |
-| Status | Accepted. Phase 1 Preact shell implemented (`VERIFIED` on Preact routes); Angular unchanged until cutover; Phases 2–7 gated by `docs/design/workspace-plan.md`. |
+| Status | Navigation presentation superseded by B18 for the selected end-to-end workspace; the Preact/Studio/Connect historical implementation and evidence remain as built. Any future environment presentation must serve B18's task-first entry. |
 | Scope | Workspace navigation layer and identity posture only |
-| Decision | Add three operating environments — **Operate**, **Studio**, **Connect** — above the five primary destinations. Keep the five destinations (My desk, Commons, Workbench, Network, Records) and their semantics unchanged inside Operate. Keep Better Auth and server-side authorization as the only identity and authority path. |
+| Decision | B15's historical shell added three operating environments — **Operate**, **Studio**, **Connect** — above five destinations. B18 now supersedes that equal-weight five-destination primary presentation with Today, My work, Community, and Records. B15's domain/environment ideas and Studio/Connect implementation evidence are not deleted, but must remain secondary/contextual until they support a complete task-first journey. Keep Better Auth and server-side authorization as the only identity and authority path. |
 | Authority | Explicit user direction in the 2026-11-27 workspace shell conversation: "sit an information architecture above the five destinations", "keep Better Auth", "produce a whole plan". |
-| Supersedes | B1 "primary destinations" structure, in part: the five destinations stay, but Reference is no longer a footer/command-palette-only item and becomes the Studio environment. B14 point 5 is amended in the same way. |
+| Supersedes | B1 "primary destinations" structure in part; B14 point 5 was amended by B15 and is now narrowed by B18. B18 supersedes B15 only as to the visible primary navigation presentation. |
 | Related | B1, B10, B12, B13, B14; charter A5 (access is not evidence quality), A8 (no universal reputation score; no blockchain prerequisite); `docs/decisions/B14-preact-browser-client.md`; `docs/design/workspace-plan.md`; `aptlabs-living-atlas.html` (Operate rail reference). |
 
 ## Context
 
-The Preact client (B14) shows five destinations and Reference as a footer link. The living atlas
-(`aptlabs-living-atlas.html`) shows a primary spine with three environments, and an Operate rail
-holding the five destinations. The atlas draws only the Operate rail. Studio and Connect are named
-in the spine, but their rails and screens are not designed. The atlas marks them as design previews.
+At the time B15 was recorded, the Preact client (B14) showed five destinations and Reference as a footer link. The living atlas (`aptlabs-living-atlas.html`) showed three environments and an Operate rail. The atlas drew only the Operate rail. Studio and Connect were design previews. B18 later selected a task-first primary journey; this history is retained as evidence of the earlier direction, not the current primary navigation.
 
-The current repo has no Studio or Connect navigation. `AGENTS.md` says Studio must not get a
-`/workspace/studio` route or nav item. That rule is superseded by this ADR once Phase 1 ships.
-Reference material (`/workspace/reference`) already exists and is the seed of Studio.
+At the time B15 was recorded, the current repo had no Studio or Connect navigation. The B15 Preact
+slice later implemented those environment previews. The current runnable workspace has since changed
+to `apps/workspace/` and does not currently ship the `/workspace/studio` route. B18 governs the
+selected task-first navigation; Studio remains a typed record capability, not a primary destination.
 
 ## Decision details
 
 1. **Environments are navigation contexts, not applications.** Operate, Studio, and Connect read and
    write the same server-authorized records. They do not get separate data stores, roles, identities,
    or permission systems. The environment shown never grants authority.
-2. **Operate** is the default environment (`/workspace`). Its secondary rail holds the five B1
-   destinations: **My desk** (`/workspace`, formerly labelled Home), Commons, Workbench, Network,
-   and Records. Their routes and semantics do not change.
+2. **Historical Operate presentation:** Operate was the default environment (`/workspace`) with a secondary rail for five B1 destinations: **My desk** (`/workspace`), Commons, Workbench, Network, and Records. B18 supersedes this equal-weight rail for the task-first implementation; those capabilities remain contextual.
 3. **Studio** is the typed record and definition environment. Phase 1 hosts the existing Reference
    explorer at `/workspace/studio`. `/workspace/reference` remains a working alias until cutover.
    Studio lenses (definitions, workflows, authority, evidence standards, connectors) are listed as
@@ -50,37 +46,31 @@ Reference material (`/workspace/reference`) already exists and is the seed of St
 
 ## Consequences
 
-- Phase 1 changes the Preact shell only. Angular is untouched until cutover.
-- `AGENTS.md` (line on Reference and `/workspace/studio`) and `docs/design/charter.md` B1 must be
-  updated in the same change that ships Studio, not before. Until then they stay as they are.
-- The Operate rail label "Home" becomes "My desk". The URL `/workspace` does not change.
-- Existing Preact tests assert five links in `Workspace destinations` and a Reference heading at
-  `/workspace/reference`. Both must keep passing. The rail count stays at five within Operate.
+- The historical B15 Phase 1 changed the Preact shell only. It did not establish full session/workflow parity or replace the current runnable workspace.
+- B18 updates the current navigation target and `AGENTS.md`/charter language. The historical Preact paths remain evidence only until separately verified and migrated.
+- The earlier Preact slice labelled the Operate rail's "Home" as "My desk" and retained `/workspace`.
+- Existing Preact tests document that historical slice (five `Workspace destinations` links and a
+  Reference heading). If that client is used again, tests must be deliberately migrated to the B18
+  task-first contract rather than treated as a reason to preserve five primary doors.
 - Option A (ledger, light) and Option B (forest, dark) in `docs/design/workspace-shell/` are both
   compatible with this IA. The choice between them is still open.
 
 ## Acceptance and verification gate
 
-- `npm run typecheck`, `npm run build:preact`, `npm run test:preact`, and `npm run test:e2e:preact`
-  pass after Phase 1.
-- Keyboard-only navigation reaches every environment and destination. Focus is visible.
-- At 1440px and 390px there is no horizontal overflow. The environment switch and the five
-  destinations remain reachable at 390px.
-- Cross-organization denials are unchanged on the server (existing `test:workbench-api` and
-  `test:studio-api` suites).
-- A fresh-context reviewer, when subagents are authorized, confirms the claims above.
+- These were the historical B15 Phase 1 gates, not acceptance evidence for B18 or the current runtime.
+- Any future Preact/environment continuation must be measured against B18 task routes, authenticated behavior, current security boundaries, and responsive/accessibility requirements.
 
 ## Evidence boundary
 
-- `VERIFIED`: B1 names five primary destinations; Phase 1 in the Preact shell (`preact/src/shell.tsx`,
-  `preact/src/shell.css`, `preact/src/workspace.tsx`) implements the three operating environments
-  (Operate, Studio, Connect), `/workspace/studio` with `/workspace/reference` alias, `My desk` label
-  in Operate's five-link `Workspace destinations` rail, Connect's `PLANNED` capabilities preview,
-  light/dark theme toggle, `G`-prefixed shortcuts, `⌘/Ctrl+K` command palette, and 390px mobile
-  layout without horizontal overflow.
+- `VERIFIED` (historical B15 slice): the Preact shell implemented three environments
+  (Operate, Studio, Connect), `/workspace/studio` with `/workspace/reference` alias, the five-link
+  Operate rail, Connect's `PLANNED` capabilities preview, theme toggle, keyboard shortcuts, command
+  palette, and 390px layout. This evidence describes that code, not the B18 primary navigation or a
+  complete end-to-end authenticated workflow.
 - `VERIFIED`: `AGENTS.md` and `docs/design/charter.md` B1/B3 are updated alongside Phase 1.
 - `PLANNED`: Studio lenses beyond Object explorer (definitions, workflows, authority, evidence
   standards, connectors) and Connect capabilities (partner portals, outbox/webhooks, evidence bundles,
   verifier).
-- `UNKNOWN`: Whether Commons should live in Operate or Connect long term (remains under Operate by
-  default unless changed by a superseding ADR).
+- `SUPERSEDED`: Equal-weight five-destination Operate rail as the primary presentation (B18).
+- `UNKNOWN`: Which secondary/contextual environment surfaces should remain or be rebuilt to serve
+  B18's complete task-first user journey.
