@@ -377,7 +377,16 @@ export function App() {
             <p>Could not load the workspace: {loadError}</p>
             <button className="btn" onClick={() => { setLoadError(null); refreshAll().catch((e) => setLoadError(e.message || 'Unable to load the workspace.')); }}>Retry</button>
           </div>
-        ) : <span role="status">Loading workspace…</span>}
+        ) : (
+          <div className="loading-skeleton" aria-busy="true">
+            <span className="skeleton skeleton-title" />
+            <span className="skeleton skeleton-card" />
+            <span className="skeleton skeleton-card" style={{ height: 96 }} />
+            <span role="status" className="mono" style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+              Loading workspace…
+            </span>
+          </div>
+        )}
       </div>
     );
   }
