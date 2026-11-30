@@ -257,7 +257,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
             <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
               COMMUNITY
             </div>
-            <h1 className="constitutional-title">Commons</h1>
+            <h1 className="constitutional-title">Community</h1>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

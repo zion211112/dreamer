@@ -3388,3 +3388,40 @@ progress {
   border-color: var(--ep-verified);
   color: var(--ep-verified);
 }
+
+/* Authority and breach actions carried saturated fills — the last two colours
+   competing with the ink primary. Pastel fill plus dark ink keeps the meaning
+   and hands the eye back to the primary action. */
+.btn-authority {
+  background: var(--ep-authority-bg);
+  border-color: var(--ep-authority-border);
+  color: var(--ep-authority);
+}
+.btn-authority:hover:not(:disabled) {
+  background: var(--ep-authority-bg);
+  border-color: var(--ep-authority);
+  color: var(--ep-authority);
+}
+.btn-breach {
+  background: var(--ep-breach-bg);
+  border-color: var(--ep-breach-border);
+  color: var(--ep-breach);
+}
+.btn-breach:hover:not(:disabled) {
+  background: var(--ep-breach-bg);
+  border-color: var(--ep-breach);
+  color: var(--ep-breach);
+}
+
+/* Active states were solid authority blue — a brand accent doing navigation's
+   job. Selection reads as a rule and a wash, the same grammar as elsewhere. */
+.rail-module-btn.active,
+.nav-item.active {
+  background: var(--bg-selected);
+  color: var(--ink-primary);
+  box-shadow: inset 2px 0 0 var(--ink-primary);
+}
+.rail-module-btn.active svg,
+.nav-item.active svg {
+  color: var(--ink-primary);
+}

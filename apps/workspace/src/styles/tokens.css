@@ -31,8 +31,11 @@
 
   /* Ink — off-black, never absolute */
   --ink-primary: #111111;
-  --ink-secondary: #787774;
-  --ink-tertiary: #a8a29a;
+  /* Contrast (WCAG AA, 4.5:1 min on every paper tone):
+     secondary 6.09 canvas / 6.58 surface / 5.72 recessed
+     tertiary  4.93 / 5.32 / 4.63 — the old #787774 (4.14) and #a8a29a (2.34) failed. */
+  --ink-secondary: #5f5d58;
+  --ink-tertiary: #6d6b66;
   --ink-inverse: #ffffff;
 
   /* Value — pale yellow, the only "gold" left */
@@ -107,7 +110,7 @@
 
   --ink-primary: #f2eee6;
   --ink-secondary: #a8a49a;
-  --ink-tertiary: #707068;
+  --ink-tertiary: #8a877f; /* 4.99 on canvas — #707068 was 3.59 */
   --ink-inverse: #0b0d0c;
 
   --gold: #d8b876;

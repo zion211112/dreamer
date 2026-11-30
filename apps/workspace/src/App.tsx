@@ -618,7 +618,7 @@ export function App() {
                   >
                     <span className="nav-item-left">
                       <Network size={13.5} strokeWidth={1.6} />
-                      <span>Network &amp; Work</span>
+                      <span>Network</span>
                     </span>
                     <span className="nav-count">
                       {data.human.opportunities.filter((o) => o.status === 'open').length}
