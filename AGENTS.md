@@ -162,6 +162,11 @@ Operating invariants that override convenience:
 
 ## Reference docs
 
+**The documentation set is five files.** Start with `docs/APT-LABS.md` (the model), then
+`docs/ontology.md` (vocabulary), `docs/design/charter.md` (constitution), `docs/decisions/`
+(binding decisions), and `docs/agents/` (how we work). Anything else under `docs/` is history or
+input material and does not constrain implementation.
+
 - `docs/ontology.md` — APT-LABS ontology: thesis, aetiology, six structures, transformation chain, design principles, what-this-is-NOT (read first for domain work)
 - `QUICKSTART.md` — tools, skills, MCPs, setup, design gates (read first for coding sessions)
 - `docs/architecture.md` — current technical architecture
