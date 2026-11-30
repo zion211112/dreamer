@@ -18,26 +18,53 @@ type Props = {
   onEnter: (actorId: string) => void;
 };
 
-const SURFACES = [
-  { name: 'Today', line: 'What needs your signature, and what is owed to you.' },
-  { name: 'My work', line: 'Undertakings, commitments, evidence standing.' },
-  { name: 'Community', line: 'Needs, offers and openings, with their source.' },
-  { name: 'Records', line: 'Canon, annals and roll — the durable trace.' },
+/** The transformation chain, stated as procedure rather than metaphor. */
+const CHAIN = [
+  {
+    n: '01',
+    title: 'Register the need',
+    body: 'A condition is recorded with location, urgency and exposure, and routed to the institution that owns it.',
+  },
+  {
+    n: '02',
+    title: 'Authorise the mandate',
+    body: 'A named official constitutes an undertaking, bounded by a budget envelope and a pinned workflow version.',
+  },
+  {
+    n: '03',
+    title: 'Bind and execute',
+    body: 'Commitments are bound to specific parties, with dates, resources and custody recorded as they change.',
+  },
+  {
+    n: '04',
+    title: 'Verify the claim',
+    body: 'Settlement is blocked until the required evidence is filed and an independent party signs the claim.',
+  },
+  {
+    n: '05',
+    title: 'Keep the record',
+    body: 'Every action is hash-sealed to a provenance chain and can be exported as a verifiable credential.',
+  },
 ];
 
-const PILLARS = [
-  {
-    title: 'Six structures',
-    line: 'Actor, undertaking, commitment, claim, evidence, record. Nothing else holds state.',
-  },
-  {
-    title: 'Evidence gates settlement',
-    line: 'A claim without standing does not settle. That is the whole rule.',
-  },
-  {
-    title: 'Records outlive sessions',
-    line: 'Append-only, hash-sealed, portable. The work stays provable in a year.',
-  },
+const AUDIENCES = [
+  ['County governments and ministries', 'Mandates, procurement and project assurance in one auditable record.'],
+  ['Contractors and suppliers', 'Claims that settle on filed evidence rather than on relationship.'],
+  ['Independent verifiers', 'Scoped authority to certify, with separation of duties enforced by the kernel.'],
+  ['Development partners and lenders', 'Portfolio evidence that can be audited outside the system that produced it.'],
+];
+
+const ASSURANCE = [
+  'Separation of duties is enforced: a submitting institution cannot verify its own claim.',
+  'Records are append-only and Ed25519-signed. No distributed ledger or token is required.',
+  'Access is institution-scoped: private ceilings and internal notes are excluded by policy, not hidden in the interface.',
+];
+
+const TRUST = [
+  'Evidence-gated settlement',
+  'Ed25519-signed records',
+  'Institution-scoped access',
+  'Portable W3C credentials',
 ];
 
 export function EntrySurface({ stage, onStage, onEnter }: Props) {
@@ -76,22 +103,22 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
   if (stage === 'landing') {
     return (
       <div className="entry">
+        <a className="entry-skip" href="#entry-main">Skip to main content</a>
         <header className="entry-bar">
           <AptLabsMark size={26} title="APT-LABS" />
           <span className="entry-wordmark mono">APT-LABS</span>
-          <span className="entry-bar-right mono">Demo · prototype kernel</span>
+          <span className="entry-bar-right mono">Prototype environment</span>
         </header>
 
-        <main className="entry-main">
-          <p className="entry-eyebrow mono">PRODUCTIVE INFRASTRUCTURE</p>
+        <main className="entry-main entry-main-wide" id="entry-main">
+          <p className="entry-eyebrow mono">INSTITUTIONAL WORKING RECORD</p>
           <h1 className="entry-display">
-            Capacity already exists.
-            <br />
-            It is wasted because it is invisible.
+            Mandates, commitments and claims, recorded so they can be proven.
           </h1>
           <p className="entry-lede">
-            APT-LABS makes work legible and its outcomes durable: undertakings, commitments, claims
-            and the evidence behind them, recorded so a person who did the work can still prove it.
+            APT-LABS is an operating system for public and institutional work. It registers needs,
+            authorises mandates, binds commitments, gates settlement on evidence and keeps a
+            tamper-evident record that survives staff changes, audits and handovers.
           </p>
 
           <div className="entry-actions">
@@ -99,29 +126,59 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
               Enter the workspace
               <ArrowRight size={15} strokeWidth={2} />
             </button>
-            <span className="entry-note mono">Takes a moment. No account needed.</span>
+            <span className="entry-note mono">
+              Prototype · sample institutional data · no account required
+            </span>
           </div>
 
-          <ul className="entry-pillars">
-            {PILLARS.map((pillar) => (
-              <li key={pillar.title}>
-                <h2 className="entry-pillar-title">{pillar.title}</h2>
-                <p className="entry-pillar-line">{pillar.line}</p>
+          <ul className="entry-trust">
+            {TRUST.map((item) => (
+              <li key={item} className="mono">
+                <CheckCircle2 size={12} strokeWidth={2} />
+                {item}
               </li>
             ))}
           </ul>
 
-          <div className="entry-surfaces">
-            <span className="entry-surfaces-label mono">WHERE IT SHOWS UP</span>
-            <div className="entry-surfaces-row">
-              {SURFACES.map((surface) => (
-                <div key={surface.name} className="entry-surface">
-                  <span className="entry-surface-name">{surface.name}</span>
-                  <span className="entry-surface-line">{surface.line}</span>
-                </div>
+          <section className="entry-section">
+            <h2 className="entry-section-label mono">HOW WORK MOVES</h2>
+            <ol className="entry-chain">
+              {CHAIN.map((step) => (
+                <li key={step.n}>
+                  <span className="entry-step-num mono">{step.n}</span>
+                  <h3 className="entry-step-title">{step.title}</h3>
+                  <p className="entry-step-body">{step.body}</p>
+                </li>
               ))}
+            </ol>
+          </section>
+
+          <section className="entry-section entry-two-col">
+            <div>
+              <h2 className="entry-section-label mono">WHO IT IS FOR</h2>
+              <dl className="entry-list">
+                {AUDIENCES.map(([who, what]) => (
+                  <div key={who}>
+                    <dt>{who}</dt>
+                    <dd>{what}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-          </div>
+
+            <div>
+              <h2 className="entry-section-label mono">WHAT IT GUARANTEES</h2>
+              <ul className="entry-list entry-list-ruled">
+                {ASSURANCE.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <p className="entry-status mono">
+                Status: prototype. Identity is not yet verified and this environment holds sample
+                data. Better Auth and PostgreSQL are required before production use.
+              </p>
+            </div>
+          </section>
 
           <div className="entry-partners">
             <span className="entry-partners-label mono">PILOT INSTITUTIONS &amp; PARTNERS</span>
@@ -132,7 +189,9 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
         </main>
 
         <footer className="entry-foot">
-          <span className="mono">SQLite prototype · seeded actor records · not a production deployment</span>
+          <span className="mono">
+            APT-LABS · prototype kernel · not a production deployment · sample data only
+          </span>
         </footer>
       </div>
     );
