@@ -147,16 +147,16 @@ export function IntelligenceWorkbench({
       <div className="oma-page-head">
         <div>
           <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-            05 · INTELLIGENCE · THREE-LEVEL PRODUCTIVE INTELLIGENCE ENGINE
+            05 · INTELLIGENCE
           </div>
           <h1 className="constitutional-title">
             {intelLevel === 'autopilot'
-              ? 'Quiet Autonomous Agents & Minimal Human Flow'
+              ? 'Agents'
               : intelLevel === 'industrial'
-              ? 'Productive Possibility Engine (PPE)'
+              ? 'Possibility engine'
               : intelLevel === 'enterprise'
-              ? 'Enterprise Production Cell Economics'
-              : 'Operational Graph Intelligence'}
+              ? 'Production cells'
+              : 'Graph'}
           </h1>
         </div>
         {response && (
@@ -209,33 +209,24 @@ export function IntelligenceWorkbench({
       {intelLevel === 'autopilot' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div className="sublime-phi-grid" style={{ marginBottom: 0 }}>
-            {/* Human Minimal Intent Column */}
+            {/* Needs-your-action summary, from live records */}
             <div className="sublime-card sublime-card-gold">
-              <div className="sublime-eyebrow sublime-gold-text" style={{ marginBottom: 8 }}>
-                YOUR ACTIONS
+              <div className="sublime-eyebrow sublime-gold-text" style={{ marginBottom: 12 }}>
+                NEEDS YOU
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14 }}>
                 {[
-                  ['01 · Ship work', 'Push & mint on BenbenOS or APT-LABS.'],
-                  ['02 · Add funds', 'M-Pesa or bank transfer.'],
-                  ['03 · Back a builder', 'Back an asset you trust.'],
-                  ['04 · Share an idea', 'Post to Commons.'],
-                  ['05 · Claim paid work', 'Accept an open task.'],
-                  ['06 · Greenlight a cell', 'Approve a new Production Cell.'],
-                ].map(([title, desc]) => (
-                  <div
-                    key={title}
-                    style={{
-                      padding: '13px 14px',
-                      borderRadius: 12,
-                      background: 'rgba(0,0,0,0.18)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <strong style={{ fontSize: 13, color: 'var(--gold)', display: 'block', marginBottom: 4 }}>
-                      {title}
-                    </strong>
-                    <span style={{ fontSize: 12.5, color: 'var(--ink-secondary)', lineHeight: 1.45 }}>{desc}</span>
+                  ['Open paid work', data.human.opportunities.filter((o: any) => o.status === 'open').length, 'claim in Network'],
+                  ['Claims awaiting assurance', data.claims.filter((c: any) => c.assuranceState === 'submitted' || c.assuranceState === 'contested').length, 'verify in Records'],
+                  ['Active production cells', data.ppe.cells.length, 'review in Workbench'],
+                  ['Undertakings in flight', data.undertakings.length, 'track in Workbench'],
+                ].map(([label, value, hint]) => (
+                  <div key={String(label)}>
+                    <div style={{ fontSize: 26, fontWeight: 500, lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: 'var(--ink-primary)' }}>
+                      {Number(value)}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 5 }}>{label}</div>
+                    <div className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)', marginTop: 3 }}>{hint}</div>
                   </div>
                 ))}
               </div>
@@ -245,7 +236,7 @@ export function IntelligenceWorkbench({
             <div className="sublime-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <span className="autopilot-dot" />
-                <span className="sublime-eyebrow sublime-sage-text">AGENTS HANDLE THE REST</span>
+                <span className="sublime-eyebrow sublime-sage-text">RUNNING WITHOUT YOU</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {[

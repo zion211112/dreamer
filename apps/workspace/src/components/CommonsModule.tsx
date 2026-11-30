@@ -67,7 +67,7 @@ function deriveMaturity(k: KnowledgeRecord): { label: string; horizon: string } 
 }
 
 export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpenWorkbench, onOpenIntelligencePpe }: Props) {
-  const [view, setView] = useState<CommonsView>('pilot');
+  const [view, setView] = useState<CommonsView>('stream');
   const [communityFilter, setCommunityFilter] = useState<'All' | 'Sociology' | 'Builders' | 'Industrial' | 'Open Ideas'>('All');
   const [ideaTitle, setIdeaTitle] = useState('');
   const [ideaBody, setIdeaBody] = useState('');
@@ -287,9 +287,9 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
         <div className="oma-page-head">
           <div>
             <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-              01 · LIVING EVIDENTIARY COMMONS · TYPED CITATIONS &amp; BRIEF COMPILER
+              01 · COMMONS
             </div>
-            <h1 className="constitutional-title">Commons &amp; Institutional Memory</h1>
+            <h1 className="constitutional-title">Commons</h1>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -341,16 +341,9 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
 
           <div className="view-switch" role="group" aria-label="Commons views">
             <button
-              className={`view-switch-btn ${view === 'pilot' ? 'active' : ''}`}
-              onClick={() => setView('pilot')}
-              title="Benbenos biology animation pilot"
-            >
-              <BookOpen size={12} /> Animation pilot
-            </button>
-            <button
               className={`view-switch-btn ${view === 'stream' ? 'active' : ''}`}
               onClick={() => setView('stream')}
-              title="Sociology, Builders & Ideas Community Stream"
+              title="Community ideas and claims"
             >
               <Sparkles size={12} /> Community ({data.human.ideas.length})
             </button>
@@ -388,6 +381,13 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
               title="Opportunity Briefs & Mandate Intake"
             >
               <Compass size={12} /> Briefs ({data.intentions.filter((i) => !i.undertakingId).length})
+            </button>
+            <button
+              className={`view-switch-btn ${view === 'pilot' ? 'active' : ''}`}
+              onClick={() => setView('pilot')}
+              title="Benbenos animation briefs"
+            >
+              <BookOpen size={12} /> Benbenos
             </button>
           </div>
         </div>
@@ -513,7 +513,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                       </span>
                     </div>
 
-                    <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 400, margin: '0 0 8px', lineHeight: 1.25 }}>
+                    <h3 style={{ fontFamily: 'var(--font-sans)', fontSize: 17, fontWeight: 550, margin: '0 0 8px', lineHeight: 1.35 }}>
                       {idea.title}
                     </h3>
                     <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--ink-secondary)', lineHeight: 1.6 }}>

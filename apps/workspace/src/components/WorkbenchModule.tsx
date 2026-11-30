@@ -67,7 +67,7 @@ export function WorkbenchModule({
   onOpenIntelligencePpe,
 }: Props) {
   const [stageFilter, setStageFilter] = useState<StageFilter>(
-    showSelectedUndertaking ? 'all' : showSelectedAsset ? 'assets' : 'pilot',
+    showSelectedUndertaking ? 'all' : showSelectedAsset ? 'assets' : 'all',
   );
   const [internalAssetId, setInternalAssetId] = useState<string>(
     data.human.assets[0]?.id ?? 'ASSET-BENBENOS'
@@ -145,11 +145,11 @@ export function WorkbenchModule({
         <div className="wb-stage-tabs">
           {(
             [
-              { id: 'pilot', label: 'Animation pilot' },
+              { id: 'all', label: 'Undertakings', count: stageCounts.all },
               { id: 'assets', label: 'Assets & Builds', count: stageCounts.assets },
               { id: 'cells', label: 'Production Cells', count: stageCounts.cells },
-              { id: 'all', label: 'Undertakings', count: stageCounts.all },
               { id: 'intake', label: 'Intake', count: stageCounts.intake },
+              { id: 'pilot', label: 'Benbenos' },
             ] as Array<{ id: StageFilter; label: string; count?: number }>
           ).map(({ id, label, count }) => (
             <button

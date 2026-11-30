@@ -254,7 +254,7 @@ export function UndertakingWorkspace({
           />
         </div>
 
-        <h1 className="constitutional-title">{undertaking.title}</h1>
+        <h1 className="record-title">{undertaking.title}</h1>
 
         <div
           style={{
@@ -972,7 +972,7 @@ export function UndertakingWorkspace({
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
               <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
-                Cryptographic signatures prove <em>Integrity</em> &amp; <em>Issuer Authenticity</em> — never factual truth. Contradictory institutional accounts coexist without overwrite.
+                {dossier.claims.length} accounts · {contestedClaims.length} contested
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
                 {currentActor.permissions.includes('submit_completion_claim') && (
@@ -1129,7 +1129,7 @@ export function UndertakingWorkspace({
               <div className="section-block" style={{ marginBottom: 0 }}>
                 <div className="section-head">
                   <span className="section-head-title">
-                    <ShieldCheck size={12} /> EVIDENCE ADJUDICATOR
+                    <ShieldCheck size={12} /> Adjudication
                   </span>
                   {activeClaim && (
                     <button
@@ -1186,7 +1186,7 @@ export function UndertakingWorkspace({
 
                     {/* Evidence Artifacts */}
                     <div className="field-label" style={{ marginBottom: 6 }}>
-                      ATTACHED ARTIFACTS ({activeClaim.evidenceArtifacts.length})
+                      Artifacts ({activeClaim.evidenceArtifacts.length})
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
                       {activeClaim.evidenceArtifacts.map((art) => (

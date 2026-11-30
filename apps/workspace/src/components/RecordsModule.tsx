@@ -316,9 +316,9 @@ export function RecordsModule({ data, onOpenUndertaking, onExportVcToVerifier }:
       <div className="oma-page-head">
         <div>
           <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-            04 · RECORDS · AUTHORITATIVE PERSISTENT REGISTER &amp; PROVENANCE LEDGER
+            04 · RECORDS
           </div>
-          <h1 className="constitutional-title">Authoritative Network Records</h1>
+          <h1 className="constitutional-title">Records</h1>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

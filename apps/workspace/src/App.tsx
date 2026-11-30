@@ -823,23 +823,17 @@ export function App() {
           </div>
 
           <div className="topbar-right" style={{ gap: 10 }}>
-            {/* Effortless 1-Tap Persona Switch: Kemoly (Builder) ⇄ Christine (Backer & Sociologist) */}
-            <div className="persona-quick-switch" aria-label="Quick persona switch">
+            {/* Active persona; the full roster lives in the sovereignty popover */}
+            <div className="persona-quick-switch" aria-label="Active persona">
               <button
-                className={`persona-pill-btn ${actorId === 'ACT-KEMOLY' ? 'active' : ''}`}
-                onClick={() => handleSwitchPersona('ACT-KEMOLY')}
-                title="Switch to Kemoly (Building BenbenOS & APT-LABS)"
+                className="persona-pill-btn active"
+                onClick={() => setPersonaPopover((p) => (p === 'topbar' ? 'none' : 'topbar'))}
+                title="Switch persona"
+                aria-haspopup="listbox"
+                aria-expanded={personaPopover === 'topbar'}
               >
-                <span>Kemoly</span>
-                <span style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>Builder</span>
-              </button>
-              <button
-                className={`persona-pill-btn ${actorId === 'ACT-CHRISTINE' ? 'active' : ''}`}
-                onClick={() => handleSwitchPersona('ACT-CHRISTINE')}
-                title="Switch to Christine (Backer & Sociology Commons)"
-              >
-                <span>Christine</span>
-                <span style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>Backer</span>
+                <span>{data.currentActor.name.split(' ').slice(-1)[0]}</span>
+                <span style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>{data.currentActor.role.split(' & ')[0]}</span>
               </button>
             </div>
 

@@ -285,9 +285,9 @@ export function NetworkModule({
       <div className="oma-page-head">
         <div>
           <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-            02 · NETWORK · DIRECTORY, SYSTEMS GRAPH &amp; DEEP ENTITY PROFILES
+            02 · NETWORK
           </div>
-          <h1 className="constitutional-title">People, Institutions &amp; Custody Network</h1>
+          <h1 className="constitutional-title">Network</h1>
         </div>
 
         <div className="view-switch" role="tablist">
@@ -368,7 +368,7 @@ export function NetworkModule({
                       {formatKes(w.rewardKes)}
                     </span>
                   </div>
-                  <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: 21, fontWeight: 400, margin: 0, lineHeight: 1.25 }}>
+                  <h3 style={{ fontFamily: 'var(--font-sans)', fontSize: 16, fontWeight: 550, margin: 0, lineHeight: 1.35 }}>
                     {w.title}
                   </h3>
                   <p style={{ margin: 0, fontSize: 13.5, color: 'var(--ink-secondary)', lineHeight: 1.55 }}>

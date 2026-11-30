@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -32,6 +32,42 @@ export function SublimeDesk({
 }: Props) {
   const actor = data.currentActor;
   const isInvestorLead = actor.id === 'ACT-CHRISTINE';
+  const perms: string[] = actor.permissions ?? [];
+  const needsYou = useMemo(() => {
+    const rows: Array<{ label: string; count: number; go: [string, string] }> = [];
+    if (perms.includes('verify_claim'))
+      rows.push({
+        label: 'Claims awaiting your verification',
+        count: data.claims.filter((c: any) => c.assuranceState === 'contested' || c.reviewDisposition === 'pending').length,
+        go: ['operate', 'workbench'],
+      });
+    if (perms.includes('corroborate_delivery'))
+      rows.push({
+        label: 'Contested accounts at your site',
+        count: data.claims.filter((c: any) => c.assuranceState === 'contested').length,
+        go: ['operate', 'workbench'],
+      });
+    if (perms.includes('authorise_undertaking'))
+      rows.push({
+        label: 'Needs awaiting authorisation',
+        count: data.intentions.filter((i: any) => i.lifecycleState === 'submitted').length,
+        go: ['operate', 'commons'],
+      });
+    if (perms.includes('submit_completion_claim'))
+      rows.push({
+        label: 'Work in your hands',
+        count: data.undertakings.filter((u: any) => u.executionState === 'in_progress' || u.executionState === 'mobilising').length,
+        go: ['operate', 'workbench'],
+      });
+    if (perms.includes('report_need'))
+      rows.push({
+        label: 'Open needs you can add to',
+        count: data.intentions.filter((i: any) => i.lifecycleState === 'active').length,
+        go: ['operate', 'commons'],
+      });
+    return rows.filter((r) => r.count > 0);
+  }, [data, perms]);
+
   const wallet = data.human.wallet;
   const assets = data.human.assets;
 
@@ -45,6 +81,25 @@ export function SublimeDesk({
   );
   const activeAsset =
     assets.find((a) => a.id === selectedAssetId) ?? ownedAssets[0] ?? assets[0];
+
+  const deskMode: 'builder' | 'backer' | 'authority' | 'verifier' | 'producer' | 'custodian' = isInvestorLead
+    ? 'backer'
+    : ownedAssets.length > 0
+    ? 'builder'
+    : perms.includes('authorise_undertaking')
+    ? 'authority'
+    : perms.includes('verify_claim')
+    ? 'verifier'
+    : perms.includes('submit_completion_claim')
+    ? 'producer'
+    : 'custodian';
+  const deskAssets = ownedAssets.length > 0 ? ownedAssets : assets;
+  const firstName = actor.name.replace(/^(Eng\.|Dr\.|Mr\.|Mrs\.|Ms\.|Prof\.)\s+/, '').split(' ')[0];
+
+  // A persona switch must not leave you looking at the previous person's asset.
+  useEffect(() => {
+    setSelectedAssetId(ownedAssets[0]?.id ?? assets[0]?.id ?? '');
+  }, [actor.id]);
 
   // Builder 1-tap commit state
   const [commitMsg, setCommitMsg] = useState('');
@@ -145,15 +200,10 @@ export function SublimeDesk({
           <div className="sublime-eyebrow" style={{ marginBottom: 8 }}>
             MY DESK
           </div>
-          <h1 className="sublime-display">
-            {isInvestorLead
-              ? `Welcome back, ${actor.name}.`
-              : `Continue building, ${actor.name}.`}
-          </h1>
+          <h1 className="sublime-display">Welcome back, {firstName}.</h1>
           <p className="sublime-sub">
-            {isInvestorLead
-              ? 'Back local builders from your wallet.'
-              : 'Pick up where you left off.'}
+            {data.currentInstitution.name}
+            {needsYou.length > 0 ? ` · ${needsYou.reduce((n, r) => n + r.count, 0)} items need your signature` : ''}
           </p>
         </div>
 
@@ -230,11 +280,11 @@ export function SublimeDesk({
       <section className="sublime-phi-grid">
         {/* LEFT GOLDEN COLUMN (61.8%) */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {!isInvestorLead && activeAsset ? (
+          {deskMode === 'builder' && activeAsset ? (
             /* KEMOLY / BUILDER EFFORTLESS 1-TAP WORK & MINT CARD */
             <div className="sublime-card sublime-card-gold">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
-                <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 26, fontWeight: 400, margin: 0 }}>
+                <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: 19, fontWeight: 550, margin: 0 }}>
                   {activeAsset.name}
                 </h2>
                 <button className="btn-sublime-ghost" onClick={() => onOpenAssetInWorkbench(activeAsset.id)}>
@@ -328,6 +378,37 @@ export function SublimeDesk({
                   </button>
                 </div>
               </div>
+            </div>
+          ) : deskMode !== 'backer' ? (
+            /* MANDATE QUEUE — records this actor's permissions make them the right person for */
+            <div className="sublime-card sublime-card-gold">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
+                <div className="sublime-eyebrow sublime-gold-text">NEEDS YOU</div>
+                <span className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)' }}>{actor.role}</span>
+              </div>
+              {needsYou.length === 0 ? (
+                <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>Nothing awaits your signature today.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  {needsYou.map((row, i) => (
+                    <button
+                      key={row.label}
+                      onClick={() => onNavigate(row.go[0] as any, row.go[1])}
+                      style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14,
+                        padding: '13px 2px', textAlign: 'left', background: 'transparent', border: 'none',
+                        borderTop: i === 0 ? 'none' : '1px solid var(--border-subtle)', cursor: 'pointer',
+                      }}
+                    >
+                      <span style={{ fontSize: 13.5, color: 'var(--ink-primary)' }}>{row.label}</span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span className="mono" style={{ fontSize: 15, color: 'var(--gold)', fontVariantNumeric: 'tabular-nums' }}>{row.count}</span>
+                        <ArrowRight size={13} style={{ color: 'var(--ink-tertiary)' }} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             /* CHRISTINE / BACKER & SOCIOLOGIST EFFORTLESS 1-TAP FUNDING & COMMONS CARD */
@@ -510,6 +591,7 @@ export function SublimeDesk({
 
         {/* RIGHT GOLDEN COLUMN (38.2%): SACRED ORBIT + QUIET AUTONOMOUS AGENTS */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {deskMode === 'builder' || deskMode === 'backer' ? (
           <div className="sublime-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span className="sublime-eyebrow">YOUR ASSETS</span>
@@ -517,7 +599,7 @@ export function SublimeDesk({
                 Workbench <ArrowRight size={11} />
               </button>
             </div>
-            {assets.map((a) => (
+            {deskAssets.map((a) => (
               <button
                 key={a.id}
                 onClick={() => setSelectedAssetId(a.id)}
@@ -533,13 +615,43 @@ export function SublimeDesk({
               </button>
             ))}
           </div>
+          ) : (
+            /* What this actor is permitted to see, and what policy withheld */
+            <div className="sublime-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="sublime-eyebrow">YOUR SCOPE</span>
+                <span className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)' }}>{data.currentInstitution.code}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
+                <span style={{ color: 'var(--ink-secondary)' }}>Undertakings you can open</span>
+                <span className="mono" style={{ color: 'var(--ink-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                  {data.sovereigntyStats.visibleUndertakingCount} / {data.sovereigntyStats.totalNetworkUndertakings}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
+                <span style={{ color: 'var(--ink-secondary)' }}>Withheld by policy</span>
+                <span className="mono" style={{ color: 'var(--ep-federated)', fontVariantNumeric: 'tabular-nums' }}>
+                  {data.sovereigntyStats.redactedPrivateCount}
+                </span>
+              </div>
+              <div style={{ height: 4, borderRadius: 4, background: 'var(--border-subtle)', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    width: `${Math.round((data.sovereigntyStats.visibleUndertakingCount / Math.max(1, data.sovereigntyStats.totalNetworkUndertakings)) * 100)}%`,
+                    height: '100%',
+                    background: 'var(--gold)',
+                  }}
+                />
+              </div>
+            </div>
+          )}
 
           {/* QUIET AUTONOMOUS BACKGROUND AGENTS */}
           <div className="sublime-card" style={{ padding: '18px 20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 500 }}>
                 <span className="autopilot-dot" />
-                Agent activity
+                {deskMode === 'builder' || deskMode === 'backer' ? 'Agent activity' : 'Agents across the network'}
               </span>
               <span className="mono" style={{ fontSize: 10.5, color: 'var(--ep-verified)' }}>
                 ~{totalMinutesSaved}m saved
