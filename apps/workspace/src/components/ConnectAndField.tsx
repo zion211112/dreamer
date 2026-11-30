@@ -126,9 +126,8 @@ export function ConnectSurface({
             </div>
             <h1 className="constitutional-title">Proof-to-Capital Underwriting Rail</h1>
             <div style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>
-              Transforms verified purchase orders, validated BOMs, technical competency rosters, and KEBS/EAQA
-              certification into Ed25519-signed packets underwriteable by banks, SACCOs, and equipment lessors — zero
-              speculative tokens.
+              Verified purchase orders, BOMs and certification become signed packets banks can underwrite.
+              No speculative tokens.
             </div>
           </div>
           <EpistemicPill label="NON-SPECULATIVE SETTLEMENT" tone="verified" />

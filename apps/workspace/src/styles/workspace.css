@@ -3349,3 +3349,42 @@ h1 {
   display: inline-block;
   max-width: 100%;
 }
+
+/* ============================================================
+   FIX PASS 2 — native controls, tab strip, prose measure
+   ============================================================ */
+
+/* Native checkboxes rendered browser blue; they inherit ink now. */
+input[type='checkbox'],
+input[type='radio'],
+progress {
+  accent-color: var(--ink-primary);
+}
+
+/* The stage strip clipped its last pill with no affordance; let it wrap. */
+.wb-stage-tabs {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  min-width: 0;
+}
+
+/* Editorial measure: prose stops at a readable line length instead of
+   stretching across a 1400px canvas. */
+.sublime-sub,
+.constitutional-title + div,
+.section-head-title + p {
+  max-width: 68ch;
+}
+
+/* Verified actions were saturated green and read as a second primary.
+   Pastel fill keeps the semantics without competing for the eye. */
+.btn-verified {
+  background: var(--ep-verified-bg);
+  border-color: var(--ep-verified-border);
+  color: var(--ep-verified);
+}
+.btn-verified:hover {
+  background: var(--ep-verified-bg);
+  border-color: var(--ep-verified);
+  color: var(--ep-verified);
+}

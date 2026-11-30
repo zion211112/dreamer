@@ -542,6 +542,8 @@ export function App() {
             className="rail-icon-btn"
             onClick={() => setTheme((t) => (t === 'slate' ? 'mineral' : 'slate'))}
             title={`Switch to ${theme === 'slate' ? 'Daylight Mineral' : 'Signature Dark Instrument'}`}
+            aria-label={`Switch to ${theme === 'slate' ? 'Daylight Mineral' : 'Signature Dark Instrument'}`}
+            aria-pressed={theme === 'slate'}
           >
             {theme === 'slate' ? <Sun size={15} strokeWidth={1.6} /> : <Moon size={15} strokeWidth={1.6} />}
           </button>
