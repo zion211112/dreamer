@@ -2,85 +2,87 @@
    Phosphor icons (Bold weight) behind the names this app already uses, so the
    icon set can change without touching 16 component files. */
 import type { ComponentType, ReactNode } from 'react';
-import { PulseIcon as PhPulse } from '@phosphor-icons/react/dist/csr/Pulse';
-import { WarningCircleIcon as PhWarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle';
-import { WarningIcon as PhWarning } from '@phosphor-icons/react/dist/csr/Warning';
-import { ArrowRightIcon as PhArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight';
-import { ArrowUpRightIcon as PhArrowUpRight } from '@phosphor-icons/react/dist/csr/ArrowUpRight';
-import { BookOpenIcon as PhBookOpen } from '@phosphor-icons/react/dist/csr/BookOpen';
-import { BriefcaseIcon as PhBriefcase } from '@phosphor-icons/react/dist/csr/Briefcase';
-import { BuildingsIcon as PhBuildings } from '@phosphor-icons/react/dist/csr/Buildings';
-import { CheckIcon as PhCheck } from '@phosphor-icons/react/dist/csr/Check';
-import { CheckCircleIcon as PhCheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle';
-import { CaretRightIcon as PhCaretRight } from '@phosphor-icons/react/dist/csr/CaretRight';
-import { DotOutlineIcon as PhDotOutline } from '@phosphor-icons/react/dist/csr/DotOutline';
-import { ClockIcon as PhClock } from '@phosphor-icons/react/dist/csr/Clock';
-import { CloudSlashIcon as PhCloudSlash } from '@phosphor-icons/react/dist/csr/CloudSlash';
-import { CoinsIcon as PhCoins } from '@phosphor-icons/react/dist/csr/Coins';
-import { ColumnsIcon as PhColumns } from '@phosphor-icons/react/dist/csr/Columns';
-import { CommandIcon as PhCommand } from '@phosphor-icons/react/dist/csr/Command';
-import { CompassIcon as PhCompass } from '@phosphor-icons/react/dist/csr/Compass';
-import { CpuIcon as PhCpu } from '@phosphor-icons/react/dist/csr/Cpu';
-import { DatabaseIcon as PhDatabase } from '@phosphor-icons/react/dist/csr/Database';
-import { DownloadIcon as PhDownload } from '@phosphor-icons/react/dist/csr/Download';
-import { ArrowSquareOutIcon as PhArrowSquareOut } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
-import { FactoryIcon as PhFactory } from '@phosphor-icons/react/dist/csr/Factory';
-import { FileTextIcon as PhFileText } from '@phosphor-icons/react/dist/csr/FileText';
-import { FilesIcon as PhFiles } from '@phosphor-icons/react/dist/csr/Files';
-import { FileArrowUpIcon as PhFileArrowUp } from '@phosphor-icons/react/dist/csr/FileArrowUp';
-import { FingerprintIcon as PhFingerprint } from '@phosphor-icons/react/dist/csr/Fingerprint';
-import { FlaskIcon as PhFlask } from '@phosphor-icons/react/dist/csr/Flask';
-import { GitBranchIcon as PhGitBranch } from '@phosphor-icons/react/dist/csr/GitBranch';
-import { GitCommitIcon as PhGitCommit } from '@phosphor-icons/react/dist/csr/GitCommit';
-import { GitForkIcon as PhGitFork } from '@phosphor-icons/react/dist/csr/GitFork';
-import { GlobeIcon as PhGlobe } from '@phosphor-icons/react/dist/csr/Globe';
-import { GraduationCapIcon as PhGraduationCap } from '@phosphor-icons/react/dist/csr/GraduationCap';
-import { DotsSixVerticalIcon as PhDotsSixVertical } from '@phosphor-icons/react/dist/csr/DotsSixVertical';
-import { HandshakeIcon as PhHandshake } from '@phosphor-icons/react/dist/csr/Handshake';
-import { HeartIcon as PhHeart } from '@phosphor-icons/react/dist/csr/Heart';
-import { KeyIcon as PhKey } from '@phosphor-icons/react/dist/csr/Key';
-import { StackIcon as PhStack } from '@phosphor-icons/react/dist/csr/Stack';
-import { SquaresFourIcon as PhSquaresFour } from '@phosphor-icons/react/dist/csr/SquaresFour';
-import { ListIcon as PhList } from '@phosphor-icons/react/dist/csr/List';
-import { LockIcon as PhLock } from '@phosphor-icons/react/dist/csr/Lock';
-import { LockKeyIcon as PhLockKey } from '@phosphor-icons/react/dist/csr/LockKey';
-import { ArrowsOutIcon as PhArrowsOut } from '@phosphor-icons/react/dist/csr/ArrowsOut';
-import { ChatCircleTextIcon as PhChatCircleText } from '@phosphor-icons/react/dist/csr/ChatCircleText';
-import { MinusIcon as PhMinus } from '@phosphor-icons/react/dist/csr/Minus';
-import { MoonIcon as PhMoon } from '@phosphor-icons/react/dist/csr/Moon';
-import { ShareNetworkIcon as PhShareNetwork } from '@phosphor-icons/react/dist/csr/ShareNetwork';
-import { SidebarSimpleIcon as PhSidebarSimple } from '@phosphor-icons/react/dist/csr/SidebarSimple';
-import { PlayIcon as PhPlay } from '@phosphor-icons/react/dist/csr/Play';
-import { PlusIcon as PhPlus } from '@phosphor-icons/react/dist/csr/Plus';
-import { PlusCircleIcon as PhPlusCircle } from '@phosphor-icons/react/dist/csr/PlusCircle';
-import { BroadcastIcon as PhBroadcast } from '@phosphor-icons/react/dist/csr/Broadcast';
-import { ArrowsClockwiseIcon as PhArrowsClockwise } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
-import { RocketLaunchIcon as PhRocketLaunch } from '@phosphor-icons/react/dist/csr/RocketLaunch';
-import { FloppyDiskIcon as PhFloppyDisk } from '@phosphor-icons/react/dist/csr/FloppyDisk';
-import { ScalesIcon as PhScales } from '@phosphor-icons/react/dist/csr/Scales';
-import { MagnifyingGlassIcon as PhMagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
-import { PaperPlaneTiltIcon as PhPaperPlaneTilt } from '@phosphor-icons/react/dist/csr/PaperPlaneTilt';
-import { ShieldIcon as PhShield } from '@phosphor-icons/react/dist/csr/Shield';
-import { ShieldWarningIcon as PhShieldWarning } from '@phosphor-icons/react/dist/csr/ShieldWarning';
-import { ShieldCheckIcon as PhShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck';
-import { SlidersHorizontalIcon as PhSlidersHorizontal } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
-import { DeviceMobileIcon as PhDeviceMobile } from '@phosphor-icons/react/dist/csr/DeviceMobile';
-import { SparkleIcon as PhSparkle } from '@phosphor-icons/react/dist/csr/Sparkle';
-import { StarIcon as PhStar } from '@phosphor-icons/react/dist/csr/Star';
-import { SunIcon as PhSun } from '@phosphor-icons/react/dist/csr/Sun';
-import { TableIcon as PhTable } from '@phosphor-icons/react/dist/csr/Table';
-import { TrashIcon as PhTrash } from '@phosphor-icons/react/dist/csr/Trash';
-import { UserCheckIcon as PhUserCheck } from '@phosphor-icons/react/dist/csr/UserCheck';
-import { UserPlusIcon as PhUserPlus } from '@phosphor-icons/react/dist/csr/UserPlus';
-import { UserCircleCheckIcon as PhUserCircleCheck } from '@phosphor-icons/react/dist/csr/UserCircleCheck';
-import { UsersIcon as PhUsers } from '@phosphor-icons/react/dist/csr/Users';
-import { WalletIcon as PhWallet } from '@phosphor-icons/react/dist/csr/Wallet';
-import { WifiHighIcon as PhWifiHigh } from '@phosphor-icons/react/dist/csr/WifiHigh';
-import { WifiSlashIcon as PhWifiSlash } from '@phosphor-icons/react/dist/csr/WifiSlash';
-import { FlowArrowIcon as PhFlowArrow } from '@phosphor-icons/react/dist/csr/FlowArrow';
-import { WrenchIcon as PhWrench } from '@phosphor-icons/react/dist/csr/Wrench';
-import { XIcon as PhX } from '@phosphor-icons/react/dist/csr/X';
-import { XCircleIcon as PhXCircle } from '@phosphor-icons/react/dist/csr/XCircle';
+import {
+  Pulse as PhPulse,
+  WarningCircle as PhWarningCircle,
+  Warning as PhWarning,
+  ArrowRight as PhArrowRight,
+  ArrowUpRight as PhArrowUpRight,
+  BookOpen as PhBookOpen,
+  Briefcase as PhBriefcase,
+  Buildings as PhBuildings,
+  Check as PhCheck,
+  CheckCircle as PhCheckCircle,
+  CaretRight as PhCaretRight,
+  DotOutline as PhDotOutline,
+  Clock as PhClock,
+  CloudSlash as PhCloudSlash,
+  Coins as PhCoins,
+  Columns as PhColumns,
+  Command as PhCommand,
+  Compass as PhCompass,
+  Cpu as PhCpu,
+  Database as PhDatabase,
+  Download as PhDownload,
+  ArrowSquareOut as PhArrowSquareOut,
+  Factory as PhFactory,
+  FileText as PhFileText,
+  Files as PhFiles,
+  FileArrowUp as PhFileArrowUp,
+  Fingerprint as PhFingerprint,
+  Flask as PhFlask,
+  GitBranch as PhGitBranch,
+  GitCommit as PhGitCommit,
+  GitFork as PhGitFork,
+  Globe as PhGlobe,
+  GraduationCap as PhGraduationCap,
+  DotsSixVertical as PhDotsSixVertical,
+  Handshake as PhHandshake,
+  Heart as PhHeart,
+  Key as PhKey,
+  Stack as PhStack,
+  SquaresFour as PhSquaresFour,
+  List as PhList,
+  Lock as PhLock,
+  LockKey as PhLockKey,
+  ArrowsOut as PhArrowsOut,
+  ChatCircleText as PhChatCircleText,
+  Minus as PhMinus,
+  Moon as PhMoon,
+  ShareNetwork as PhShareNetwork,
+  SidebarSimple as PhSidebarSimple,
+  Play as PhPlay,
+  Plus as PhPlus,
+  PlusCircle as PhPlusCircle,
+  Broadcast as PhBroadcast,
+  ArrowsClockwise as PhArrowsClockwise,
+  RocketLaunch as PhRocketLaunch,
+  FloppyDisk as PhFloppyDisk,
+  Scales as PhScales,
+  MagnifyingGlass as PhMagnifyingGlass,
+  PaperPlaneTilt as PhPaperPlaneTilt,
+  Shield as PhShield,
+  ShieldWarning as PhShieldWarning,
+  ShieldCheck as PhShieldCheck,
+  SlidersHorizontal as PhSlidersHorizontal,
+  DeviceMobile as PhDeviceMobile,
+  Sparkle as PhSparkle,
+  Star as PhStar,
+  Sun as PhSun,
+  Table as PhTable,
+  Trash as PhTrash,
+  UserCheck as PhUserCheck,
+  UserPlus as PhUserPlus,
+  UserCircleCheck as PhUserCircleCheck,
+  Users as PhUsers,
+  Wallet as PhWallet,
+  WifiHigh as PhWifiHigh,
+  WifiSlash as PhWifiSlash,
+  FlowArrow as PhFlowArrow,
+  Wrench as PhWrench,
+  X as PhX,
+  XCircle as PhXCircle,
+} from '@phosphor-icons/react';
 
 export type IconWeight = 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
 
