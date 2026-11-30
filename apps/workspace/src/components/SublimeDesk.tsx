@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -11,7 +11,7 @@ import {
   Sparkles,
   Users,
   Wallet,
-} from 'lucide-react';
+} from './icons';
 import type { BootstrapPayload, BuilderAsset } from '../../shared/types';
 import { formatKes } from './EpistemicUI';
 
@@ -291,7 +291,7 @@ export function SublimeDesk({
               min={5000}
               step={5000}
               value={customDeposit}
-              onChange={(e) => setCustomDeposit(e.target.value)}
+              onChange={(e) => setCustomDeposit(e.currentTarget.value)}
             />
             <button
               className="btn-sublime-sage"
@@ -344,8 +344,8 @@ export function SublimeDesk({
               <div
                 style={{
                   padding: 16,
-                  borderRadius: 14,
-                  background: 'rgba(0, 0, 0, 0.2)',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--bg-recessed)',
                   border: '1px solid var(--border-hairline)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -360,7 +360,7 @@ export function SublimeDesk({
                     className="sublime-input"
                     style={{ flex: '1 1 260px' }}
                     value={commitMsg}
-                    onChange={(e) => setCommitMsg(e.target.value)}
+                    onChange={(e) => setCommitMsg(e.currentTarget.value)}
                     placeholder="What did you ship?"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleQuickCommit();
@@ -370,7 +370,7 @@ export function SublimeDesk({
                     className="sublime-input mono"
                     style={{ width: 126, padding: '11px 10px', fontSize: 12 }}
                     value={mintAmount}
-                    onChange={(e) => setMintAmount(Number(e.target.value))}
+                    onChange={(e) => setMintAmount(Number(e.currentTarget.value))}
                     title="Units to mint on commit"
                   >
                     <option value={25}>+25 units</option>
@@ -486,7 +486,7 @@ export function SublimeDesk({
                       style={{
                         padding: '15px 16px',
                         borderRadius: 12,
-                        background: 'rgba(0, 0, 0, 0.18)',
+                        background: 'var(--bg-recessed)',
                         border:
                           asset.id === selectedAssetId
                             ? '1px solid var(--gold-border)'
@@ -548,7 +548,7 @@ export function SublimeDesk({
                   className="sublime-input"
                   style={{ width: 165, padding: '6px 10px', fontSize: 12 }}
                   value={ideaCommunity}
-                  onChange={(e) => setIdeaCommunity(e.target.value as any)}
+                  onChange={(e) => setIdeaCommunity(e.currentTarget.value as any)}
                 >
                   <option value="Sociology">Sociology Commons</option>
                   <option value="Builders">Builders Studio</option>
@@ -560,14 +560,14 @@ export function SublimeDesk({
                 className="sublime-input"
                 style={{ marginBottom: 10 }}
                 value={ideaTitle}
-                onChange={(e) => setIdeaTitle(e.target.value)}
+                onChange={(e) => setIdeaTitle(e.currentTarget.value)}
                 placeholder="Headline"
               />
               <textarea
                 className="sublime-input"
                 style={{ minHeight: 74, resize: 'vertical', marginBottom: 12 }}
                 value={ideaBody}
-                onChange={(e) => setIdeaBody(e.target.value)}
+                onChange={(e) => setIdeaBody(e.currentTarget.value)}
                 placeholder="Describe what you're exploring or what kind of collaborator would make it shine…"
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
@@ -575,7 +575,7 @@ export function SublimeDesk({
                   <input
                     type="checkbox"
                     checked={seekingCollab}
-                    onChange={(e) => setSeekingCollab(e.target.checked)}
+                    onChange={(e) => setSeekingCollab(e.currentTarget.checked)}
                   />
                   Open to collaborators
                 </label>
@@ -610,7 +610,7 @@ export function SublimeDesk({
               <button
                 key={a.id}
                 onClick={() => setSelectedAssetId(a.id)}
-                style={{ display: 'flex', flexDirection: 'column', gap: 7, textAlign: 'left', background: 'rgba(0,0,0,0.16)', border: a.id === activeAsset?.id ? '1px solid var(--gold-border)' : '1px solid var(--border-subtle)', borderRadius: 12, padding: '11px 13px', color: 'inherit', cursor: 'pointer' }}
+                style={{ display: 'flex', flexDirection: 'column', gap: 7, textAlign: 'left', background: 'var(--bg-surface)', border: a.id === activeAsset?.id ? '1px solid var(--border-strong)' : '1px solid var(--border-hairline)', borderRadius: 'var(--radius-md)', padding: '12px 14px', color: 'inherit', cursor: 'pointer' }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
                   <span>{a.name}</span>
@@ -715,7 +715,7 @@ export function SublimeDesk({
               style={{
                 padding: '13px 14px',
                 borderRadius: 12,
-                background: 'rgba(0,0,0,0.16)',
+                background: 'var(--bg-recessed)',
                 border: '1px solid var(--border-subtle)',
               }}
             >
@@ -764,7 +764,7 @@ export function SublimeDesk({
               style={{
                 padding: '13px 14px',
                 borderRadius: 12,
-                background: 'rgba(0,0,0,0.16)',
+                background: 'var(--bg-recessed)',
                 border: '1px solid var(--border-subtle)',
               }}
             >
@@ -812,7 +812,7 @@ export function SublimeDesk({
                 style={{
                   padding: '12px 14px',
                   borderRadius: 12,
-                  background: 'rgba(0,0,0,0.16)',
+                  background: 'var(--bg-recessed)',
                   border: '1px solid var(--border-subtle)',
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -837,7 +837,7 @@ export function SublimeDesk({
                 style={{
                   padding: '13px 14px',
                   borderRadius: 12,
-                  background: 'rgba(0,0,0,0.16)',
+                  background: 'var(--bg-recessed)',
                   border: '1px solid var(--border-subtle)',
                   cursor: 'pointer',
                 }}

@@ -1,77 +1,33 @@
 # APT-LABS (dreamer)
 
-APT-LABS makes fragmented productive capacity visible, connectable, governable,
-locally retained, and cumulative.
+Makes fragmented productive capacity visible, connectable, governable, locally retained, and
+cumulative.
 
-The application is a standalone, zoneless Angular workspace with six primary
-contexts: Home, Commons, Network, Workbench, Records, and Intelligence. Value,
-Ontology, and Sovereignty remain accessible as secondary pages.
+## Stack (B19)
 
-## Stack
-
-- Angular 22.3 + strict TypeScript
-- Angular CLI build and unit-test runners
-- Playwright route smoke tests
-- Browser-local demo; Supabase fallback when configured
+- **Client:** React 19 + TypeScript + Vite 6, in `apps/workspace/src/`
+- **Styling:** Tailwind v4 utility layer over `src/styles/tokens.css` (design tokens are authoritative)
+- **API:** Express 5 in `apps/workspace/server/`, shared contracts in `apps/workspace/shared/types.ts`
+- **Data:** SQLite prototype kernel. B12 (Better Auth + PostgreSQL/Drizzle) is **not** implemented.
+- **Test:** Vitest. Playwright is not wired.
 
 ## Commands
 
 ```sh
-npm ci
-npm start
-npm run build
-npm test
-npm run test:e2e:chromium
+npm install          # once, at the repo root
+npm run dev          # API (3000) + client (5173)
+npm run build        # client bundle
+npm run build:api    # tsc --noEmit
+npm test             # vitest
+npm run test:server  # SQLite kernel contracts
+npm run graph:build  # refresh the Graphify code graph (MCP reads graphify-out/graph.json)
 ```
 
-## Routes
+## Orientation
 
-| Route | Context |
-|-------|---------|
-| `/landing` | Public landing |
-| `/sign-in`, `/sign-up` | Demo auth |
-| `/workspace` | Home |
-| `/workspace/commons` | Commons |
-| `/workspace/network` | Network directory |
-| `/workspace/network/people` | People |
-| `/workspace/network/institutions` | Institutions |
-| `/workspace/network/capabilities` | Capability claims |
-| `/workspace/workbench`, `/workspace/workbench/:pilot` | Workbench |
-| `/workspace/value` | Value (secondary) |
-| `/workspace/records`, `/workspace/records/{canon,annals,roll}` | Records |
-| `/workspace/intelligence` | Intelligence |
-| `/workspace/ontology` | Ontology (secondary) |
-| `/workspace/sovereignty` | Sovereignty (secondary) |
-| `/benben-os` | Benben School Console |
+`AGENTS.md` is the single source of truth for agents. Design intent lives in
+`docs/design/charter.md` and `docs/ontology.md`; binding decisions are ADRs in `docs/decisions/`
+(current: B19 client stack, B18 task-first navigation, B12 identity infrastructure).
 
-Unknown routes render an explicit not-found page.
-
-## Benben School Console
-
-`/benben-os` is a standalone, multi-tenant CBC school console: learners, guardians,
-enrolment, attendance, assessments with auto-marking, confirmed marks, term reports and
-report cards, fee structures, invoices, payments, staff roles and teaching assignments.
-Every record is scoped by `school_id`; a member only sees the school they belong to.
-
-- UI: lazy Angular routes in `src/app/features/benben-os/`, one design layer in
-  `benben-os.css`, responsive down to a 390px phone and print-ready report cards.
-- API: Express router in `src/server/benbenos/`, mounted at `/api/benbenos` beside
-  Better Auth. Marking, permissions, money, CBC levels and report rules are pure
-  functions in `libs/benbenos/` shared by server and UI.
-- Data: `src/server/db/migrations/0004_benbenos_school_management.sql`; all tables are
-  prefixed `bb_` and can live in the main APT-LABS database or a separate one.
-- Demo: seed with `BENBENOS_DATABASE_URL=... npx tsx scripts/seed-benbenos.ts`, then
-  sign in as the invited principal (`principal@benben.demo`; the invite is claimed on
-  first sign-in). The seed refuses to run when the demo school already exists.
-- Tests: `npm test`, `npx vitest run libs/benbenos`, and
-  `BENBENOS_TEST_DATABASE_URL=... npx vitest run tests/benbenos.api.spec.ts`. The API
-  spec truncates `bb_%` tables, so point it at a dedicated test database.
-
-## Documentation
-
-- `AGENTS.md` — repository guardrails and current stack map
-- `QUICKSTART.md` — development tools and setup
-- `docs/architecture.md` — current technical architecture
-- `docs/domain-model.md` — six-structure domain model
-- `docs/decisions/` — accepted architectural decisions
-- `docs/design/charter.md` — constitution and design principles
+This is a prototype: seeded demo records and browser-supplied actor identity are **not**
+authentication or tenant isolation.

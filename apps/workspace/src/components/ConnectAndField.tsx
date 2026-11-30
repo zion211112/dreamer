@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,7 +14,7 @@ import {
   Wifi,
   WifiOff,
   XCircle,
-} from 'lucide-react';
+} from './icons';
 import type {
   BootstrapPayload,
   VerifiableEvidenceBundle,
@@ -177,7 +177,7 @@ export function ConnectSurface({
               <label className="field-label" style={{ display: 'block', marginBottom: 4 }}>
                 PRODUCTION CELL
               </label>
-              <select className="input" value={capCellId} onChange={(e) => setCapCellId(e.target.value)}>
+              <select className="input" value={capCellId} onChange={(e) => setCapCellId(e.currentTarget.value)}>
                 {data.ppe.cells.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.code} — {c.name} ({formatKes(c.confirmedPoValueKes)} PO)
@@ -192,7 +192,7 @@ export function ConnectSurface({
               <select
                 className="input"
                 value={capFacility}
-                onChange={(e) => setCapFacility(e.target.value as any)}
+                onChange={(e) => setCapFacility(e.currentTarget.value as any)}
               >
                 <option value="po_financing">Purchase Order Financing</option>
                 <option value="equipment_lease">Equipment Lease Facility</option>
@@ -206,7 +206,7 @@ export function ConnectSurface({
               <input
                 className="input"
                 value={capLender}
-                onChange={(e) => setCapLender(e.target.value)}
+                onChange={(e) => setCapLender(e.currentTarget.value)}
               />
             </div>
             <button className="btn btn-verified" disabled={issuingCap} onClick={handleIssuePacket}>
@@ -827,7 +827,7 @@ export function ConnectSurface({
               className="textarea mono"
               style={{ minHeight: 340, fontSize: 11 }}
               value={vcJson}
-              onChange={(e) => setVcJson(e.target.value)}
+              onChange={(e) => setVcJson(e.currentTarget.value)}
               placeholder="Click a Claim button above to export its real Ed25519-signed W3C Verifiable Credential 2.0 bundle, or paste any JSON-LD bundle here..."
             />
           </div>
@@ -1058,7 +1058,7 @@ export function FieldModeSurface({
           <div className="section-body">
             <div className="field-group">
               <label className="field-label">Assigned Undertaking</label>
-              <select className="select" value={undertakingId} onChange={(e) => setUndertakingId(e.target.value)}>
+              <select className="select" value={undertakingId} onChange={(e) => setUndertakingId(e.currentTarget.value)}>
                 {data.undertakings.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.code} — {u.title}
@@ -1069,7 +1069,7 @@ export function FieldModeSurface({
             <div className="split-grid">
               <div className="field-group">
                 <label className="field-label">Activity Kind</label>
-                <select className="select" value={activityType} onChange={(e) => setActivityType(e.target.value)}>
+                <select className="select" value={activityType} onChange={(e) => setActivityType(e.currentTarget.value)}>
                   <option value="field_log">Field Progress Log</option>
                   <option value="inspection">Site Inspection Checklist</option>
                   <option value="defect">Defect / Incident Report</option>
@@ -1078,31 +1078,31 @@ export function FieldModeSurface({
               </div>
               <div className="field-group">
                 <label className="field-label">GPS Coordinates</label>
-                <input className="input mono" value={coords} onChange={(e) => setCoords(e.target.value)} />
+                <input className="input mono" value={coords} onChange={(e) => setCoords(e.currentTarget.value)} />
               </div>
             </div>
             <div className="field-group">
               <label className="field-label">Work Package / Task Title</label>
-              <input className="input" value={workTitle} onChange={(e) => setWorkTitle(e.target.value)} />
+              <input className="input" value={workTitle} onChange={(e) => setWorkTitle(e.currentTarget.value)} />
             </div>
             <div className="field-group">
               <label className="field-label">Field Observation / Materials Consumed</label>
               <textarea
                 className="textarea"
                 value={summary}
-                onChange={(e) => setSummary(e.target.value)}
+                onChange={(e) => setSummary(e.currentTarget.value)}
                 placeholder="Record exact work performed, materials received, or defect measurements..."
               />
             </div>
             <div className="field-group">
               <label className="field-label">Photo / Document Evidence Caption (Hashed SHA-256 on Device)</label>
-              <input className="input" value={photoCaption} onChange={(e) => setPhotoCaption(e.target.value)} />
+              <input className="input" value={photoCaption} onChange={(e) => setPhotoCaption(e.currentTarget.value)} />
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 12, color: 'var(--ink-secondary)' }}>
               <input
                 type="checkbox"
                 checked={simulateConflict}
-                onChange={(e) => setSimulateConflict(e.target.checked)}
+                onChange={(e) => setSimulateConflict(e.currentTarget.checked)}
               />
               Simulate concurrent Coordinator desk edit (triggers explicit Conflict Resolution Queue on sync)
             </label>

@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CircleDot, FileUp, LockKeyhole, ShieldCheck, UserRoundCheck } from 'lucide-react';
+import { ArrowRight, Check, CircleDot, FileUp, LockKeyhole, ShieldCheck, UserRoundCheck } from './icons';
 import '../styles/benbenos-pilot.css';
 
 type PilotMode = 'commons' | 'workbench';

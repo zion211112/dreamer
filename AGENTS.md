@@ -12,7 +12,8 @@ those before treating anything this file implies as a constraint.
 
 ## Stack
 
-**Current runnable workspace (verified 2026-11-30):** React 18 + Vite 6 + TypeScript client in
+**Current runnable workspace (verified 2026-11-30):** React 19 + Vite 6
++ TypeScript + Tailwind v4 utility layer, client in
 `apps/workspace/`, Express 5 API, and a SQLite prototype kernel. Root scripts delegate build/test
 commands to this workspace. Better Auth, PostgreSQL/Drizzle dependencies and B12 decisions exist,
 but do not infer that runtime integration, tenant isolation, or production operations are complete.
@@ -188,8 +189,8 @@ merged truth. Graphify is a navigator, not proof: inspect exact source/tests bef
 graphify . --code-only --no-cluster --max-workers 4
 graphify merge-graphs graphify-out/graph.json   C:/Users/zION/Documents/dreamer.worktrees/approved/graphify-out/graph.json   C:/Users/zION/AppData/Local/Temp/aptshell/aptlabs-main-snapshot/graphify-out/graph.json   --out graphify-out/aptlabs-all-branches.json
 
-graphify query "narrow structural question" --graph graphify-out/aptlabs-all-branches.json
-graphify explain "ExactSymbol" --graph graphify-out/graph.json
+graphify query "narrow structural question" --graph graphify-out/graph.json
+npm run graph:update   # after edits/deletions: incremental refresh, no LLM; the graphify MCP reads graphify-out/graph.json
 graphify path "SourceSymbol" "TargetSymbol" --graph graphify-out/graph.json
 ```
 

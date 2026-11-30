@@ -72,8 +72,11 @@ textarea:focus-visible {
 
 .shell {
   display: flex;
+  /* 100dvh tracks the real visual viewport (mobile browser chrome); 100vh is the fallback. */
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
+  max-width: 100%;
   overflow: hidden;
   background: var(--bg-canvas);
 }
@@ -545,6 +548,9 @@ textarea:focus-visible {
 .canvas-pane {
   flex: 1;
   min-width: 0;
+  /* min-height:0 lets the pane shrink below its content and scroll internally
+     instead of stretching the shell past the viewport (classic flex overflow). */
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -651,7 +657,9 @@ textarea:focus-visible {
 
 .canvas-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 26px 32px 64px;
 }
 
@@ -2637,7 +2645,7 @@ textarea:focus-visible {
   padding: 14px 16px;
   border-radius: 8px;
   border: 1px solid rgba(126, 166, 134, 0.35);
-  background: linear-gradient(135deg, rgba(126, 166, 134, 0.08), rgba(24, 28, 26, 0.65));
+  background: var(--bg-recessed);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2722,16 +2730,16 @@ textarea:focus-visible {
    Quiet power · Effortless 1-tap human flows · Silent autonomous background AI
    ============================================================================ */
 
+/* No decorative gradients: the canvas is paper, structure comes from hairlines. */
 [data-theme='slate'] .canvas-pane {
-  background:
-    radial-gradient(900px 520px at 14% -8%, rgba(216, 184, 118, 0.055), transparent 62%),
-    radial-gradient(760px 460px at 92% 108%, rgba(121, 188, 155, 0.048), transparent 60%),
-    var(--bg-canvas);
+  background: var(--bg-canvas);
 }
 
 .sublime-shell-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 34px 42px 56px;
   max-width: 1320px;
   width: 100%;
@@ -2775,10 +2783,10 @@ textarea:focus-visible {
 }
 
 .sublime-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.024), rgba(255, 255, 255, 0.008)), var(--bg-panel);
+  background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
-  border-radius: 16px;
-  padding: 24px 26px;
+  border-radius: var(--radius-lg);
+  padding: 26px 28px;
   box-shadow: var(--shadow-luxury);
   transition: border-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
 }
@@ -2791,17 +2799,20 @@ textarea:focus-visible {
   border-color: var(--border-strong);
 }
 
+/* Emphasis comes from a 2px value rule, not a tinted wash. */
 .sublime-card-gold {
-  border-color: rgba(216, 184, 118, 0.24);
-  background:
-    radial-gradient(480px 220px at 100% 0%, rgba(216, 184, 118, 0.065), transparent 70%),
-    var(--bg-panel);
+  position: relative;
+  border-color: var(--border-hairline);
+  background: var(--bg-surface);
+  overflow: hidden;
 }
 
-[data-theme='mineral'] .sublime-card-gold {
-  background:
-    radial-gradient(480px 220px at 100% 0%, rgba(154, 116, 43, 0.06), transparent 70%),
-    var(--bg-surface);
+.sublime-card-gold::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: var(--gold);
 }
 
 .sublime-eyebrow {
@@ -2827,21 +2838,24 @@ textarea:focus-visible {
   justify-content: center;
   gap: 7px;
   padding: 10px 18px;
-  border-radius: 999px;
-  border: 1px solid var(--gold-border);
-  background: linear-gradient(135deg, rgba(216, 184, 118, 0.22), rgba(216, 184, 118, 0.09));
-  color: var(--ink-primary);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
   font-size: 13px;
   font-weight: 500;
+  letter-spacing: -0.01em;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background var(--transition-fast), transform var(--transition-fast);
   white-space: nowrap;
 }
 
 .btn-sublime-gold:hover:not(:disabled) {
-  background: linear-gradient(135deg, rgba(216, 184, 118, 0.32), rgba(216, 184, 118, 0.16));
-  border-color: var(--gold);
-  transform: translateY(-1px);
+  background: #333333;
+}
+
+.btn-sublime-gold:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn-sublime-gold:disabled {
@@ -2855,9 +2869,9 @@ textarea:focus-visible {
   justify-content: center;
   gap: 7px;
   padding: 10px 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--ep-verified-border);
-  background: linear-gradient(135deg, rgba(121, 188, 155, 0.22), rgba(121, 188, 155, 0.09));
+  background: var(--ep-verified-bg);
   color: var(--ink-primary);
   font-size: 13px;
   font-weight: 500;
@@ -2867,7 +2881,7 @@ textarea:focus-visible {
 }
 
 .btn-sublime-sage:hover:not(:disabled) {
-  background: linear-gradient(135deg, rgba(121, 188, 155, 0.32), rgba(121, 188, 155, 0.16));
+  background: var(--ep-verified-bg);
   border-color: var(--ep-verified);
   transform: translateY(-1px);
 }
@@ -2878,7 +2892,7 @@ textarea:focus-visible {
   justify-content: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-hairline);
   background: transparent;
   color: var(--ink-secondary);
@@ -2900,7 +2914,7 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--bg-panel);
   border: 1px solid var(--border-hairline);
   gap: 2px;
@@ -2911,7 +2925,7 @@ textarea:focus-visible {
   align-items: center;
   gap: 6px;
   padding: 5px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   border: none;
   background: transparent;
   color: var(--ink-secondary);
@@ -2988,7 +3002,7 @@ textarea:focus-visible {
 .sublime-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--ep-verified), var(--gold));
+  background: var(--ep-verified);
   transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -3158,4 +3172,24 @@ textarea:focus-visible {
 @media (max-width: 480px) {
   .sublime-stat-val { font-size: 19px; white-space: nowrap; }
   .sublime-chip { white-space: nowrap; }
+}
+
+/* ---------- Editorial type discipline ----------
+   One tracking rule for display, one for body, one for mono meta.
+   Display tightens (-0.022em); body stays calm; mono meta opens up for scanning. */
+body {
+  letter-spacing: -0.006em;
+  line-height: 1.55;
+}
+
+.sublime-display,
+.pane-title,
+h1,
+h2 {
+  letter-spacing: -0.022em;
+  line-height: 1.12;
+}
+
+.mono {
+  letter-spacing: 0.02em;
 }

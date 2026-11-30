@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -12,7 +12,7 @@ import {
   UserPlus,
   Users,
   Wrench,
-} from 'lucide-react';
+} from './icons';
 import type {
   Actor,
   BootstrapPayload,
@@ -593,7 +593,7 @@ export function NetworkModule({
                 className="input"
                 style={{ width: 240, padding: '5px 9px', fontSize: 12 }}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => setQuery(e.currentTarget.value)}
                 placeholder="Search people, crews, assets, capabilities…"
               />
             </div>
@@ -616,7 +616,7 @@ export function NetworkModule({
                   <select
                     className="select"
                     value={capabilityFilter}
-                    onChange={(e) => setCapabilityFilter(e.target.value)}
+                    onChange={(e) => setCapabilityFilter(e.currentTarget.value)}
                   >
                     <option value="">Any capability</option>
                     <option value="heavy_lift">heavy_lift</option>
@@ -631,7 +631,7 @@ export function NetworkModule({
                     className="input mono"
                     type="date"
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    onChange={(e) => setStartDate(e.currentTarget.value)}
                   />
                 </div>
                 <div className="field-group" style={{ marginBottom: 0 }}>
@@ -640,7 +640,7 @@ export function NetworkModule({
                     className="input mono"
                     type="date"
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    onChange={(e) => setEndDate(e.currentTarget.value)}
                   />
                 </div>
                 <button className="btn btn-authority" onClick={runReadiness}>

@@ -1,5 +1,4 @@
-import React from 'react';
-import { Lock, Globe, Shield, Users, Fingerprint } from 'lucide-react';
+import { Lock, Globe, Shield, Users, Fingerprint } from './icons';
 import type {
   AssuranceState,
   ExecutionState,

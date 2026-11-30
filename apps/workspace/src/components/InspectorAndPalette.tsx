@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Command,
@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   UserCheck,
   X,
-} from 'lucide-react';
+} from './icons';
 import type {
   BootstrapPayload,
   CommandGate,
@@ -318,7 +318,7 @@ export function CommandPalette({
             className="palette-input"
             value={query}
             onChange={(e) => {
-              setQuery(e.target.value);
+              setQuery(e.currentTarget.value);
               setSelectedIdx(0);
             }}
             onKeyDown={(e) => {

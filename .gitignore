@@ -51,3 +51,12 @@ dist-preact/
 # local runtime artifacts (workspace kernel db, curl cookie jars)
 /data/
 cookies.txt
+
+# Agent skill junctions (canonical tree is .agents/skills)
+/.claude/skills/
+/.github/skills/
+/.kilo/skills/
+
+# local build temp (Windows esbuild needs a writable TEMP)
+/.tmp-build/
+/apps/workspace/.tmp-build/

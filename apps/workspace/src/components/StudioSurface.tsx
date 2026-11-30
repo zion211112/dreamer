@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Cpu,
@@ -10,7 +10,7 @@ import {
   Shield,
   Sliders,
   XCircle,
-} from 'lucide-react';
+} from './icons';
 import type { BootstrapPayload, WorkflowDefinition, WorkflowStageDef } from '../../shared/types';
 import { api } from '../api';
 import { EpistemicPill } from './EpistemicUI';
@@ -260,7 +260,7 @@ export function StudioSurface({
                           className="input mono"
                           style={{ width: 70, padding: '4px 6px' }}
                           value={s.minEvidenceArtifacts}
-                          onChange={(e) => updateStage(idx, { minEvidenceArtifacts: Number(e.target.value) })}
+                          onChange={(e) => updateStage(idx, { minEvidenceArtifacts: Number(e.currentTarget.value) })}
                         />
                       </td>
                       <td>
@@ -271,7 +271,7 @@ export function StudioSurface({
                           className="input mono"
                           style={{ width: 78, padding: '4px 6px' }}
                           value={s.slaHours}
-                          onChange={(e) => updateStage(idx, { slaHours: Number(e.target.value) })}
+                          onChange={(e) => updateStage(idx, { slaHours: Number(e.currentTarget.value) })}
                         />
                       </td>
                       <td>
@@ -279,7 +279,7 @@ export function StudioSurface({
                           <input
                             type="checkbox"
                             checked={s.enforceSeparationOfDuties}
-                            onChange={(e) => updateStage(idx, { enforceSeparationOfDuties: e.target.checked })}
+                            onChange={(e) => updateStage(idx, { enforceSeparationOfDuties: e.currentTarget.checked })}
                           />
                           <span className="mono">{s.enforceSeparationOfDuties ? 'HARD_ENFORCE' : 'OFF'}</span>
                         </label>
@@ -302,7 +302,7 @@ export function StudioSurface({
                 <div className="section-body">
                   <div className="field-group">
                     <label className="field-label">Simulate Acting Persona</label>
-                    <select className="select" value={simActorId} onChange={(e) => setSimActorId(e.target.value)}>
+                    <select className="select" value={simActorId} onChange={(e) => setSimActorId(e.currentTarget.value)}>
                       {data.actors.map((a) => (
                         <option key={a.id} value={a.id}>
                           {a.name} — {a.role}
@@ -319,7 +319,7 @@ export function StudioSurface({
                         max={8}
                         className="input mono"
                         value={simArtifacts}
-                        onChange={(e) => setSimArtifacts(Number(e.target.value))}
+                        onChange={(e) => setSimArtifacts(Number(e.currentTarget.value))}
                       />
                     </div>
                     <div className="field-group">
@@ -328,7 +328,7 @@ export function StudioSurface({
                         <input
                           type="checkbox"
                           checked={simSameSubmitter}
-                          onChange={(e) => setSimSameSubmitter(e.target.checked)}
+                          onChange={(e) => setSimSameSubmitter(e.currentTarget.checked)}
                         />
                         Submitter == Verifier
                       </label>
@@ -396,7 +396,7 @@ export function StudioSurface({
                     className="textarea mono"
                     style={{ minHeight: 165 }}
                     value={editChecklist}
-                    onChange={(e) => setEditChecklist(e.target.value)}
+                    onChange={(e) => setEditChecklist(e.currentTarget.value)}
                   />
                 </div>
               </div>

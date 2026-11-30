@@ -1,136 +1,145 @@
 /* ==========================================================================
-   APT-LABS SUBLIME DESIGN SYSTEM
-   Primary: Cosmic Obsidian & Warm Alabaster (deep matte volcanic slate,
-            champagne gold value harmonics, celadon sage verified pulse)
-   Alternate: Daylight Mineral (hand-milled warm limestone & silk alabaster)
-   Spatial Grammar: Golden Ratio (φ = 1.618) & Quiet Negative Space
+   APT-LABS DESIGN TOKENS — Premium Utilitarian Minimalism (editorial document UI)
+
+   Default: warm bone paper, off-black ink, one-pixel structure, pastel semantics.
+   Alternate: [data-theme='slate'] flat matte obsidian for long sessions.
+
+   Rules this file enforces for every surface:
+   - Borders are 1px #EAEAEA. No gradient decoration. No drop shadows above 0.06 alpha.
+   - Body ink is #111111, never #000000. Secondary #787774.
+   - Colour is semantic only: pastel wash + dark text, never a saturated fill.
+   - Radii are crisp: 4 / 6 / 8 / 12. No pill shapes above 32px tall.
    ========================================================================== */
 
 :root,
-[data-theme='slate'] {
-  /* Deep cosmic obsidian & matte forest-ink tonal ladder */
-  --bg-rail: #090b0a;
-  --bg-nav: #0d100f;
-  --bg-canvas: #101312;
-  --bg-recessed: #0d100f;
-  --bg-panel: #141816;
-  --bg-surface: #161b19;
-  --bg-elevated: #1c221f;
-  --bg-hover: rgba(242, 238, 230, 0.045);
-  --bg-selected: rgba(126, 184, 152, 0.11);
+[data-theme='mineral'] {
+  /* Paper */
+  --bg-rail: #f1efea;
+  --bg-nav: #f7f6f3;
+  --bg-canvas: #f7f6f3;
+  --bg-recessed: #f1efea;
+  --bg-panel: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-hover: rgba(17, 17, 17, 0.04);
+  --bg-selected: rgba(31, 108, 159, 0.07);
 
-  /* Optical hairlines — quiet, crisp, zero visual noise */
-  --border-hairline: rgba(242, 238, 230, 0.075);
-  --border-strong: rgba(242, 238, 230, 0.16);
-  --border-subtle: rgba(242, 238, 230, 0.048);
+  /* Structure — one pixel, always */
+  --border-hairline: #eaeaea;
+  --border-strong: rgba(17, 17, 17, 0.16);
+  --border-subtle: rgba(17, 17, 17, 0.06);
 
-  /* Warm alabaster & stone inks */
-  --ink-primary: #f2eee6;
-  --ink-secondary: #a8a49a;
-  --ink-tertiary: #707068;
-  --ink-inverse: #0b0d0c;
+  /* Ink — off-black, never absolute */
+  --ink-primary: #111111;
+  --ink-secondary: #787774;
+  --ink-tertiary: #a8a29a;
+  --ink-inverse: #ffffff;
 
-  /* Burnished Champagne Gold — value creation, minting, capital backing, φ harmonics */
-  --gold: #d8b876;
-  --gold-bg: rgba(216, 184, 118, 0.11);
-  --gold-border: rgba(216, 184, 118, 0.30);
+  /* Value — pale yellow, the only "gold" left */
+  --gold: #956400;
+  --gold-bg: #fbf3db;
+  --gold-border: rgba(149, 100, 0, 0.22);
 
-  /* Epistemic mineral glazes */
-  --ep-authority: #82b4da;
-  --ep-authority-bg: rgba(130, 180, 218, 0.10);
-  --ep-authority-border: rgba(130, 180, 218, 0.26);
+  /* Epistemic semantics — washed pastels with legible dark text */
+  --ep-authority: #1f6c9f;
+  --ep-authority-bg: #e1f3fe;
+  --ep-authority-border: rgba(31, 108, 159, 0.22);
 
-  --ep-verified: #79bc9b;
-  --ep-verified-bg: rgba(121, 188, 155, 0.11);
-  --ep-verified-border: rgba(121, 188, 155, 0.28);
+  --ep-verified: #346538;
+  --ep-verified-bg: #edf3ec;
+  --ep-verified-border: rgba(52, 101, 56, 0.22);
 
-  --ep-provisional: #d8b876;
-  --ep-contested: #dca85a;
-  --ep-contested-bg: rgba(220, 168, 90, 0.11);
-  --ep-contested-border: rgba(220, 168, 90, 0.28);
+  --ep-provisional: #956400;
+  --ep-contested: #8a5c0a;
+  --ep-contested-bg: #fbf3db;
+  --ep-contested-border: rgba(149, 100, 0, 0.24);
 
-  --ep-breach: #de7474;
-  --ep-breach-bg: rgba(222, 116, 116, 0.11);
-  --ep-breach-border: rgba(222, 116, 116, 0.28);
+  --ep-breach: #9f2f2d;
+  --ep-breach-bg: #fdebec;
+  --ep-breach-border: rgba(159, 47, 45, 0.22);
 
-  --ep-federated: #c69f86;
-  --ep-federated-bg: rgba(198, 159, 134, 0.10);
-  --ep-federated-border: rgba(198, 159, 134, 0.26);
+  --ep-federated: #6b5b4a;
+  --ep-federated-bg: #f3efe9;
+  --ep-federated-border: rgba(107, 91, 74, 0.22);
 
-  --ep-neutral: #a8a49a;
-  --ep-neutral-bg: rgba(168, 164, 154, 0.085);
-  --ep-neutral-border: rgba(168, 164, 154, 0.18);
+  --ep-neutral: #787774;
+  --ep-neutral-bg: rgba(17, 17, 17, 0.04);
+  --ep-neutral-border: rgba(17, 17, 17, 0.10);
 
-  /* Typographic triad */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  /* Typography — Geist-ish grotesque + Newsreader editorial + monospace meta */
+  --font-sans: 'Geist Sans', 'SF Pro Display', 'Helvetica Neue', 'Switzer', -apple-system,
+    BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', 'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-serif: 'Newsreader', 'Lyon Text', 'Instrument Serif', Georgia, serif;
 
-  /* Shared architectural geometry */
+  /* Architecture */
   --horizon-h: 52px;
   --rail-w: 62px;
   --nav-w: 228px;
   --inspector-w: 312px;
   --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
-  --shadow-popover: 0 24px 60px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(242, 238, 230, 0.07);
-  --shadow-modal: 0 32px 84px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(242, 238, 230, 0.09);
-  --shadow-luxury: 0 16px 40px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(242, 238, 230, 0.05);
+
+  /* Elevation is almost illegal: hairline + 4% shadow, nothing more */
+  --shadow-popover: 0 8px 24px rgba(17, 17, 17, 0.06), 0 0 0 1px rgba(17, 17, 17, 0.04);
+  --shadow-modal: 0 16px 40px rgba(17, 17, 17, 0.08), 0 0 0 1px rgba(17, 17, 17, 0.04);
+  --shadow-luxury: 0 1px 2px rgba(17, 17, 17, 0.04);
 }
 
-[data-theme='mineral'] {
-  --bg-rail: #ebe8df;
-  --bg-nav: #f3f1ea;
-  --bg-canvas: #f8f7f2;
-  --bg-recessed: #f0eee6;
-  --bg-panel: #fcfbf8;
-  --bg-surface: #fdfcf9;
-  --bg-elevated: #ffffff;
-  --bg-hover: rgba(22, 21, 18, 0.038);
-  --bg-selected: rgba(29, 95, 74, 0.075);
+/* Flat matte obsidian — the long-session alternate. Same geometry, no gradients. */
+[data-theme='slate'] {
+  --bg-rail: #0b0d0c;
+  --bg-nav: #111413;
+  --bg-canvas: #141816;
+  --bg-recessed: #111413;
+  --bg-panel: #171b19;
+  --bg-surface: #1a1e1c;
+  --bg-elevated: #1f2422;
+  --bg-hover: rgba(242, 238, 230, 0.045);
+  --bg-selected: rgba(126, 184, 152, 0.10);
 
-  --border-hairline: rgba(22, 21, 18, 0.085);
-  --border-strong: rgba(22, 21, 18, 0.16);
-  --border-subtle: rgba(22, 21, 18, 0.05);
+  --border-hairline: rgba(242, 238, 230, 0.09);
+  --border-strong: rgba(242, 238, 230, 0.18);
+  --border-subtle: rgba(242, 238, 230, 0.05);
 
-  --ink-primary: #141412;
-  --ink-secondary: #5b5951;
-  --ink-tertiary: #8b887e;
-  --ink-inverse: #fcfbf8;
+  --ink-primary: #f2eee6;
+  --ink-secondary: #a8a49a;
+  --ink-tertiary: #707068;
+  --ink-inverse: #0b0d0c;
 
-  --gold: #9a742b;
-  --gold-bg: rgba(154, 116, 43, 0.085);
-  --gold-border: rgba(154, 116, 43, 0.26);
+  --gold: #d8b876;
+  --gold-bg: rgba(216, 184, 118, 0.10);
+  --gold-border: rgba(216, 184, 118, 0.26);
 
-  --ep-authority: #1b496f;
-  --ep-authority-bg: rgba(27, 73, 111, 0.068);
-  --ep-authority-border: rgba(27, 73, 111, 0.22);
+  --ep-authority: #8ec0e2;
+  --ep-authority-bg: rgba(130, 180, 218, 0.10);
+  --ep-authority-border: rgba(130, 180, 218, 0.24);
 
-  --ep-verified: #1d5f4a;
-  --ep-verified-bg: rgba(29, 95, 74, 0.072);
-  --ep-verified-border: rgba(29, 95, 74, 0.23);
+  --ep-verified: #86c9a6;
+  --ep-verified-bg: rgba(121, 188, 155, 0.10);
+  --ep-verified-border: rgba(121, 188, 155, 0.26);
 
-  --ep-provisional: #9a742b;
-  --ep-contested: #945f14;
-  --ep-contested-bg: rgba(148, 95, 20, 0.075);
-  --ep-contested-border: rgba(148, 95, 20, 0.24);
+  --ep-provisional: #d8b876;
+  --ep-contested: #dca85a;
+  --ep-contested-bg: rgba(220, 168, 90, 0.10);
+  --ep-contested-border: rgba(220, 168, 90, 0.26);
 
-  --ep-breach: #992a2b;
-  --ep-breach-bg: rgba(153, 42, 43, 0.07);
-  --ep-breach-border: rgba(153, 42, 43, 0.24);
+  --ep-breach: #e08a8a;
+  --ep-breach-bg: rgba(222, 116, 116, 0.10);
+  --ep-breach-border: rgba(222, 116, 116, 0.26);
 
-  --ep-federated: #684c3a;
-  --ep-federated-bg: rgba(104, 76, 58, 0.07);
-  --ep-federated-border: rgba(104, 76, 58, 0.23);
+  --ep-federated: #c69f86;
+  --ep-federated-bg: rgba(198, 159, 134, 0.10);
+  --ep-federated-border: rgba(198, 159, 134, 0.24);
 
-  --ep-neutral: #5b5951;
-  --ep-neutral-bg: rgba(91, 89, 81, 0.06);
-  --ep-neutral-border: rgba(91, 89, 81, 0.16);
+  --ep-neutral: #a8a49a;
+  --ep-neutral-bg: rgba(168, 164, 154, 0.08);
+  --ep-neutral-border: rgba(168, 164, 154, 0.16);
 
-  --shadow-popover: 0 18px 44px rgba(20, 20, 18, 0.11), 0 1px 2px rgba(20, 20, 18, 0.06);
-  --shadow-modal: 0 28px 70px rgba(20, 20, 18, 0.17), 0 1px 3px rgba(20, 20, 18, 0.08);
-  --shadow-luxury: 0 10px 30px rgba(20, 20, 18, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(242, 238, 230, 0.06);
+  --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(242, 238, 230, 0.07);
+  --shadow-luxury: 0 1px 2px rgba(0, 0, 0, 0.30);
 }

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { Fragment } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   Briefcase,
@@ -23,7 +24,7 @@ import {
   Users,
   Workflow,
   X,
-} from 'lucide-react';
+} from './components/icons';
 import type {
   BootstrapPayload,
   CommandGate,
@@ -151,7 +152,7 @@ export function App() {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [personaPopover, setPersonaPopover] = useState<'none' | 'rail' | 'topbar'>('none');
-  const [theme, setTheme] = useState<'slate' | 'mineral'>('slate');
+  const [theme, setTheme] = useState<'slate' | 'mineral'>('mineral');
   const [exportedVc, setExportedVc] = useState<VerifiableEvidenceBundle | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -814,14 +815,14 @@ export function App() {
             )}
             <nav className="crumb-trail" aria-label="Breadcrumb">
               {breadcrumbSegments.map((seg, i) => (
-                <React.Fragment key={`${seg}-${i}`}>
+                <Fragment key={`${seg}-${i}`}>
                   {i > 0 && <span className="crumb-sep">/</span>}
                   <span
                     className={`${i === 0 ? 'crumb-module' : ''} ${i === breadcrumbSegments.length - 1 ? 'crumb-current' : ''}`.trim()}
                   >
                     {seg}
                   </span>
-                </React.Fragment>
+                </Fragment>
               ))}
             </nav>
           </div>

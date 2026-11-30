@@ -1,11 +1,17 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  // Two node_modules trees exist (repo root + this workspace). Without dedupe the
+  // duplicate React copies get bundled and inflate the chunk by ~80 kB.
+  resolve: {
+    dedupe: ['react', 'react-dom'],
+  },
   server: {
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     port: 5173,
     allowedHosts: true,
     proxy: {

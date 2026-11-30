@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   Activity,
   BookOpen,
@@ -18,7 +18,7 @@ import {
   ShieldAlert,
   Users,
   Wrench,
-} from 'lucide-react';
+} from './icons';
 
 export type EmblemKind =
   | 'undertaking'

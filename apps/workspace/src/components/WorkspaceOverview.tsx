@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ChevronRight,
@@ -11,7 +11,7 @@ import {
   Star,
   Trash2,
   X,
-} from 'lucide-react';
+} from './icons';
 import type { BootstrapPayload } from '../../shared/types';
 import { EpistemicPill, FourAxisPips, formatKes, formatShortTime } from './EpistemicUI';
 import {
@@ -1208,7 +1208,7 @@ function CustomizeWorkspaceModal({
                 className="select"
                 style={{ width: 66, padding: '4px 8px' }}
                 value={itemsPerSection}
-                onChange={(e) => setItemsPerSection(Number(e.target.value))}
+                onChange={(e) => setItemsPerSection(Number(e.currentTarget.value))}
               >
                 <option value={3}>3</option>
                 <option value={6}>6</option>
@@ -1317,7 +1317,7 @@ function CustomizeWorkspaceModal({
                           ref={searchInputRef}
                           className="oma-cascade-input"
                           value={domainQuery}
-                          onChange={(e) => setDomainQuery(e.target.value)}
+                          onChange={(e) => setDomainQuery(e.currentTarget.value)}
                           placeholder="Choose group…"
                         />
                       </div>

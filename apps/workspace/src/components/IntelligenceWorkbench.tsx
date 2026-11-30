@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { Fragment } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -14,7 +15,7 @@ import {
   Shield,
   Sparkles,
   Users,
-} from 'lucide-react';
+} from './icons';
 import type {
   BootstrapPayload,
   EconomicSignal,
@@ -277,7 +278,7 @@ export function IntelligenceWorkbench({
                   style={{
                     padding: '12px 14px',
                     borderRadius: 10,
-                    background: 'rgba(0,0,0,0.16)',
+                    background: 'var(--bg-recessed)',
                     border: '1px solid var(--border-subtle)',
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -535,7 +536,7 @@ export function IntelligenceWorkbench({
                     <input
                       className="input"
                       value={customCellName}
-                      onChange={(e) => setCustomCellName(e.target.value)}
+                      onChange={(e) => setCustomCellName(e.currentTarget.value)}
                       placeholder={`${selectedSignal.title.split(' ')[0]} ${selectedSignal.sector} Production Cell`}
                     />
                   </div>
@@ -549,7 +550,7 @@ export function IntelligenceWorkbench({
                       min={2}
                       max={40}
                       value={poUnits}
-                      onChange={(e) => setPoUnits(Math.max(1, Number(e.target.value) || 5))}
+                      onChange={(e) => setPoUnits(Math.max(1, Number(e.currentTarget.value) || 5))}
                     />
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-end' }}>
@@ -680,7 +681,7 @@ export function IntelligenceWorkbench({
           {/* Quiver-Style Live Analytical Pipeline Bar: Question → Evidence → Analysis → Finding → Decision → Action */}
           <div className="intel-flow-strip">
         {flowSteps.map((s, idx) => (
-          <React.Fragment key={s.step}>
+          <Fragment key={s.step}>
             <div className="intel-flow-node">
               <div className="mono" style={{ fontSize: 9, color: 'var(--ep-verified)' }}>{s.step}</div>
               <div style={{ fontWeight: 600, fontSize: 12 }}>{s.label}</div>
@@ -689,7 +690,7 @@ export function IntelligenceWorkbench({
             {idx < flowSteps.length - 1 && (
               <ArrowRight size={13} style={{ color: 'var(--ink-tertiary)', flexShrink: 0 }} />
             )}
-          </React.Fragment>
+          </Fragment>
         ))}
       </div>
 
@@ -799,7 +800,7 @@ export function IntelligenceWorkbench({
             <input
               className="input"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => setQuery(e.currentTarget.value)}
               placeholder="Ask across operational undertakings, contested claims, equipment bottlenecks, or reusable institutional memory…"
             />
             <button className="btn btn-authority" type="submit" disabled={loading}>

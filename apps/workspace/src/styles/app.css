@@ -1,0 +1,44 @@
+/* ==========================================================================
+   Tailwind v4 — utility layer only.
+
+   No preflight on purpose: tokens.css and workspace.css stay authoritative for
+   base/component styling. Tailwind supplies layout + spacing primitives so new
+   UI never grows another bespoke CSS file.
+
+   Import order matters (see main.tsx): this file first, then tokens.css, so the
+   design tokens win the cascade over Tailwind's defaults.
+   ========================================================================== */
+
+@layer theme, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* Design tokens exposed to utilities: bg-canvas, text-ink, border-hairline,
+   text-verified, font-*, and so on. `inline` keeps them as live var() refs so
+   the [data-theme] switch keeps working in both themes. */
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-rail: var(--bg-rail);
+  --color-nav: var(--bg-nav);
+  --color-recessed: var(--bg-recessed);
+  --color-panel: var(--bg-panel);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+
+  --color-ink: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-tertiary: var(--ink-tertiary);
+
+  --color-hairline: var(--border-hairline);
+  --color-hairline-strong: var(--border-strong);
+  --color-hairline-subtle: var(--border-subtle);
+
+  --color-gold: var(--gold);
+  --color-authority: var(--ep-authority);
+  --color-verified: var(--ep-verified);
+  --color-contested: var(--ep-contested);
+  --color-breach: var(--ep-breach);
+  --color-federated: var(--ep-federated);
+  --color-neutral: var(--ep-neutral);
+}

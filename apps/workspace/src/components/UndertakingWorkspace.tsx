@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
   Wrench,
-} from 'lucide-react';
+} from './icons';
 import type {
   Actor,
   Claim,
@@ -502,7 +502,7 @@ export function UndertakingWorkspace({
                       <select
                         className="select"
                         value={decType}
-                        onChange={(e) => setDecType(e.target.value as any)}
+                        onChange={(e) => setDecType(e.currentTarget.value as any)}
                       >
                         <option value="adjudicate_dispute">Adjudicate Dispute / Contested Claim</option>
                         <option value="amend_scope">Amend Scope / Variation Approval</option>
@@ -514,7 +514,7 @@ export function UndertakingWorkspace({
                       <select
                         className="select"
                         value={decScope}
-                        onChange={(e) => setDecScope(e.target.value as any)}
+                        onChange={(e) => setDecScope(e.currentTarget.value as any)}
                       >
                         <option value="undertaking_scoped">Undertaking-Scoped (All Participants)</option>
                         <option value="institutional_private">Institutional Private (Host Dept Only)</option>
@@ -527,7 +527,7 @@ export function UndertakingWorkspace({
                       className="input"
                       placeholder="e.g., Directive to Execute East Flashing Rework Under Retention"
                       value={decTitle}
-                      onChange={(e) => setDecTitle(e.target.value)}
+                      onChange={(e) => setDecTitle(e.currentTarget.value)}
                     />
                   </div>
                   <div className="field-group">
@@ -536,7 +536,7 @@ export function UndertakingWorkspace({
                       className="textarea"
                       placeholder="State legal/technical grounds, evidence considered, and resulting obligations..."
                       value={decRationale}
-                      onChange={(e) => setDecRationale(e.target.value)}
+                      onChange={(e) => setDecRationale(e.currentTarget.value)}
                     />
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -645,7 +645,7 @@ export function UndertakingWorkspace({
                         className="input"
                         placeholder="e.g., Remedial Ridge Flashing & Waterproofing Package"
                         value={offerTitle}
-                        onChange={(e) => setOfferTitle(e.target.value)}
+                        onChange={(e) => setOfferTitle(e.currentTarget.value)}
                       />
                     </div>
                     <div className="field-group">
@@ -653,7 +653,7 @@ export function UndertakingWorkspace({
                       <input
                         className="input mono"
                         value={offerAmount}
-                        onChange={(e) => setOfferAmount(e.target.value)}
+                        onChange={(e) => setOfferAmount(e.currentTarget.value)}
                       />
                     </div>
                   </div>
@@ -662,7 +662,7 @@ export function UndertakingWorkspace({
                     <textarea
                       className="textarea"
                       value={offerDeliverable}
-                      onChange={(e) => setOfferDeliverable(e.target.value)}
+                      onChange={(e) => setOfferDeliverable(e.currentTarget.value)}
                       placeholder="Specify technical deliverables, certifications, and acceptance tests..."
                     />
                   </div>
@@ -1009,7 +1009,7 @@ export function UndertakingWorkspace({
                     <input
                       className="input"
                       value={claimTitle}
-                      onChange={(e) => setClaimTitle(e.target.value)}
+                      onChange={(e) => setClaimTitle(e.currentTarget.value)}
                       placeholder={
                         showClaimForm === 'completion'
                           ? 'e.g., Remedial Ridge Flashing Completion Claim'
@@ -1022,7 +1022,7 @@ export function UndertakingWorkspace({
                     <textarea
                       className="textarea"
                       value={claimAssertion}
-                      onChange={(e) => setClaimAssertion(e.target.value)}
+                      onChange={(e) => setClaimAssertion(e.currentTarget.value)}
                       placeholder="State exact verifiable physical assertion..."
                     />
                   </div>
@@ -1031,7 +1031,7 @@ export function UndertakingWorkspace({
                     <textarea
                       className="textarea mono"
                       value={claimArtifactLines}
-                      onChange={(e) => setClaimArtifactLines(e.target.value)}
+                      onChange={(e) => setClaimArtifactLines(e.currentTarget.value)}
                     />
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -1269,8 +1269,8 @@ export function UndertakingWorkspace({
                               className="input"
                               value={verifyNotes}
                               onChange={(e) => {
-                                setVerifyNotes(e.target.value);
-                                setChallengeReason(e.target.value);
+                                setVerifyNotes(e.currentTarget.value);
+                                setChallengeReason(e.currentTarget.value);
                               }}
                             />
                           </div>
@@ -1333,7 +1333,7 @@ export function UndertakingWorkspace({
                   <div className="tri-grid">
                     <div className="field-group">
                       <label className="field-label">Value Dimension</label>
-                      <select className="select" value={valDim} onChange={(e) => setValDim(e.target.value as any)}>
+                      <select className="select" value={valDim} onChange={(e) => setValDim(e.currentTarget.value as any)}>
                         <option value="external_cost">External Cost (ERP / IFMIS Pointer)</option>
                         <option value="input">Physical Input</option>
                         <option value="contribution">Non-Monetised Contribution</option>
@@ -1344,28 +1344,28 @@ export function UndertakingWorkspace({
                     <div className="field-group">
                       <label className="field-label">Quantity &amp; Unit</label>
                       <div style={{ display: 'flex', gap: 6 }}>
-                        <input className="input mono" value={valQty} onChange={(e) => setValQty(e.target.value)} style={{ width: 84 }} />
-                        <input className="input mono" value={valUnit} onChange={(e) => setValUnit(e.target.value)} />
+                        <input className="input mono" value={valQty} onChange={(e) => setValQty(e.currentTarget.value)} style={{ width: 84 }} />
+                        <input className="input mono" value={valUnit} onChange={(e) => setValUnit(e.currentTarget.value)} />
                       </div>
                     </div>
                     <div className="field-group">
                       <label className="field-label">Authoritative KES Ref (Optional)</label>
-                      <input className="input mono" value={valKes} onChange={(e) => setValKes(e.target.value)} />
+                      <input className="input mono" value={valKes} onChange={(e) => setValKes(e.currentTarget.value)} />
                     </div>
                   </div>
                   <div className="split-grid">
                     <div className="field-group">
                       <label className="field-label">Entry Description</label>
-                      <input className="input" value={valTitle} onChange={(e) => setValTitle(e.target.value)} placeholder="e.g., Final Retention Settlement Voucher" />
+                      <input className="input" value={valTitle} onChange={(e) => setValTitle(e.currentTarget.value)} placeholder="e.g., Final Retention Settlement Voucher" />
                     </div>
                     <div className="field-group">
                       <label className="field-label">External ERP / IFMIS Voucher ID</label>
-                      <input className="input mono" value={valErpRef} onChange={(e) => setValErpRef(e.target.value)} />
+                      <input className="input mono" value={valErpRef} onChange={(e) => setValErpRef(e.currentTarget.value)} />
                     </div>
                   </div>
                   <div className="field-group">
                     <label className="field-label">Attribution Methodology</label>
-                    <input className="input" value={valMethod} onChange={(e) => setValMethod(e.target.value)} />
+                    <input className="input" value={valMethod} onChange={(e) => setValMethod(e.currentTarget.value)} />
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
@@ -1491,7 +1491,7 @@ export function UndertakingWorkspace({
                   <div className="split-grid">
                     <div className="field-group">
                       <label className="field-label">Memory Type</label>
-                      <select className="select" value={knwKind} onChange={(e) => setKnwKind(e.target.value as any)}>
+                      <select className="select" value={knwKind} onChange={(e) => setKnwKind(e.currentTarget.value as any)}>
                         <option value="lesson">Operational Lesson</option>
                         <option value="method">Reusable Validated Method</option>
                         <option value="preventive_trigger">Recurring Preventive Obligation</option>
@@ -1499,12 +1499,12 @@ export function UndertakingWorkspace({
                     </div>
                     <div className="field-group">
                       <label className="field-label">Title</label>
-                      <input className="input" value={knwTitle} onChange={(e) => setKnwTitle(e.target.value)} placeholder="e.g., Folded 24-Gauge Flashing Specification for Highland Dormitories" />
+                      <input className="input" value={knwTitle} onChange={(e) => setKnwTitle(e.currentTarget.value)} placeholder="e.g., Folded 24-Gauge Flashing Specification for Highland Dormitories" />
                     </div>
                   </div>
                   <div className="field-group">
                     <label className="field-label">Reusable Institutional Knowledge</label>
-                    <textarea className="textarea" value={knwSummary} onChange={(e) => setKnwSummary(e.target.value)} placeholder="Document verified engineering specs, failure modes, or scheduled maintenance triggers..." />
+                    <textarea className="textarea" value={knwSummary} onChange={(e) => setKnwSummary(e.currentTarget.value)} placeholder="Document verified engineering specs, failure modes, or scheduled maintenance triggers..." />
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button

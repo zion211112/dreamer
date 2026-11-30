@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import type { Institution, LineageEdge, LineageNode } from '../../shared/types';
 
 interface Props {

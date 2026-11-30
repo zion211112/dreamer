@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -16,7 +16,7 @@ import {
   Table2,
   Users,
   X,
-} from 'lucide-react';
+} from './icons';
 import type { BootstrapPayload, Intention, KnowledgeRecord } from '../../shared/types';
 import { EpistemicPill, HashBadge, ScopeBadge, formatKes, formatShortTime } from './EpistemicUI';
 import { DomainMosaic, EntityEmblem, type EmblemKind } from './OntologyGlyphs';
@@ -302,7 +302,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
               className="input"
               style={{ width: 210, maxWidth: '100%', padding: '5px 9px', fontSize: 12 }}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => setSearchQuery(e.currentTarget.value)}
               aria-label={view === 'stream' ? 'Search community posts' : 'Search evidence'}
               placeholder={view === 'stream' ? 'Search posts…' : 'Search evidence…'}
             />
@@ -426,7 +426,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                   aria-label="Community"
                   style={{ width: 165, maxWidth: '100%', padding: '6px 10px', fontSize: 12 }}
                   value={ideaCommunity}
-                  onChange={(e) => setIdeaCommunity(e.target.value as any)}
+                  onChange={(e) => setIdeaCommunity(e.currentTarget.value as any)}
                 >
                   <option value="Sociology">Sociology</option>
                   <option value="Builders">Builders</option>
@@ -438,7 +438,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                 className="sublime-input"
                 style={{ marginBottom: 10 }}
                 value={ideaTitle}
-                onChange={(e) => setIdeaTitle(e.target.value)}
+                onChange={(e) => setIdeaTitle(e.currentTarget.value)}
                 aria-label="Post title"
                 placeholder="Post title…"
               />
@@ -446,7 +446,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                 className="sublime-input"
                 style={{ minHeight: 72, resize: 'vertical', marginBottom: 12 }}
                 value={ideaBody}
-                onChange={(e) => setIdeaBody(e.target.value)}
+                onChange={(e) => setIdeaBody(e.currentTarget.value)}
                 aria-label="Post details"
                 placeholder="Add details…"
               />
@@ -455,7 +455,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                   <input
                     type="checkbox"
                     checked={seekingCollab}
-                    onChange={(e) => setSeekingCollab(e.target.checked)}
+                    onChange={(e) => setSeekingCollab(e.currentTarget.checked)}
                   />
                   Seeking collaborators
                 </label>
@@ -955,7 +955,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                       <select
                         className="select"
                         value={contribPolarity}
-                        onChange={(e) => setContribPolarity(e.target.value as any)}
+                        onChange={(e) => setContribPolarity(e.currentTarget.value as any)}
                       >
                         <option value="REPLICATES">REPLICATES (Field Confirmation)</option>
                         <option value="SUPPORTS">SUPPORTS (Additional Evidence)</option>
@@ -964,7 +964,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                       <select
                         className="select"
                         value={contribKind}
-                        onChange={(e) => setContribKind(e.target.value as any)}
+                        onChange={(e) => setContribKind(e.currentTarget.value as any)}
                       >
                         <option value="lesson">Field Lesson</option>
                         <option value="method">Technical Method</option>
@@ -974,7 +974,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                     <textarea
                       className="textarea"
                       value={contribText}
-                      onChange={(e) => setContribText(e.target.value)}
+                      onChange={(e) => setContribText(e.currentTarget.value)}
                       placeholder="Record your field replication, contrasting site measurement, or scope qualification…"
                     />
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 8 }}>
@@ -1043,7 +1043,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                     <input
                       className="input"
                       value={briefTitle}
-                      onChange={(e) => setBriefTitle(e.target.value)}
+                      onChange={(e) => setBriefTitle(e.currentTarget.value)}
                       placeholder="e.g., Baricho Primary Drainage Culvert Stabilisation"
                     />
                   </div>
@@ -1052,7 +1052,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                     <input
                       className="input"
                       value={briefLocation}
-                      onChange={(e) => setBriefLocation(e.target.value)}
+                      onChange={(e) => setBriefLocation(e.currentTarget.value)}
                     />
                   </div>
                 </div>
@@ -1062,7 +1062,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                   <textarea
                     className="textarea"
                     value={briefProblem}
-                    onChange={(e) => setBriefProblem(e.target.value)}
+                    onChange={(e) => setBriefProblem(e.currentTarget.value)}
                     placeholder="Ground this Opportunity Brief in field evidence, Commons standards, and prior failure lessons…"
                   />
                 </div>
@@ -1073,7 +1073,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                     <select
                       className="select"
                       value={briefUrgency}
-                      onChange={(e) => setBriefUrgency(e.target.value as any)}
+                      onChange={(e) => setBriefUrgency(e.currentTarget.value as any)}
                     >
                       <option value="routine">Routine</option>
                       <option value="priority">Priority</option>
@@ -1086,7 +1086,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                     <select
                       className="select"
                       value={briefPack}
-                      onChange={(e) => setBriefPack(e.target.value)}
+                      onChange={(e) => setBriefPack(e.currentTarget.value)}
                     >
                       <option value="pack/fac-maint">Facilities Maintenance</option>
                       <option value="pack/agri-coop">Mwea Agricultural Cooperative</option>
@@ -1201,7 +1201,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                             aria-label={`Budget in KES for ${intent.title}`}
                             placeholder="Budget (KES)"
                             value={authorisationBudgets[intent.id] ?? ''}
-                            onChange={(event) => setAuthorisationBudgets((current) => ({ ...current, [intent.id]: event.target.value }))}
+                            onChange={(event) => setAuthorisationBudgets((current) => ({ ...current, [intent.id]: event.currentTarget.value }))}
                           />
                           <button
                             className="btn btn-sm btn-verified"

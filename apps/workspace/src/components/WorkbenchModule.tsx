@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -13,7 +13,7 @@ import {
   Sparkles,
   UserPlus,
   Users,
-} from 'lucide-react';
+} from './icons';
 import type {
   BootstrapPayload,
   BuilderAsset,
@@ -339,7 +339,7 @@ export function WorkbenchModule({
                     style={{
                       padding: 18,
                       borderRadius: 14,
-                      background: 'rgba(0,0,0,0.2)',
+                      background: 'var(--bg-recessed)',
                       border: '1px solid var(--border-hairline)',
                       display: 'flex',
                       flexDirection: 'column',
@@ -356,7 +356,7 @@ export function WorkbenchModule({
                     <input
                       className="sublime-input"
                       value={commitMsg}
-                      onChange={(e) => setCommitMsg(e.target.value)}
+                      onChange={(e) => setCommitMsg(e.currentTarget.value)}
                       placeholder={`Describe what you built or improved on ${activeAsset.name}…`}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') pushCommit();
@@ -523,7 +523,7 @@ export function WorkbenchModule({
                         style={{
                           padding: '10px 12px',
                           borderRadius: 10,
-                          background: 'rgba(0,0,0,0.16)',
+                          background: 'var(--bg-recessed)',
                           border: '1px solid var(--border-subtle)',
                           fontSize: 13,
                           display: 'flex',

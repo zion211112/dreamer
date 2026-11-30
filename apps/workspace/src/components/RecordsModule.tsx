@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Clock,
@@ -8,7 +8,7 @@ import {
   Search,
   Table2,
   X,
-} from 'lucide-react';
+} from './icons';
 import type { BootstrapPayload, VisibilityScope } from '../../shared/types';
 import {
   EpistemicPill,
@@ -396,7 +396,7 @@ export function RecordsModule({ data, onOpenUndertaking, onExportVcToVerifier }:
             className="input"
             style={{ width: 220, padding: '5px 9px', fontSize: 12 }}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => setSearch(e.currentTarget.value)}
             placeholder={`Filter ${table}…`}
           />
         </div>
