@@ -3193,3 +3193,26 @@ h2 {
 .mono {
   letter-spacing: 0.02em;
 }
+
+/* ============================================================
+   PRODUCTION POLISH — skill §5 (keystroke micro-UI)
+   ============================================================ */
+kbd,
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--border-hairline);
+  border-bottom-color: var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg-recessed);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
