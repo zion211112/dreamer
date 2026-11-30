@@ -60,3 +60,6 @@ cookies.txt
 # local build temp (Windows esbuild needs a writable TEMP)
 /.tmp-build/
 /apps/workspace/.tmp-build/
+
+# local verification screenshots
+/workspace-*.png

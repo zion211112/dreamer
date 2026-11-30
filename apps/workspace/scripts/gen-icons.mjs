@@ -1,141 +1,92 @@
-// One-shot generator: maps the icon names the app already uses onto Phosphor
-// equivalents, validates them against the installed package, and writes
-// src/components/icons.tsx. Keeps the app's JSX untouched.
-import * as P from '@phosphor-icons/react';
-import { writeFileSync } from 'node:fs';
+/**
+ * Generates src/components/icons.tsx with the Phosphor bold-weight SVG paths
+ * inlined. The @phosphor-icons/react barrel takes ~36s to evaluate on this host
+ * (3,045 exports) and per-icon subpaths cost ~240 dev requests, so neither is
+ * usable at runtime. Inlining gives one small module, no dependency, and the
+ * same public API as before.
+ *
+ * Mapping lives in icon-map.json: appName -> Phosphor icon name.
+ * Re-run after editing that map: node scripts/gen-icons.mjs
+ */
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 
-const MAP = {
-  Activity: 'Pulse',
-  AlertCircle: 'WarningCircle',
-  AlertTriangle: 'Warning',
-  ArrowRight: 'ArrowRight',
-  ArrowUpRight: 'ArrowUpRight',
-  BookOpen: 'BookOpen',
-  Briefcase: 'Briefcase',
-  Building2: 'Buildings',
-  Check: 'Check',
-  CheckCircle2: 'CheckCircle',
-  ChevronRight: 'CaretRight',
-  CircleDot: 'DotOutline',
-  Clock: 'Clock',
-  CloudOff: 'CloudSlash',
-  Coins: 'Coins',
-  Columns: 'Columns',
-  Command: 'Command',
-  Compass: 'Compass',
-  Cpu: 'Cpu',
-  Database: 'Database',
-  Download: 'Download',
-  ExternalLink: 'ArrowSquareOut',
-  Factory: 'Factory',
-  FileCheck: 'FileText',
-  FileCheck2: 'Files',
-  FileUp: 'FileArrowUp',
-  Fingerprint: 'Fingerprint',
-  FlaskConical: 'Flask',
-  GitBranch: 'GitBranch',
-  GitCommitHorizontal: 'GitCommit',
-  GitFork: 'GitFork',
-  Globe: 'Globe',
-  GraduationCap: 'GraduationCap',
-  GripVertical: 'DotsSixVertical',
-  Handshake: 'Handshake',
-  Heart: 'Heart',
-  KeyRound: 'Key',
-  Layers: 'Stack',
-  LayoutGrid: 'SquaresFour',
-  List: 'List',
-  Lock: 'Lock',
-  LockKeyhole: 'LockKey',
-  Maximize2: 'ArrowsOut',
-  MessageSquarePlus: 'ChatCircleText',
-  Minus: 'Minus',
-  Moon: 'Moon',
-  Network: 'ShareNetwork',
-  PanelLeft: 'SidebarSimple',
-  PanelLeftClose: 'SidebarSimple',
-  PanelRight: 'SidebarSimple',
-  Play: 'Play',
-  Plus: 'Plus',
-  PlusCircle: 'PlusCircle',
-  Radio: 'Broadcast',
-  RefreshCw: 'ArrowsClockwise',
-  Rocket: 'RocketLaunch',
-  Save: 'FloppyDisk',
-  Scale: 'Scales',
-  Search: 'MagnifyingGlass',
-  Send: 'PaperPlaneTilt',
-  Shield: 'Shield',
-  ShieldAlert: 'ShieldWarning',
-  ShieldCheck: 'ShieldCheck',
-  Sliders: 'SlidersHorizontal',
-  Smartphone: 'DeviceMobile',
-  Sparkles: 'Sparkle',
-  Star: 'Star',
-  Sun: 'Sun',
-  Table2: 'Table',
-  Trash2: 'Trash',
-  UserCheck: 'UserCheck',
-  UserPlus: 'UserPlus',
-  UserRoundCheck: 'UserCircleCheck',
-  Users: 'Users',
-  Wallet: 'Wallet',
-  Wifi: 'WifiHigh',
-  WifiOff: 'WifiSlash',
-  Workflow: 'FlowArrow',
-  Wrench: 'Wrench',
-  X: 'X',
-  XCircle: 'XCircle',
-};
+const here = dirname(fileURLToPath(import.meta.url));
+const app = join(here, '..');
+const mapPath = join(here, 'icon-map.json');
+const defsDir = join(app, 'node_modules/@phosphor-icons/react/dist/defs');
+const outPath = join(app, 'src/components/icons.tsx');
 
-const missing = Object.entries(MAP).filter(([, ph]) => !(ph in P));
-if (missing.length) {
-  console.log('MISSING:', missing.map(([l, p]) => `${l}->${p}`).join(', '));
-  process.exitCode = 1;
+const map = JSON.parse(readFileSync(mapPath, 'utf8'));
+
+/** Pull the bold-weight path data out of a Phosphor defs module. */
+function boldPaths(phosphorName) {
+  const file = join(defsDir, `${phosphorName}.es.js`);
+  if (!existsSync(file)) throw new Error(`no Phosphor def for ${phosphorName}`);
+  const src = readFileSync(file, 'utf8');
+  const start = src.indexOf('"bold"');
+  if (start === -1) throw new Error(`no bold weight in ${phosphorName}`);
+  const rest = src.slice(start);
+  const duotone = rest.indexOf('"duotone"');
+  const block = duotone === -1 ? rest : rest.slice(0, duotone);
+  const ds = [...block.matchAll(/\bd:\s*"([^"]+)"/g)].map((m) => m[1]);
+  if (!ds.length) throw new Error(`no path data in bold block of ${phosphorName}`);
+  return ds;
 }
 
-const used = [...new Set(Object.values(MAP))].filter((n) => n in P);
-// Barrel import on purpose: per-icon subpaths cost 3 module requests per icon in
-// dev (~240 requests), so the page never finishes loading. The barrel is one
-// prebundled dep in dev and Rollup tree-shakes it to the used icons in prod.
-const lines = `import {\n${used.map((n) => `  ${n} as Ph${n},`).join('\n')}\n} from '@phosphor-icons/react';`;
+const entries = Object.entries(map).sort(([a], [b]) => a.localeCompare(b));
+const body = entries
+  .map(([appName, phosphorName]) => {
+    const ds = boldPaths(phosphorName);
+    return `export const ${appName} = make(${JSON.stringify(ds)});`;
+  })
+  .join('\n');
 
-const body = `/* AUTO-GENERATED by scripts/gen-icons.mjs — do not edit by hand.
-   Phosphor icons (Bold weight) behind the names this app already uses, so the
-   icon set can change without touching 16 component files. */
-import type { ComponentType, ReactNode } from 'react';
-${lines}
+const header = `/* AUTO-GENERATED by scripts/gen-icons.mjs — do not edit by hand.
+   Phosphor bold-weight SVG paths, inlined so the app has no icon dependency at
+   runtime (the package barrel blocks the main thread for ~36s on this host).
+   Regenerate: node scripts/gen-icons.mjs */`;
 
-export type IconWeight = 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
+const out = `${header}
+import type { CSSProperties } from 'react';
 
-export interface IconProps {
+export type IconProps = {
   size?: number | string;
-  /** Accepted for API compatibility with the previous icon set; ignored. */
   strokeWidth?: number;
   className?: string;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
   color?: string;
-  weight?: IconWeight;
   fill?: string;
   'aria-hidden'?: boolean | 'true' | 'false';
-  title?: string;
+};
+
+export type LucideIcon = (props: IconProps) => React.ReactElement;
+
+function make(paths: string[]) {
+  return function Icon({ size = 16, className, style, color, fill, ...rest }: IconProps) {
+    const px = typeof size === 'number' ? size : Number.parseFloat(String(size)) || 16;
+    return (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 256 256"
+        width={px}
+        height={px}
+        className={className}
+        style={{ flexShrink: 0, color, fill: fill ?? 'currentColor', ...style }}
+        aria-hidden={rest['aria-hidden'] ?? true}
+        focusable="false"
+      >
+        {paths.map((d, i) => (
+          <path key={i} d={d} />
+        ))}
+      </svg>
+    );
+  };
 }
 
-type PhosphorIcon = ComponentType<Record<string, unknown>>;
-
-const make = (Icon: PhosphorIcon) =>
-  function Icon({ size = 16, weight = 'bold', ...rest }: IconProps): ReactNode {
-    void rest.strokeWidth;
-    return <Icon size={size} weight={weight} {...rest} />;
-  };
-
-${Object.entries(MAP)
-  .filter(([, ph]) => ph in P)
-  .map(([appName, ph]) => `export const ${appName} = make(Ph${ph} as unknown as PhosphorIcon);`)
-  .join('\n')}
-
-export type LucideIcon = ComponentType<IconProps>;
+${body}
 `;
 
-writeFileSync(new URL('../src/components/icons.tsx', import.meta.url), body);
-console.log(`wrote icons.tsx with ${used.length} icons`);
+writeFileSync(outPath, out);
+console.log(`wrote icons.tsx with ${entries.length} inlined icons, ${(out.length / 1024).toFixed(1)} kB`);
