@@ -51,6 +51,28 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
   const [selected, setSelected] = useState<string>('ACT-KEMOLY');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [briefed, setBriefed] = useState(false);
+
+  // Briefing overlay: Escape to close, and no scrolling behind it.
+  useEffect(() => {
+    if (!briefed) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBriefed(false);
+    };
+    window.addEventListener('keydown', onKey);
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    document.body.style.overflow = 'hidden';
+    const frame = requestAnimationFrame(() => {
+      document.querySelector<HTMLButtonElement>('.brief-close')?.focus();
+    });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      cancelAnimationFrame(frame);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus?.();
+    };
+  }, [briefed]);
 
   useEffect(() => {
     if (stage !== 'access' || actors.length) return;
@@ -110,6 +132,9 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
                 Enter the workspace
                 <ArrowRight size={15} strokeWidth={2} />
               </button>
+              <button className="entry-cta entry-cta-ghost" onClick={() => setBriefed(true)}>
+                Get briefed
+              </button>
               <span className="entry-note mono">Prototype · sample institutional data</span>
             </div>
           </div>
@@ -137,6 +162,41 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
             </div>
           </div>
         </main>
+
+        {briefed && (
+          <div className="brief-backdrop" onClick={() => setBriefed(false)}>
+            <div
+              className="brief-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="brief-title"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="brief-head">
+                <span className="mono">BRIEFING · ILLUSTRATIVE SCENE</span>
+                <button
+                  className="brief-close mono"
+                  onClick={() => setBriefed(false)}
+                  aria-label="Close briefing"
+                >
+                  Close
+                </button>
+              </div>
+              <h2 className="brief-title" id="brief-title">
+                Where the cycle happens.
+              </h2>
+              <p className="brief-caption">
+                Illustrative scene: a micro-hydro plant, the production cell that maintains it, and
+                the workshop terrace where parts are fabricated and signed off.
+              </p>
+              <img
+                className="brief-image"
+                src="/briefing.webp"
+                alt="Three technicians in work aprons examining a brass-fitted generator on a timber bench, with a micro-hydro weir, workshops and a mountain ridge behind them."
+              />
+            </div>
+          </div>
+        )}
 
         <footer className="entry-foot">
           <span className="mono">

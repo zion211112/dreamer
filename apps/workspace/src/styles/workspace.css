@@ -4206,3 +4206,123 @@ progress {
 /* One rail: the label sits above the line, the five stations hang from it. */
 .cycle { border-top: 0; }
 .cycle-head { border-bottom: 1px solid var(--border-hairline); padding-bottom: 14px; }
+
+/* Secondary action: same size as the primary, hairlined rather than filled. */
+.entry-cta-ghost {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+}
+.entry-cta-ghost:hover:not(:disabled) {
+  background: transparent;
+  border-color: var(--ink-primary);
+}
+
+/* ---- Briefing overlay ---- */
+
+.brief-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 3vw, 40px);
+  background: rgba(11, 13, 12, 0.68);
+  animation: brief-fade 180ms ease both;
+}
+
+@keyframes brief-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.brief-panel {
+  width: min(1040px, 100%);
+  max-height: 92vh;
+  overflow: auto;
+  padding: clamp(16px, 2vw, 24px);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  animation: brief-rise 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes brief-rise {
+  from { opacity: 0; transform: translateY(12px) scale(0.995); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brief-backdrop, .brief-panel { animation: none; }
+}
+
+.brief-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 18px;
+}
+
+.brief-head span {
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  color: var(--ink-tertiary);
+}
+
+.brief-close {
+  padding: 5px 10px;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+.brief-close:hover { border-color: var(--ink-primary); color: var(--ink-primary); }
+
+.brief-title {
+  font-family: var(--font-serif);
+  font-size: clamp(22px, 2.6vw, 30px);
+  line-height: 1.1;
+  letter-spacing: -0.026em;
+  font-weight: 400;
+  margin: 0 0 16px;
+}
+
+.brief-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+}
+
+.brief-caption {
+  margin: 12px 0 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--ink-tertiary);
+  max-width: 78ch;
+}
+
+/* Text first, then the plate bleeds to the panel edge: nothing clips mid-sentence. */
+.brief-panel { padding-bottom: 0; }
+.brief-caption { margin: 0 0 16px; max-width: 82ch; }
+.brief-title { margin-bottom: 10px; }
+.brief-image {
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  max-height: calc(92vh - 232px);
+  object-position: center 52%;
+}
+
+/* Opacity/transform entry on a large image panel produced compositor ghosting
+   in capture and buys nothing: the backdrop fade already signals the change. */
+.brief-panel { animation: none; }
