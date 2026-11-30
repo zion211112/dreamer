@@ -17,7 +17,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { BootstrapPayload, Claim, Intention, KnowledgeRecord } from '../../shared/types';
+import type { BootstrapPayload, Intention, KnowledgeRecord } from '../../shared/types';
 import { EpistemicPill, HashBadge, ScopeBadge, formatKes, formatShortTime } from './EpistemicUI';
 import { DomainMosaic, EntityEmblem, type EmblemKind } from './OntologyGlyphs';
 import type { UndertakingStratum } from './UndertakingWorkspace';
@@ -58,16 +58,16 @@ interface Props {
   onOpenIntelligencePpe?: () => void;
 }
 
-function deriveMaturity(k: KnowledgeRecord): { label: string; horizon: string } {
-  if (k.kind === 'standard') return { label: 'STANDARD', horizon: 'Valid → Nov 2027' };
-  if (k.kind === 'method') return { label: 'FIELD PRACTICE', horizon: 'Valid → Jun 2027' };
-  if (k.kind === 'preventive_trigger') return { label: 'TRIGGER RULE', horizon: 'Active Monitor' };
-  if (k.reuseCount >= 3) return { label: 'VERIFIED LESSON', horizon: 'Valid → Dec 2027' };
-  return { label: 'PROTOTYPE', horizon: 'Review in 90d' };
+function deriveMaturity(k: KnowledgeRecord): { label: string } {
+  if (k.kind === 'standard') return { label: 'STANDARD' };
+  if (k.kind === 'method') return { label: 'FIELD PRACTICE' };
+  if (k.kind === 'preventive_trigger') return { label: 'TRIGGER RULE' };
+  return { label: 'LESSON' };
 }
 
 export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpenWorkbench, onOpenIntelligencePpe }: Props) {
   const [view, setView] = useState<CommonsView>('stream');
+  const [showComposer, setShowComposer] = useState(false);
   const [communityFilter, setCommunityFilter] = useState<'All' | 'Sociology' | 'Builders' | 'Industrial' | 'Open Ideas'>('All');
   const [ideaTitle, setIdeaTitle] = useState('');
   const [ideaBody, setIdeaBody] = useState('');
@@ -86,8 +86,8 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
   const [showBriefForm, setShowBriefForm] = useState(false);
   const [briefTitle, setBriefTitle] = useState('');
   const [briefProblem, setBriefProblem] = useState('');
-  const [briefLocation, setBriefLocation] = useState('Kirinyaga Central — Kerugoya Cluster');
-  const [briefBudget, setBriefBudget] = useState('1450000');
+  const [briefLocation, setBriefLocation] = useState('');
+  const [authorisationBudgets, setAuthorisationBudgets] = useState<Record<string, string>>({});
   const [briefUrgency, setBriefUrgency] = useState<'routine' | 'priority' | 'urgent' | 'critical'>('priority');
   const [briefPack, setBriefPack] = useState('pack/fac-maint');
 
@@ -116,14 +116,13 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
 
     for (const k of data.knowledge) {
       const m = deriveMaturity(k);
-      const linkedClaim = data.claims.find((c) => c.undertakingId === k.undertakingId);
       items.push({
         id: k.id,
         kind: 'knowledge',
         code: k.code,
         title: k.title,
         maturity: m.label,
-        standing: k.reuseCount >= 2 ? 'independently_verified' : 'corroborated',
+        standing: 'unverified',
         summary: k.summary,
         body: k.body,
         authorName: actorMap.get(k.authorId)?.name ?? k.authorId,
@@ -132,12 +131,11 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
         scope: k.visibilityScope,
         tags: k.reusableTags,
         undertakingId: k.undertakingId,
-        linkedIds: linkedClaim ? [linkedClaim.id] : [],
+        linkedIds: [],
       });
     }
 
     for (const c of data.claims) {
-      const relatedKnw = data.knowledge.find((k) => k.undertakingId === c.undertakingId);
       items.push({
         id: c.id,
         kind: 'claim',
@@ -156,45 +154,15 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
         tags: [c.claimType, c.undertakingId],
         hash: c.payloadHash,
         undertakingId: c.undertakingId,
-        linkedIds: relatedKnw ? [relatedKnw.id] : [],
+        linkedIds: [],
       });
     }
 
     return items;
   }, [actorMap, data.claims, data.knowledge, instMap]);
 
-  // Typed Semantic Edges between Commons records
-  const typedEdges: CommonsEdge[] = useMemo(() => {
-    const edges: CommonsEdge[] = [];
-    const claimsByUnd = new Map<string, Claim[]>();
-    for (const c of data.claims) {
-      if (!claimsByUnd.has(c.undertakingId)) claimsByUnd.set(c.undertakingId, []);
-      claimsByUnd.get(c.undertakingId)!.push(c);
-    }
-    for (const list of claimsByUnd.values()) {
-      const completion = list.find((c) => c.claimType === 'completion');
-      const contra = list.find((c) => c.claimType === 'contradictory_account');
-      if (completion && contra) {
-        edges.push({ from: contra.id, to: completion.id, relation: 'CONTRASTS' });
-      }
-    }
-    for (const k of data.knowledge) {
-      if (k.undertakingId) {
-        const linked = claimsByUnd.get(k.undertakingId)?.[0];
-        if (linked) {
-          edges.push({
-            from: k.id,
-            to: linked.id,
-            relation: k.kind === 'preventive_trigger' ? 'TRIGGERS' : 'SUPPORTS',
-          });
-        }
-      }
-    }
-    if (data.knowledge.length >= 2) {
-      edges.push({ from: data.knowledge[0].id, to: data.knowledge[1].id, relation: 'REPLICATES' });
-    }
-    return edges;
-  }, [data.claims, data.knowledge]);
+  // The prototype does not persist typed evidence relationships.
+  const typedEdges: CommonsEdge[] = [];
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -287,7 +255,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
         <div className="oma-page-head">
           <div>
             <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-              01 · COMMONS
+              COMMUNITY
             </div>
             <h1 className="constitutional-title">Commons</h1>
           </div>
@@ -298,22 +266,22 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                 <Sparkles size={12} /> Crystallize {selectedIds.length} → Opportunity Brief
               </button>
             )}
-            <button
-              className="btn btn-sm btn-authority"
-              onClick={() => {
-                setView('briefs');
-                setShowBriefForm(true);
-              }}
-            >
-              <Plus size={12} /> New Opportunity Brief
-            </button>
+            {view === 'stream' ? (
+              <button className="btn btn-sm btn-authority" onClick={() => setShowComposer((open) => !open)}>
+                <Plus size={12} /> {showComposer ? 'Close editor' : 'Post'}
+              </button>
+            ) : (
+              <button className="btn btn-sm btn-ghost" onClick={() => { setView('stream'); setShowBriefForm(false); }}>
+                ← Back to Community
+              </button>
+            )}
           </div>
         </div>
       )}
 
       {/* Curated Channels + Mode Switcher Bar */}
       <div className={`module-toolbar ${view === 'pilot' ? 'pilot-module-toolbar' : ''}`}>
-        {view !== 'pilot' && (
+        {view !== 'pilot' && view !== 'stream' && (
           <div className="channel-strip">
             {channels.map((ch) => (
               <button
@@ -332,14 +300,17 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
           {view !== 'pilot' && (
             <input
               className="input"
-              style={{ width: 210, padding: '5px 9px', fontSize: 12 }}
+              style={{ width: 210, maxWidth: '100%', padding: '5px 9px', fontSize: 12 }}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter evidence, methods, claims…"
+              aria-label={view === 'stream' ? 'Search community posts' : 'Search evidence'}
+              placeholder={view === 'stream' ? 'Search posts…' : 'Search evidence…'}
             />
           )}
 
-          <div className="view-switch" role="group" aria-label="Commons views">
+          <details className="commons-tools">
+            <summary>More tools</summary>
+          <div className="view-switch" role="group" aria-label="Commons tools">
             <button
               className={`view-switch-btn ${view === 'stream' ? 'active' : ''}`}
               onClick={() => setView('stream')}
@@ -390,6 +361,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
               <BookOpen size={12} /> Benbenos
             </button>
           </div>
+          </details>
         </div>
       </div>
 
@@ -399,8 +371,10 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
           DEFAULT SUBLIME VIEW: COMMUNITY IDEAS & SOCIOLOGY COMMONS
           ==================================================================== */}
       {view === 'stream' && (() => {
+        const query = searchQuery.trim().toLowerCase();
         const visibleIdeas = data.human.ideas.filter(
-          (i) => communityFilter === 'All' || i.community === communityFilter
+          (i) => (communityFilter === 'All' || i.community === communityFilter) &&
+            (!query || `${i.title} ${i.body} ${i.authorName} ${i.community}`.toLowerCase().includes(query))
         );
         const submitIdea = async () => {
           if (!ideaTitle.trim()) return;
@@ -414,6 +388,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
             });
             setIdeaTitle('');
             setIdeaBody('');
+            setShowComposer(false);
           } finally {
             setPostingIdea(false);
           }
@@ -441,14 +416,15 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
             </div>
 
             {/* Effortless 1-Tap Post Composer */}
-            <div className="sublime-card" style={{ padding: '20px 24px' }}>
+            {showComposer && <div className="sublime-card" style={{ padding: '20px 24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
                 <span className="sublime-eyebrow sublime-sage-text">
-                  SHARE AN IDEA, SOCIOLOGY REFLECTION, OR COLLABORATION CALL
+                  SHARE A POST
                 </span>
                 <select
                   className="sublime-input"
-                  style={{ width: 165, padding: '6px 10px', fontSize: 12 }}
+                  aria-label="Community"
+                  style={{ width: 165, maxWidth: '100%', padding: '6px 10px', fontSize: 12 }}
                   value={ideaCommunity}
                   onChange={(e) => setIdeaCommunity(e.target.value as any)}
                 >
@@ -463,14 +439,16 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                 style={{ marginBottom: 10 }}
                 value={ideaTitle}
                 onChange={(e) => setIdeaTitle(e.target.value)}
-                placeholder="Headline your idea, field study, or project pitch…"
+                aria-label="Post title"
+                placeholder="Post title…"
               />
               <textarea
                 className="sublime-input"
                 style={{ minHeight: 72, resize: 'vertical', marginBottom: 12 }}
                 value={ideaBody}
                 onChange={(e) => setIdeaBody(e.target.value)}
-                placeholder="Write plainly — agents will tag related assets & notify collaborators quietly…"
+                aria-label="Post details"
+                placeholder="Add details…"
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: 'var(--ink-secondary)', cursor: 'pointer' }}>
@@ -489,10 +467,11 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                   <Sparkles size={14} /> {postingIdea ? 'Publishing…' : `Publish to ${ideaCommunity}`}
                 </button>
               </div>
-            </div>
+            </div>}
 
-            {/* Serene Editorial Idea Cards */}
+            {/* Community posts */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {visibleIdeas.length === 0 && <p role="status">No posts match your filters.</p>}
               {visibleIdeas.map((idea) => {
                 const linkedAsset = idea.linkedAssetId
                   ? data.human.assets.find((a) => a.id === idea.linkedAssetId)
@@ -1090,15 +1069,6 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
 
                 <div className="tri-grid">
                   <div className="field-group">
-                    <label className="field-label">Estimated Envelope (KES)</label>
-                    <input
-                      className="input mono"
-                      type="number"
-                      value={briefBudget}
-                      onChange={(e) => setBriefBudget(e.target.value)}
-                    />
-                  </div>
-                  <div className="field-group">
                     <label className="field-label">Urgency</label>
                     <select
                       className="select"
@@ -1223,9 +1193,19 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                             Open {intent.undertakingId} <ArrowRight size={11} />
                           </button>
                         ) : (
+                          <>
+                          <input
+                            className="input mono"
+                            type="number"
+                            min="1"
+                            aria-label={`Budget in KES for ${intent.title}`}
+                            placeholder="Budget (KES)"
+                            value={authorisationBudgets[intent.id] ?? ''}
+                            onChange={(event) => setAuthorisationBudgets((current) => ({ ...current, [intent.id]: event.target.value }))}
+                          />
                           <button
                             className="btn btn-sm btn-verified"
-                            disabled={!canAuth}
+                            disabled={!canAuth || !Number.isFinite(Number(authorisationBudgets[intent.id])) || Number(authorisationBudgets[intent.id]) <= 0}
                             title={
                               canAuth
                                 ? 'Authorise mandate into an active Undertaking pinned to latest published workflow'
@@ -1235,12 +1215,13 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                               onExecuteCommand('authorise_undertaking', {
                                 intentionId: intent.id,
                                 mandateText: `Authorised from Commons Opportunity Brief ${intent.code}: ${intent.title}`,
-                                budgetEnvelopeKes: 1450000,
+                                budgetEnvelopeKes: Number(authorisationBudgets[intent.id]),
                               })
                             }
                           >
                             Authorise → Workbench
                           </button>
+                          </>
                         )}
                       </td>
                     </tr>

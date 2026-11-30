@@ -560,7 +560,7 @@ export function WorkbenchModule({
                 className="mono"
                 style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ep-verified)', marginBottom: 4 }}
               >
-                03 · WORKBENCH · PRODUCTION CELL FOUNDRY · {selectedCell.code} ·{' '}
+                MY WORK · PRODUCTION CELL FOUNDRY · {selectedCell.code} ·{' '}
                 {selectedCell.epochStage.toUpperCase()}
               </div>
               <h1 className="constitutional-title">{selectedCell.name}</h1>
@@ -929,7 +929,7 @@ export function WorkbenchModule({
                 className="mono"
                 style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}
               >
-                03 · WORKBENCH · INTAKE &amp; OPPORTUNITY CONVERSION
+                MY WORK · INTAKE &amp; OPPORTUNITY CONVERSION
               </div>
               <h1 className="constitutional-title">Awaiting Mandate Authorisation</h1>
             </div>

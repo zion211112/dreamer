@@ -316,7 +316,7 @@ export function RecordsModule({ data, onOpenUndertaking, onExportVcToVerifier }:
       <div className="oma-page-head">
         <div>
           <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-            04 · RECORDS
+            RECORDS
           </div>
           <h1 className="constitutional-title">Records</h1>
         </div>

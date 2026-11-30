@@ -192,13 +192,45 @@ export function SublimeDesk({
     });
   };
 
+  const needsYouCard = (
+    <div className="sublime-card sublime-card-gold">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
+        <div className="sublime-eyebrow sublime-gold-text">NEEDS YOU</div>
+        <span className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)' }}>{actor.role}</span>
+      </div>
+      {needsYou.length === 0 ? (
+        <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>Nothing awaits your signature today.</div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {needsYou.map((row, i) => (
+            <button
+              key={row.label}
+              onClick={() => onNavigate(row.go[0] as any, row.go[1])}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14,
+                padding: '13px 2px', textAlign: 'left', background: 'transparent', border: 'none',
+                borderTop: i === 0 ? 'none' : '1px solid var(--border-subtle)', cursor: 'pointer',
+              }}
+            >
+              <span style={{ fontSize: 13.5, color: 'var(--ink-primary)' }}>{row.label}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span className="mono" style={{ fontSize: 15, color: 'var(--gold)', fontVariantNumeric: 'tabular-nums' }}>{row.count}</span>
+                <ArrowRight size={13} style={{ color: 'var(--ink-tertiary)' }} />
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="sublime-shell-scroll">
       {/* Calm Luxury Editorial Greeting */}
       <header className="sublime-greeting">
         <div>
           <div className="sublime-eyebrow" style={{ marginBottom: 8 }}>
-            MY DESK
+            TODAY
           </div>
           <h1 className="sublime-display">Welcome back, {firstName}.</h1>
           <p className="sublime-sub">
@@ -281,7 +313,8 @@ export function SublimeDesk({
         {/* LEFT GOLDEN COLUMN (61.8%) */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {deskMode === 'builder' && activeAsset ? (
-            /* KEMOLY / BUILDER EFFORTLESS 1-TAP WORK & MINT CARD */
+            <>
+            {/* KEMOLY / BUILDER EFFORTLESS 1-TAP WORK & MINT CARD */}
             <div className="sublime-card sublime-card-gold">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
                 <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: 19, fontWeight: 550, margin: 0 }}>
@@ -371,7 +404,7 @@ export function SublimeDesk({
 
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-sublime-ghost" onClick={() => setShowQuickIdea((v) => !v)}>
-                    <Sparkles size={13} /> Post idea
+                    <Sparkles size={13} /> Post
                   </button>
                   <button className="btn-sublime-ghost" onClick={() => onNavigate('operate', 'network')}>
                     Find Work <ArrowRight size={12} />
@@ -379,37 +412,11 @@ export function SublimeDesk({
                 </div>
               </div>
             </div>
+            {needsYou.length > 0 && needsYouCard}
+            </>
           ) : deskMode !== 'backer' ? (
             /* MANDATE QUEUE — records this actor's permissions make them the right person for */
-            <div className="sublime-card sublime-card-gold">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
-                <div className="sublime-eyebrow sublime-gold-text">NEEDS YOU</div>
-                <span className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)' }}>{actor.role}</span>
-              </div>
-              {needsYou.length === 0 ? (
-                <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>Nothing awaits your signature today.</div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  {needsYou.map((row, i) => (
-                    <button
-                      key={row.label}
-                      onClick={() => onNavigate(row.go[0] as any, row.go[1])}
-                      style={{
-                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14,
-                        padding: '13px 2px', textAlign: 'left', background: 'transparent', border: 'none',
-                        borderTop: i === 0 ? 'none' : '1px solid var(--border-subtle)', cursor: 'pointer',
-                      }}
-                    >
-                      <span style={{ fontSize: 13.5, color: 'var(--ink-primary)' }}>{row.label}</span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span className="mono" style={{ fontSize: 15, color: 'var(--gold)', fontVariantNumeric: 'tabular-nums' }}>{row.count}</span>
-                        <ArrowRight size={13} style={{ color: 'var(--ink-tertiary)' }} />
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            needsYouCard
           ) : (
             /* CHRISTINE / BACKER & SOCIOLOGIST EFFORTLESS 1-TAP FUNDING & COMMONS CARD */
             <div className="sublime-card sublime-card-gold">
@@ -746,9 +753,9 @@ export function SublimeDesk({
         {/* LANE 2: SOCIOLOGY & BUILDER COMMONS */}
         <div className="sublime-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="sublime-eyebrow">COMMONS</span>
+            <span className="sublime-eyebrow">COMMUNITY</span>
             <button className="btn-sublime-ghost" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => onNavigate('operate', 'commons')}>
-              Open Commons <ArrowRight size={11} />
+              Open Community <ArrowRight size={11} />
             </button>
           </div>
           {data.human.ideas.slice(0, 2).map((idea) => (

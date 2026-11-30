@@ -285,7 +285,7 @@ export function NetworkModule({
       <div className="oma-page-head">
         <div>
           <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-            02 · NETWORK
+            NETWORK &amp; WORK
           </div>
           <h1 className="constitutional-title">Network</h1>
         </div>

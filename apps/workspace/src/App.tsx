@@ -72,12 +72,12 @@ const MODULE_META: Record<ModuleId, { title: string; tag: string }> = {
 };
 
 const OPERATE_LABEL: Record<OperateModule, string> = {
-  overview: 'My Desk',
-  commons: '01 · Commons',
-  network: '02 · Network',
-  workbench: '03 · Workbench',
-  records: '04 · Records',
-  intelligence: '05 · Intelligence',
+  overview: 'Today',
+  commons: 'Community',
+  network: 'Network',
+  workbench: 'My work',
+  records: 'Records',
+  intelligence: 'Intelligence',
 };
 
 const STUDIO_TAB_LABEL: Record<StudioTab, string> = {
@@ -144,7 +144,10 @@ export function App() {
   const [dossier, setDossier] = useState<UndertakingDossier | null>(null);
   const [inspected, setInspected] = useState<InspectedEntity | null>(null);
 
-  const [navOpen, setNavOpen] = useState(true);
+  const [navOpen, setNavOpen] = useState(() => !window.matchMedia('(max-width: 880px)').matches);
+  const [returnTo, setReturnTo] = useState<{ module: ModuleId; operate: OperateModule; studio: StudioTab; connect: ConnectTab; label: string } | null>(null);
+  const [workbenchAssetView, setWorkbenchAssetView] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [personaPopover, setPersonaPopover] = useState<'none' | 'rail' | 'topbar'>('none');
@@ -183,9 +186,10 @@ export function App() {
   );
 
   useEffect(() => {
-    refreshAll(actorId, selectedUndertakingId).catch((e) =>
-      pushToast(e.message || 'Failed to hydrate workspace', 'error')
-    );
+    setLoadError(null);
+    refreshAll(actorId, selectedUndertakingId).catch((e) => {
+      setLoadError(e.message || 'Unable to load the workspace.');
+    });
   }, [actorId]);
 
   useEffect(() => {
@@ -323,13 +327,15 @@ export function App() {
 
   const handleOpenUndertaking = useCallback(
     (undertakingId: string, stratum: UndertakingStratum = 'brief') => {
+      setReturnTo({ module: moduleId, operate: operateModule, studio: studioTab, connect: connectTab, label: moduleId === 'operate' ? OPERATE_LABEL[operateModule] : MODULE_META[moduleId].title });
+      setWorkbenchAssetView(false);
       setFieldMode(false);
       setModuleId('operate');
       setOperateModule('workbench');
       setSelectedUndertakingId(undertakingId);
       setActiveStratum(stratum);
     },
-    []
+    [moduleId, operateModule, studioTab, connectTab]
   );
 
   const handleOpenPilotWorkbench = useCallback(() => {
@@ -365,7 +371,12 @@ export function App() {
           color: 'var(--ink-tertiary)',
         }}
       >
-        APT-LABS · INITIALIZING SHARED GRAPH KERNEL
+        {loadError ? (
+          <div role="alert" style={{ textAlign: 'center', padding: 24 }}>
+            <p>Could not load the workspace: {loadError}</p>
+            <button className="btn" onClick={() => { setLoadError(null); refreshAll().catch((e) => setLoadError(e.message || 'Unable to load the workspace.')); }}>Retry</button>
+          </div>
+        ) : <span role="status">Loading workspace…</span>}
       </div>
     );
   }
@@ -529,7 +540,9 @@ export function App() {
           PLANE 1: RECURSIVE CONTEXT NAVIGATOR
           ==================================================================== */}
       {navOpen && (
-        <aside className="context-nav" aria-label={`${MODULE_META[moduleId].title} Navigator`}>
+        <aside className="context-nav" aria-label={`${MODULE_META[moduleId].title} Navigator`} onClick={(event) => {
+          if (window.matchMedia('(max-width: 880px)').matches && (event.target as HTMLElement).closest('.nav-item, .rec-row')) setNavOpen(false);
+        }}>
           <div className="pane-header">
             <div className="nav-module-heading">
               <span className="nav-module-word">{MODULE_META[moduleId].title}</span>
@@ -557,24 +570,27 @@ export function App() {
                       setDeepOverview(false);
                     }}
                   >
-                    <span className="nav-item-left"><Layers size={13.5} strokeWidth={1.6} /> My Desk</span>
+                    <span className="nav-item-left"><Layers size={13.5} strokeWidth={1.6} /> Today</span>
                   </button>
 
-                  <div className="nav-section-head" style={{ paddingTop: 10 }}>
-                    <span>WORKSPACE</span>
-                  </div>
-
+                  <button className={`nav-item ${operateModule === 'workbench' ? 'active' : ''}`} onClick={() => { setWorkbenchAssetView(false); setReturnTo(null); setOperateModule('workbench'); }}>
+                    <span className="nav-item-left"><Briefcase size={13.5} strokeWidth={1.6} /> My work</span>
+                  </button>
                   <button
                     className={`nav-item ${operateModule === 'commons' ? 'active' : ''}`}
                     onClick={() => setOperateModule('commons')}
                   >
                     <span className="nav-item-left">
                       <BookOpen size={13.5} strokeWidth={1.6} />
-                      <span>Commons</span>
+                      <span>Community</span>
                     </span>
                     <span className="nav-count">{data.human.ideas.length}</span>
                   </button>
 
+                  <button className={`nav-item ${operateModule === 'records' ? 'active' : ''}`} onClick={() => setOperateModule('records')}>
+                    <span className="nav-item-left"><Database size={13.5} strokeWidth={1.6} /> Records</span>
+                  </button>
+                  <div className="nav-section-head" style={{ paddingTop: 10 }}><span>MORE TOOLS</span></div>
                   <button
                     className={`nav-item ${operateModule === 'network' ? 'active' : ''}`}
                     onClick={() => setOperateModule('network')}
@@ -589,27 +605,6 @@ export function App() {
                   </button>
 
                   <button
-                    className={`nav-item ${operateModule === 'workbench' ? 'active' : ''}`}
-                    onClick={() => setOperateModule('workbench')}
-                  >
-                    <span className="nav-item-left">
-                      <Briefcase size={13.5} strokeWidth={1.6} />
-                      <span>Workbench</span>
-                    </span>
-                    <span className="nav-count">{data.human.assets.length}</span>
-                  </button>
-
-                  <button
-                    className={`nav-item ${operateModule === 'records' ? 'active' : ''}`}
-                    onClick={() => setOperateModule('records')}
-                  >
-                    <span className="nav-item-left">
-                      <Database size={13.5} strokeWidth={1.6} />
-                      <span>Records</span>
-                    </span>
-                  </button>
-
-                  <button
                     className={`nav-item ${operateModule === 'intelligence' ? 'active' : ''}`}
                     onClick={() => setOperateModule('intelligence')}
                   >
@@ -617,7 +612,7 @@ export function App() {
                       <Cpu size={13.5} strokeWidth={1.6} />
                       <span>Intelligence</span>
                     </span>
-                    <span className="autopilot-dot" title="Background agents active" />
+
                   </button>
                 </div>
 
@@ -800,21 +795,30 @@ export function App() {
       <main className="canvas-pane">
         <header className="topbar">
           <div className="topbar-left">
-            {!navOpen && (
+            {(!navOpen || window.matchMedia('(max-width: 880px)').matches) && (
               <button
                 className="btn btn-sm btn-ghost"
-                onClick={() => setNavOpen(true)}
-                title="Expand Navigator ([)"
+                onClick={() => setNavOpen((open) => !open)}
+                aria-label={navOpen ? 'Close navigation' : 'Open navigation'}
+                aria-expanded={navOpen}
+                title="Toggle navigation"
                 style={{ padding: 4, marginRight: 2 }}
               >
                 <PanelLeft size={14} />
+              </button>
+            )}
+            {returnTo && moduleId === 'operate' && operateModule === 'workbench' && (
+              <button className="btn btn-sm btn-ghost" onClick={() => { setModuleId(returnTo.module); setOperateModule(returnTo.operate); setStudioTab(returnTo.studio); setConnectTab(returnTo.connect); setReturnTo(null); }}>
+                ← {returnTo.label}
               </button>
             )}
             <nav className="crumb-trail" aria-label="Breadcrumb">
               {breadcrumbSegments.map((seg, i) => (
                 <React.Fragment key={`${seg}-${i}`}>
                   {i > 0 && <span className="crumb-sep">/</span>}
-                  <span className={i === breadcrumbSegments.length - 1 ? 'crumb-current' : ''}>
+                  <span
+                    className={`${i === 0 ? 'crumb-module' : ''} ${i === breadcrumbSegments.length - 1 ? 'crumb-current' : ''}`.trim()}
+                  >
                     {seg}
                   </span>
                 </React.Fragment>
@@ -823,6 +827,7 @@ export function App() {
           </div>
 
           <div className="topbar-right" style={{ gap: 10 }}>
+            <span className="prototype-label" title="Prototype data; no authenticated session">Demo</span>
             {/* Active persona; the full roster lives in the sovereignty popover */}
             <div className="persona-quick-switch" aria-label="Active persona">
               <button
@@ -855,7 +860,7 @@ export function App() {
               <div style={{ padding: '10px 26px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span className="sublime-eyebrow">Homepage</span>
                 <button className="btn-sublime-ghost" style={{ padding: '5px 12px', fontSize: 11.5 }} onClick={() => setDeepOverview(false)}>
-                  ← Back to My Desk
+                  ← Back to Today
                 </button>
               </div>
               <WorkspaceOverview
@@ -881,7 +886,9 @@ export function App() {
                 if (s === 'connect') setConnectTab(tab as ConnectTab);
               }}
               onOpenAssetInWorkbench={(assetId) => {
+                setReturnTo({ module: 'operate', operate: 'overview', studio: studioTab, connect: connectTab, label: 'Today' });
                 setSelectedAssetId(assetId);
+                setWorkbenchAssetView(true);
                 setOperateModule('workbench');
               }}
               onToggleDeepOverview={() => setDeepOverview(true)}
@@ -932,6 +939,7 @@ export function App() {
             data={data}
             dossier={dossier}
             selectedAssetId={selectedAssetId}
+            showSelectedAsset={workbenchAssetView}
             onSelectAsset={setSelectedAssetId}
             selectedUndertakingId={selectedUndertakingId}
             activeStratum={activeStratum}
