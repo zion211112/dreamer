@@ -15,7 +15,6 @@ import {
   PanelLeft,
   PanelLeftClose,
   PanelRight,
-  Play,
   Radio,
   Search,
   Shield,
@@ -32,7 +31,6 @@ import type {
   UndertakingDossier,
   VerifiableEvidenceBundle,
 } from '../shared/types';
-import { DemoSurface } from './components/DemoSurface';
 import { EntrySurface } from './components/EntrySurface';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { api } from './api';
@@ -58,7 +56,7 @@ import {
   type InspectedEntity,
 } from './components/InspectorAndPalette';
 
-type ModuleId = 'operate' | 'demo' | 'studio' | 'connect';
+type ModuleId = 'operate' | 'studio' | 'connect';
 type OperateModule = 'overview' | 'commons' | 'network' | 'workbench' | 'records' | 'intelligence';
 type StudioTab = 'workflows' | 'packs' | 'ontology' | 'authority' | 'ai_connectors';
 type ConnectTab = 'flows' | 'capital' | 'portal' | 'outbox' | 'vc_verifier';
@@ -71,7 +69,6 @@ interface ToastItem {
 
 const MODULE_META: Record<ModuleId, { title: string; tag: string }> = {
   operate: { title: 'Operate', tag: '' },
-  demo: { title: 'Demo', tag: 'WALKTHROUGH' },
   studio: { title: 'Studio', tag: 'CONFIGURE' },
   connect: { title: 'Connect', tag: 'INTEROP' },
 };
@@ -462,8 +459,6 @@ export function App() {
     if (operateModule === 'workbench' && dossier) {
       breadcrumbSegments.push(dossier.undertaking.code, STRATUM_LABEL[activeStratum]);
     }
-  } else if (moduleId === 'demo') {
-    breadcrumbSegments.push('End-to-end arcs');
   } else if (moduleId === 'studio') {
     breadcrumbSegments.push(STUDIO_TAB_LABEL[studioTab]);
     if (studioTab === 'workflows') {
@@ -506,21 +501,6 @@ export function App() {
             {(openExceptionsCount > 0 || contestedCount > 0) && (
               <span className={`rail-pip ${openExceptionsCount > 0 ? 'breach' : ''}`} />
             )}
-          </button>
-
-          <button
-            role="tab"
-            aria-selected={moduleId === 'demo'}
-            data-module="demo"
-            className={`rail-module-btn ${moduleId === 'demo' ? 'active' : ''}`}
-            onClick={() => {
-              setModuleId('demo');
-              setNavOpen(true);
-            }}
-            title="Demo — six arcs that run end to end against the kernel"
-          >
-            <Play size={17} strokeWidth={1.6} />
-            <span className="rail-module-label">Demo</span>
           </button>
 
           <button
@@ -1062,32 +1042,6 @@ export function App() {
             }}
           />
         </ErrorBoundary>
-        )}
-
-        {/* DEMO — the arcs that run end to end */}
-        {moduleId === 'demo' && (
-          <DemoSurface
-            onGo={(target) => {
-              if (target === 'studio') {
-                setModuleId('studio');
-                setStudioTab('workflows');
-                return;
-              }
-              if (target === 'connect') {
-                setModuleId('connect');
-                setConnectTab('vc_verifier');
-                return;
-              }
-              setModuleId('operate');
-              const operateTarget: OperateModule =
-                target === 'today'
-                  ? 'overview'
-                  : target === 'community'
-                  ? 'commons'
-                  : target;
-              setOperateModule(operateTarget);
-            }}
-          />
         )}
 
         {/* STUDIO */}
