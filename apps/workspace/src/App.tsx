@@ -146,6 +146,15 @@ export function App() {
   const [inspected, setInspected] = useState<InspectedEntity | null>(null);
 
   const [navOpen, setNavOpen] = useState(() => !window.matchMedia('(max-width: 880px)').matches);
+
+  // The navigator's initial state is read once at mount; without this it stays open
+  // when the window narrows, and its 220px column covers the canvas entirely.
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 880px)');
+    const sync = () => setNavOpen(!mq.matches);
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
   const [returnTo, setReturnTo] = useState<{ module: ModuleId; operate: OperateModule; studio: StudioTab; connect: ConnectTab; label: string } | null>(null);
   const [workbenchAssetView, setWorkbenchAssetView] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);

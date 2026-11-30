@@ -3297,3 +3297,55 @@ h1 {
     50% { opacity: 0.55; }
   }
 }
+
+/* ============================================================
+   FIX PASS — responsive nav, one primary CTA, honest tables
+   ============================================================ */
+
+/* (1) Below 880px the navigator is an overlay, so it must never take layout
+   width away from the canvas; the App closes it on resize. */
+@media (max-width: 880px) {
+  .context-nav {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: var(--rail-w, 62px);
+    z-index: 40;
+    box-shadow: 0 8px 24px rgba(17, 17, 17, 0.10);
+  }
+}
+
+/* (2) One primary CTA. Sage was a second, competing primary; pastel is for
+   state, not for actions. */
+.btn-sublime-sage {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--bg-surface);
+}
+.btn-sublime-sage:hover {
+  background: #333333;
+  border-color: #333333;
+}
+
+/* (3) Tables allocate columns instead of letting prose choose. */
+.ledger-table {
+  table-layout: fixed;
+}
+.ledger-table th,
+.ledger-table td {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+.ledger-table td {
+  vertical-align: top;
+}
+/* Codes, hashes and timestamps are single tokens: never break them. */
+.ledger-table td .mono,
+.ledger-table td code {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+  max-width: 100%;
+}
