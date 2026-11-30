@@ -31,6 +31,7 @@ import type {
   UndertakingDossier,
   VerifiableEvidenceBundle,
 } from '../shared/types';
+import { EntrySurface } from './components/EntrySurface';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { api } from './api';
 import {
@@ -130,6 +131,9 @@ function normalizeOperateSlug(slug: string): OperateModule {
 
 export function App() {
   const [actorId, setActorId] = useState<string>('ACT-KEMOLY');
+  // Entry gate: landing → demo access → workspace. Deliberately in-memory only;
+  // there is no session and no persisted auth (see AGENTS.md guardrails).
+  const [entryStage, setEntryStage] = useState<'landing' | 'access' | 'workspace'>('landing');
   const [data, setData] = useState<BootstrapPayload | null>(null);
   const [moduleId, setModuleId] = useState<ModuleId>('operate');
   const [operateModule, setOperateModule] = useState<OperateModule>('overview');
@@ -365,6 +369,19 @@ export function App() {
     },
     [data, pushToast]
   );
+
+  if (entryStage !== 'workspace') {
+    return (
+      <EntrySurface
+        stage={entryStage}
+        onStage={(next) => setEntryStage(next)}
+        onEnter={(nextActorId) => {
+          setActorId(nextActorId);
+          setEntryStage('workspace');
+        }}
+      />
+    );
+  }
 
   if (!data) {
     return (
