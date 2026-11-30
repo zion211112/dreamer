@@ -126,12 +126,7 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
           <div className="entry-partners">
             <span className="entry-partners-label mono">PILOT INSTITUTIONS &amp; PARTNERS</span>
             <div className="entry-partners-row">
-              <BenbenSystemsLogo />
-              {Array.from({ length: 4 }).map((_, i) => (
-                <span key={i} className="entry-partner-slot" aria-hidden="true">
-                  Partner logo
-                </span>
-              ))}
+              <BenbenSystemsLogo solo />
             </div>
           </div>
         </main>

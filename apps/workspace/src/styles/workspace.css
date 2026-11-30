@@ -3826,3 +3826,21 @@ progress {
   font-weight: 300;
   opacity: 0.72;
 }
+
+/* Partner mark stands alone: centred, one size up, with the label above it. */
+.entry-partners { text-align: center; }
+.entry-partners .entry-partners-label { margin-bottom: 18px; }
+.entry-partners-row {
+  justify-content: center;
+  gap: 0;
+}
+
+.partner-logo-solo {
+  height: auto;
+  gap: 14px;
+}
+
+.partner-logo-solo .partner-word {
+  font-size: clamp(24px, 2.4vw, 30px);
+  letter-spacing: -0.032em;
+}
