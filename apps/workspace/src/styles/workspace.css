@@ -3765,3 +3765,41 @@ progress {
   flex-direction: column;
   justify-content: center;
 }
+
+/* Partner strip: quiet social proof after the claim, before the footer.
+   Slots are deliberately empty — swap in partner SVGs at equal optical height. */
+.entry-partners {
+  margin-top: clamp(28px, 4vh, 44px);
+  padding-top: 18px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.entry-partners-label {
+  display: block;
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: var(--ink-tertiary);
+  margin-bottom: 14px;
+}
+
+.entry-partners-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 40px;
+}
+
+.entry-partner-slot {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 34px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono, monospace);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  opacity: 0.75;
+}

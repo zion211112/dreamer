@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- APT-LABS LOGO 04: THE KEYSTONE BRIDGE (BRAIN + HANDS + CAPITAL) -->
+  <rect width="256" height="256" rx="28" fill="#0B0D0C"/>
+  <!-- Left Pillar (Hands / Fabrication) -->
+  <path d="M54 198V110L98 66V198H54Z" fill="#F2EFE9"/>
+  <!-- Right Pillar (Capital / Industry) -->
+  <path d="M202 198V110L158 66V198H202Z" fill="#F2EFE9"/>
+  <!-- Center Golden Keystone locking both flanks into a sovereign arch -->
+  <path d="M106 54H150L140 132H116L106 54Z" fill="#D6B26E"/>
+  <!-- Lower lintel crossbar -->
+  <rect x="108" y="154" width="40" height="14" fill="#D6B26E"/>
+  <!-- Sub-pillar stability dot -->
+  <rect x="122" y="180" width="12" height="18" fill="#F2EFE9" fill-opacity="0.4"/>
+</svg>

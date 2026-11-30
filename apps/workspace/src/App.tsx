@@ -31,13 +31,13 @@ import type {
   UndertakingDossier,
   VerifiableEvidenceBundle,
 } from '../shared/types';
+import { AptLabsMark } from './components/AptLabsMark';
 import { EntrySurface } from './components/EntrySurface';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { api } from './api';
 import {
   FourAxisPips,
   MonogramAvatar,
-  TectonicMark,
   toneForState,
 } from './components/EpistemicUI';
 import type { UndertakingStratum } from './components/UndertakingWorkspace';
@@ -481,7 +481,7 @@ export function App() {
           title="APT-LABS · Back to landing"
           aria-label="APT-LABS home"
         >
-          <TectonicMark size={19} />
+          <AptLabsMark size={24} />
         </button>
 
         <div className="rail-modules" role="tablist" aria-orientation="vertical">

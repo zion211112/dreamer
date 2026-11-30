@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { AptLabsMark } from './AptLabsMark';
 import { ArrowRight, CheckCircle2, Fingerprint, ShieldCheck, Users } from './icons';
 
 type DemoActor = {
@@ -51,6 +52,8 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
       .then((boot) => {
         const list = (boot.actors ?? [])
           .filter((a) => a.actorType !== 'ai_agent')
+          // Kemoly is the default person: he builds the platform, so he opens it.
+          .sort((a, b) => (a.id === 'ACT-KEMOLY' ? -1 : b.id === 'ACT-KEMOLY' ? 1 : 0))
           .map((a) => ({
             id: a.id,
             name: a.name,
@@ -73,7 +76,7 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
     return (
       <div className="entry">
         <header className="entry-bar">
-          <span className="entry-mark" aria-hidden="true" />
+          <AptLabsMark size={26} title="APT-LABS" />
           <span className="entry-wordmark mono">APT-LABS</span>
           <span className="entry-bar-right mono">Demo · prototype kernel</span>
         </header>
@@ -115,6 +118,17 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
                   <span className="entry-surface-name">{surface.name}</span>
                   <span className="entry-surface-line">{surface.line}</span>
                 </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="entry-partners">
+            <span className="entry-partners-label mono">PILOT INSTITUTIONS &amp; PARTNERS</span>
+            <div className="entry-partners-row">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <span key={i} className="entry-partner-slot" aria-hidden="true">
+                  Partner logo
+                </span>
               ))}
             </div>
           </div>
