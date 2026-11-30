@@ -192,6 +192,8 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
               <img
                 className="brief-image"
                 src="/briefing.webp"
+                width={1040}
+                height={693}
                 alt="Three technicians in work aprons examining a brass-fitted generator on a timber bench, with a micro-hydro weir, workshops and a mountain ridge behind them."
               />
             </div>
