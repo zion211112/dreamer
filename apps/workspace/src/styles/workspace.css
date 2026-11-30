@@ -4032,3 +4032,177 @@ progress {
   transition: top 120ms ease;
 }
 .entry-skip:focus { top: 8px; }
+
+/* ============================================================
+   ENTRY — the productive cycle
+   Monumental serif statement, then one rail with five stations.
+   ============================================================ */
+
+.entry-hero {
+  text-align: center;
+  max-width: 960px;
+  margin: 0 auto;
+  padding-top: clamp(16px, 4vh, 48px);
+}
+
+.entry-hero .entry-eyebrow { margin-bottom: 20px; }
+
+.entry-hero-title {
+  font-family: var(--font-serif);
+  font-size: clamp(38px, 5.4vw, 72px);
+  line-height: 0.98;
+  letter-spacing: -0.036em;
+  font-weight: 400;
+  max-width: 17ch;
+  margin: 0 auto clamp(20px, 3.2vh, 30px);
+  text-wrap: balance;
+}
+
+.entry-hero-sub {
+  font-size: clamp(15px, 1.4vw, 17px);
+  line-height: 1.58;
+  color: var(--ink-secondary);
+  max-width: 60ch;
+  margin: 0 auto 18px;
+  text-wrap: pretty;
+}
+
+.entry-hero-body {
+  font-size: 14.5px;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+  max-width: 66ch;
+  margin: 0 auto;
+  text-wrap: pretty;
+}
+
+.entry-actions-center {
+  justify-content: center;
+  margin: clamp(28px, 4.4vh, 40px) 0 0;
+}
+
+/* ---- The rail ---- */
+
+.cycle {
+  margin-top: clamp(52px, 9vh, 96px);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.cycle-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 13px;
+}
+
+.cycle-head h2,
+.cycle-head span {
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  font-weight: 500;
+  color: var(--ink-tertiary);
+  margin: 0;
+}
+
+.cycle-rail {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 26px 0 0;
+  padding: 0;
+}
+
+/* Vertical hairlines hang from the rail: five stations, one line. */
+.cycle-rail li {
+  padding: 0 20px 6px 20px;
+  border-left: 1px solid var(--border-hairline);
+  min-width: 0;
+}
+
+.cycle-rail li:first-child { padding-left: 0; border-left: 0; }
+.cycle-rail li:last-child { padding-right: 0; }
+
+.cycle-num {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--ink-tertiary);
+  margin-bottom: 16px;
+}
+
+.cycle-title {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.2;
+  letter-spacing: -0.018em;
+  font-weight: 400;
+  margin: 0 0 10px;
+  max-width: 15ch;
+  text-wrap: balance;
+}
+
+.cycle-body {
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cycle-rail li {
+    animation: cycle-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+  @keyframes cycle-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@media (max-width: 1020px) {
+  .cycle-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 30px; }
+  .cycle-rail li:nth-child(4) { padding-left: 0; border-left: 0; }
+}
+
+@media (max-width: 720px) {
+  .cycle-rail { grid-template-columns: 1fr; row-gap: 0; }
+  .cycle-rail li,
+  .cycle-rail li:nth-child(4) {
+    padding: 18px 0;
+    border-left: 0;
+    border-top: 1px solid var(--border-hairline);
+  }
+  .cycle-rail li:first-child { border-top: 0; padding-top: 0; }
+  .cycle-title { max-width: none; }
+  .entry-hero-title { max-width: 20ch; }
+  .cycle-head span { display: none; }
+}
+
+/* Zero must not read as a letter: sans tabular figures for the station marks. */
+.cycle-num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  font-weight: 500;
+}
+
+/* Air between the rail and the pilot mark. */
+.entry-partners { margin-top: clamp(44px, 8vh, 84px); }
+
+/* Dividers must touch the rail, so the five read as stations on one line
+   rather than five ticks floating beneath a rule. */
+.cycle-rail { margin-top: 0; }
+.cycle-rail li { padding-top: 26px; }
+
+@media (max-width: 720px) {
+  .cycle-rail li,
+  .cycle-rail li:nth-child(4) { padding-top: 18px; }
+  .cycle-rail li:first-child { padding-top: 0; }
+}
+
+/* One rail: the label sits above the line, the five stations hang from it. */
+.cycle { border-top: 0; }
+.cycle-head { border-bottom: 1px solid var(--border-hairline); padding-bottom: 14px; }

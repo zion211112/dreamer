@@ -18,53 +18,32 @@ type Props = {
   onEnter: (actorId: string) => void;
 };
 
-/** The transformation chain, stated as procedure rather than metaphor. */
-const CHAIN = [
+const CYCLE = [
   {
     n: '01',
-    title: 'Register the need',
-    body: 'A condition is recorded with location, urgency and exposure, and routed to the institution that owns it.',
+    title: 'Capture the leak',
+    body: 'Institutional needs, recurring maintenance failures, and high-import bottlenecks are logged with real cost, volume, and location.',
   },
   {
     n: '02',
-    title: 'Authorise the mandate',
-    body: 'A named official constitutes an undertaking, bounded by a budget envelope and a pinned workflow version.',
+    title: 'Form a production cell',
+    body: 'Local fabricators, engineers, workshops, and cooperatives bind around a concrete specification, delivery schedule, and clear unit economics.',
   },
   {
     n: '03',
-    title: 'Bind and execute',
-    body: 'Commitments are bound to specific parties, with dates, resources and custody recorded as they change.',
+    title: 'Push verifiable output',
+    body: 'Work moves forward in plain steps on the floor — every fabricated part, field repair, or software milestone logged and time-stamped without bureaucratic paperwork.',
   },
   {
     n: '04',
-    title: 'Verify the claim',
-    body: 'Settlement is blocked until the required evidence is filed and an independent party signs the claim.',
+    title: 'Certify independently',
+    body: 'Settlement and capital tranches unlock only when an independent inspector or testing standard verifies the physical output.',
   },
   {
     n: '05',
-    title: 'Keep the record',
-    body: 'Every action is hash-sealed to a provenance chain and can be exported as a verifiable credential.',
+    title: 'Compound ownership and memory',
+    body: 'Money settles, output is metered, and creator blueprints retain royalty rights — so every completed build strengthens the next one across counties.',
   },
-];
-
-const AUDIENCES = [
-  ['County governments and ministries', 'Mandates, procurement and project assurance in one auditable record.'],
-  ['Contractors and suppliers', 'Claims that settle on filed evidence rather than on relationship.'],
-  ['Independent verifiers', 'Scoped authority to certify, with separation of duties enforced by the kernel.'],
-  ['Development partners and lenders', 'Portfolio evidence that can be audited outside the system that produced it.'],
-];
-
-const ASSURANCE = [
-  'Separation of duties is enforced: a submitting institution cannot verify its own claim.',
-  'Records are append-only and Ed25519-signed. No distributed ledger or token is required.',
-  'Access is institution-scoped: private ceilings and internal notes are excluded by policy, not hidden in the interface.',
-];
-
-const TRUST = [
-  'Evidence-gated settlement',
-  'Ed25519-signed records',
-  'Institution-scoped access',
-  'Portable W3C credentials',
 ];
 
 export function EntrySurface({ stage, onStage, onEnter }: Props) {
@@ -111,73 +90,44 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
         </header>
 
         <main className="entry-main entry-main-wide" id="entry-main">
-          <p className="entry-eyebrow mono">INSTITUTIONAL WORKING RECORD</p>
-          <h1 className="entry-display">
-            Mandates, commitments and claims, recorded so they can be proven.
-          </h1>
-          <p className="entry-lede">
-            APT-LABS is an operating system for public and institutional work. It registers needs,
-            authorises mandates, binds commitments, gates settlement on evidence and keeps a
-            tamper-evident record that survives staff changes, audits and handovers.
-          </p>
-
-          <div className="entry-actions">
-            <button className="entry-cta" onClick={() => onStage('access')}>
-              Enter the workspace
-              <ArrowRight size={15} strokeWidth={2} />
-            </button>
-            <span className="entry-note mono">
-              Prototype · sample institutional data · no account required
-            </span>
+          <div className="entry-hero">
+            <p className="entry-eyebrow mono">PRODUCTIVE INFRASTRUCTURE</p>
+            <h1 className="entry-display entry-hero-title">
+              Turn productive work into national capacity.
+            </h1>
+            <p className="entry-hero-sub">
+              Nations do not industrialize on speeches or imports. They industrialize when
+              institutional demand, skilled hands, independent verification, and capital move on
+              the same trusted rail.
+            </p>
+            <p className="entry-hero-body">
+              Apt-Labs is an operating system that connects institutional needs, local production
+              cells, independent standards verification, and direct settlement — so every shilling
+              spent builds permanent domestic capability and a permanent public record.
+            </p>
+            <div className="entry-actions entry-actions-center">
+              <button className="entry-cta" onClick={() => onStage('access')}>
+                Enter the workspace
+                <ArrowRight size={15} strokeWidth={2} />
+              </button>
+              <span className="entry-note mono">Prototype · sample institutional data</span>
+            </div>
           </div>
 
-          <ul className="entry-trust">
-            {TRUST.map((item) => (
-              <li key={item} className="mono">
-                <CheckCircle2 size={12} strokeWidth={2} />
-                {item}
-              </li>
-            ))}
-          </ul>
-
-          <section className="entry-section">
-            <h2 className="entry-section-label mono">HOW WORK MOVES</h2>
-            <ol className="entry-chain">
-              {CHAIN.map((step) => (
-                <li key={step.n}>
-                  <span className="entry-step-num mono">{step.n}</span>
-                  <h3 className="entry-step-title">{step.title}</h3>
-                  <p className="entry-step-body">{step.body}</p>
+          <section className="cycle">
+            <div className="cycle-head">
+              <h2 className="mono">THE PRODUCTIVE CYCLE</h2>
+              <span className="mono">FIVE STATIONS · ONE RAIL</span>
+            </div>
+            <ol className="cycle-rail">
+              {CYCLE.map((step, i) => (
+                <li key={step.n} style={{ ['--i' as string]: i }}>
+                  <span className="cycle-num mono">{step.n}</span>
+                  <h3 className="cycle-title">{step.title}</h3>
+                  <p className="cycle-body">{step.body}</p>
                 </li>
               ))}
             </ol>
-          </section>
-
-          <section className="entry-section entry-two-col">
-            <div>
-              <h2 className="entry-section-label mono">WHO IT IS FOR</h2>
-              <dl className="entry-list">
-                {AUDIENCES.map(([who, what]) => (
-                  <div key={who}>
-                    <dt>{who}</dt>
-                    <dd>{what}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            <div>
-              <h2 className="entry-section-label mono">WHAT IT GUARANTEES</h2>
-              <ul className="entry-list entry-list-ruled">
-                {ASSURANCE.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              <p className="entry-status mono">
-                Status: prototype. Identity is not yet verified and this environment holds sample
-                data. Better Auth and PostgreSQL are required before production use.
-              </p>
-            </div>
           </section>
 
           <div className="entry-partners">
@@ -190,7 +140,8 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
 
         <footer className="entry-foot">
           <span className="mono">
-            APT-LABS · prototype kernel · not a production deployment · sample data only
+            APT-LABS · prototype kernel · sample data · identity is not verified on this
+            environment
           </span>
         </footer>
       </div>
