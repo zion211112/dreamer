@@ -7,8 +7,8 @@ if (!process.env['DATABASE_URL']) {
 
 export default defineConfig({
   dialect: 'postgresql',
-  schema: ['./src/server/db/schema.ts', './src/server/benbenos/schema.ts'],
-  out: './src/server/db/migrations',
+  schema: ['./apps/workspace/server/db/schema.ts'],
+  out: './apps/workspace/server/db/migrations',
   dbCredentials: { url: process.env['DATABASE_URL'] },
   strict: true,
   verbose: true,

@@ -104,12 +104,12 @@
 
 **Interfaces:** `getPostgresDb(config): { pool, db }`; `auth` created from Better Auth + Drizzle PostgreSQL adapter; tables include Better Auth user/session/account/verification plus B12 `apt_persons`, `organizations`, `organization_memberships`, invitations and `actor_memberships`. Use explicit FK, unique active membership, revoked/created timestamps and transaction-safe actor links. `drizzle.config.ts` must point only to active workspace schema and migrations, not deleted `src/server` paths.
 
-- [ ] **Step 1: Add schema tests for FK/unique constraints and auth table names.** Include two organizations, same person in both, revoked membership, and duplicate active person/org membership.
-- [ ] **Step 2: Generate migration from schema and inspect SQL.** Confirm additive create/alter only; no DROP/TRUNCATE; no Supabase dependency.
-- [ ] **Step 3: Apply migration to the isolated `postgres-test` database after verified health.** Use explicit `npm run db:migrate:test`; do not connect migrations to the existing persistent `postgres` service. Record schema version, not secrets.
-- [ ] **Step 4: Add Better Auth config with email/password, verification and reset delivery via configured SMTP; restrict trusted origins; cookies same-origin/HTTP-only/SameSite and secure in production.** Do not enable social providers without real credentials/config/tests.
-- [ ] **Step 5: Test Better Auth create/sign-in/get-session/sign-out against isolated Postgres + Mailpit.** Verify cookie flags and that no password/token is logged.
-- [ ] **Step 6: Run `npm run build:api`, schema integration tests, and `npm run db:generate` idempotence check. Commit.**
+- [x] **Step 1: Add schema and live PostgreSQL tests for FK/unique constraints and auth table names.** Includes two organizations, one person in both, revoked membership, duplicate active membership, and actor/organization composite FK isolation.
+- [x] **Step 2: Generate migration from schema and inspect SQL.** Initial generated SQL exposed a composite FK/constraint mismatch; fixed via proper unique constraint and regenerated a fresh baseline. SQL is create/constraint/index only; no DROP/TRUNCATE/Supabase.
+- [x] **Step 3: Apply migration to the isolated `postgres-test` database after verified health.** `npm run db:migrate:test` succeeded; `0000_chubby_rachel_grey` applied to disposable tmpfs only. Persistent identity container was never started.
+- [ ] **Step 4: Add Better Auth config with email/password, verification and reset delivery via configured SMTP; restrict trusted origins; cookies same-origin/HTTP-only/SameSite and secure in production.** NOT STARTED: real authentication/session implementation is security-sensitive and held for explicit user authorization. Nodemailer dependency experiment was reverted.
+- [ ] **Step 5: Test Better Auth create/sign-in/get-session/sign-out against isolated Postgres + Mailpit.** NOT STARTED pending authorization in Step 4.
+- [x] **Step 6: Run current schema gates.** `npm run build:api`, schema unit tests, `npm run test:db`, `npm run db:generate:test` (no schema changes), SQLite contracts, full UI tests, and Vite build passed. Auth tests are not part of this scope yet.
 
 ### Task 4: Resolve authenticated person, membership and actor server-side
 
