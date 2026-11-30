@@ -1,5 +1,28 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+
+// The icon module pulls ~240 Phosphor ESM files, which kills the Vitest worker on
+// this host (worker exits before collection completes). This spec asserts copy and
+// structure, not iconography, so icons are stubbed out here.
+vi.mock('./icons', () => {
+  const Icon = () => null;
+  // Any name the component imports resolves to a no-op icon; Vitest checks
+  // exported names with `in`, so the proxy must claim every key exists.
+  return new Proxy(
+    {},
+    {
+      get: (_target, prop) =>
+        prop === 'then' || prop === '__esModule' ? undefined : Icon,
+      has: () => true,
+      getOwnPropertyDescriptor: () => ({
+        enumerable: true,
+        configurable: true,
+        value: Icon,
+      }),
+    },
+  );
+});
+
 import { BenbenosPilotSurface } from './BenbenosPilotSurface';
 
 describe('BenbenosPilotSurface', () => {
