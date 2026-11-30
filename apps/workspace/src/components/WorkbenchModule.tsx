@@ -980,7 +980,7 @@ export function WorkbenchModule({
                           className="btn btn-sm btn-verified"
                           disabled={!canAuth}
                           onClick={async () => {
-                            const res = await onExecuteCommand('authorise_undertaking', {
+                            const res = await onExecuteCommand('authorise_and_constitute_undertaking', {
                               intentionId: intent.id,
                               mandateText: `Authorised in Workbench from ${intent.code}: ${intent.title}`,
                               budgetEnvelopeKes: 1450000,

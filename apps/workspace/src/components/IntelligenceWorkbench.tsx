@@ -850,7 +850,7 @@ export function IntelligenceWorkbench({
                       className="btn btn-sm"
                       disabled={savedFindingIdx === idx}
                       onClick={async () => {
-                        await onExecuteCommand('create_knowledge', {
+                        await onExecuteCommand('publish_knowledge_record', {
                           undertakingId: f.citations[0]?.undertakingId ?? null,
                           kind: 'lesson',
                           title: `[Intelligence Finding] ${f.title}`,

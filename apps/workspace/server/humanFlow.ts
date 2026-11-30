@@ -174,6 +174,7 @@ export function seedHumanFlowIfEmpty(db: Database.Database): void {
     'studio_publish',
     'connect_dispatch',
     'create_intention',
+    'report_need',
   ]);
 
   db.prepare(`
@@ -211,6 +212,21 @@ export function seedHumanFlowIfEmpty(db: Database.Database): void {
   );
 
   const now = new Date().toISOString();
+
+  // Backfill: intake runs through `submit_intention`, which requires `report_need`.
+  // Databases seeded before that rename only carry `create_intention`, so grant it idempotently.
+  for (const actorId of ['ACT-KEMOLY', 'ACT-CHRISTINE']) {
+    const row = db.prepare('SELECT permissions_json FROM actors WHERE id = ?').get(actorId) as
+      | { permissions_json: string }
+      | undefined;
+    if (!row) continue;
+    const perms: string[] = JSON.parse(row.permissions_json);
+    if (perms.includes('report_need')) continue;
+    db.prepare('UPDATE actors SET permissions_json = ? WHERE id = ?').run(
+      JSON.stringify([...perms, 'report_need']),
+      actorId
+    );
+  }
 
   // 2. Seed wallets
   const insertWallet = db.prepare(`

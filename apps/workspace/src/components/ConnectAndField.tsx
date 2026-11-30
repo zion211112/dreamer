@@ -587,8 +587,8 @@ export function ConnectSurface({
                     className="btn btn-authority"
                     style={{ width: '100%' }}
                     onClick={() =>
-                      onExecuteCommand('dispatch_outbox', {
-                        eventId: selectedNode.outboxMatch!.id,
+                      onExecuteCommand('connect_dispatch_webhook', {
+                        outboxId: selectedNode.outboxMatch!.id,
                       })
                     }
                   >

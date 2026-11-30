@@ -985,7 +985,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                         className="btn btn-sm btn-verified"
                         disabled={!contribText.trim()}
                         onClick={async () => {
-                          await onExecuteCommand('create_knowledge', {
+                          await onExecuteCommand('publish_knowledge_record', {
                             undertakingId: pane.undertakingId ?? null,
                             kind: contribKind,
                             title: `[${contribPolarity} ${pane.code}] ${contribText.slice(0, 56)}`,
@@ -1103,7 +1103,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                     className="btn btn-sm btn-authority"
                     disabled={!briefTitle.trim() || !briefProblem.trim()}
                     onClick={async () => {
-                      await onExecuteCommand('create_intention', {
+                      await onExecuteCommand('submit_intention', {
                         title: briefTitle,
                         description: briefProblem,
                         location: briefLocation,
@@ -1212,7 +1212,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
                                 : 'Switch to Dr. Wanjiku Njoroge (Director) to authorise'
                             }
                             onClick={() =>
-                              onExecuteCommand('authorise_undertaking', {
+                              onExecuteCommand('authorise_and_constitute_undertaking', {
                                 intentionId: intent.id,
                                 mandateText: `Authorised from Commons Opportunity Brief ${intent.code}: ${intent.title}`,
                                 budgetEnvelopeKes: Number(authorisationBudgets[intent.id]),

@@ -3765,3 +3765,145 @@ progress {
   flex-direction: column;
   justify-content: center;
 }
+
+/* ============================================================
+   DEMO — walkthrough arcs
+   ============================================================ */
+
+.demo-surface {
+  padding: 32px 40px 64px;
+  max-width: 1120px;
+}
+
+.demo-head {
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 22px;
+  margin-bottom: 8px;
+}
+
+.demo-title {
+  font-family: var(--font-serif);
+  font-size: clamp(26px, 2.6vw, 36px);
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  font-weight: 400;
+  margin: 0 0 12px;
+  max-width: 24ch;
+}
+
+.demo-lede {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  max-width: 68ch;
+  margin: 0 0 14px;
+}
+
+.demo-meta {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: var(--ink-tertiary);
+  text-transform: uppercase;
+}
+
+.demo-arcs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.demo-arc {
+  padding: 22px 0 20px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.demo-arc-top {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+}
+
+.demo-arc-index {
+  font-size: 11px;
+  color: var(--ink-tertiary);
+  padding-top: 4px;
+}
+
+.demo-arc-title {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0 0 5px;
+}
+
+.demo-arc-thesis {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  margin: 0;
+  max-width: 66ch;
+}
+
+.demo-arc-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+.demo-arc-go:hover { border-color: var(--ink-primary); background: var(--bg-recessed); }
+
+.demo-steps {
+  list-style: none;
+  margin: 14px 0 0 50px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.demo-steps li {
+  display: grid;
+  grid-template-columns: 16px 210px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+
+.demo-step-mark { color: var(--ink-tertiary); display: inline-flex; transform: translateY(2px); }
+.demo-step-where {
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+  color: var(--ink-tertiary);
+}
+.demo-step-do { font-size: 12.5px; line-height: 1.5; color: var(--ink-primary); }
+
+.demo-foot {
+  margin-top: 26px;
+  padding: 16px 18px;
+  background: var(--bg-recessed);
+  border-left: 2px solid var(--ink-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  max-width: 78ch;
+}
+.demo-foot p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-secondary); }
+.demo-foot strong { color: var(--ink-primary); font-weight: 600; }
+
+@media (max-width: 880px) {
+  .demo-surface { padding: 24px 20px 48px; }
+  .demo-arc-top { grid-template-columns: 26px minmax(0, 1fr); }
+  .demo-arc-go { grid-column: 2; justify-self: start; }
+  .demo-steps { margin-left: 26px; }
+  .demo-steps li { grid-template-columns: 16px minmax(0, 1fr); }
+  .demo-step-do { grid-column: 2; }
+}

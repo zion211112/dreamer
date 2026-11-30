@@ -85,6 +85,13 @@ export function UndertakingWorkspace({
   // Inline governed forms
   const [showDecisionForm, setShowDecisionForm] = useState(false);
   const [decTitle, setDecTitle] = useState('');
+  // Builders are seeded with `submit_claim`; contractors carry the narrower names.
+  // Either authority may file a claim, so the controls must not hide behind one spelling.
+  const hasClaimAuthority =
+    currentActor.permissions.includes('submit_claim') ||
+    currentActor.permissions.includes('submit_completion_claim') ||
+    currentActor.permissions.includes('submit_contradictory_claim');
+
   const [decType, setDecType] = useState<'adjudicate_dispute' | 'amend_scope' | 'reopen'>('adjudicate_dispute');
   const [decRationale, setDecRationale] = useState('');
   const [decScope, setDecScope] = useState<'undertaking_scoped' | 'institutional_private'>('undertaking_scoped');
@@ -975,7 +982,7 @@ export function UndertakingWorkspace({
                 {dossier.claims.length} accounts · {contestedClaims.length} contested
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
-                {currentActor.permissions.includes('submit_completion_claim') && (
+                {hasClaimAuthority && (
                   <button
                     className="btn btn-sm btn-authority"
                     onClick={() => setShowClaimForm(showClaimForm === 'completion' ? 'none' : 'completion')}
@@ -983,7 +990,7 @@ export function UndertakingWorkspace({
                     <Plus size={12} /> Submit Completion Claim
                   </button>
                 )}
-                {currentActor.permissions.includes('submit_contradictory_claim') && (
+                {hasClaimAuthority && (
                   <button
                     className="btn btn-sm btn-breach"
                     onClick={() => setShowClaimForm(showClaimForm === 'contradictory' ? 'none' : 'contradictory')}

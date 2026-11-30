@@ -1538,6 +1538,18 @@ export function executeCommand(
     }
   };
 
+  // Some capabilities are seeded under a narrower or broader name depending on the
+  // institution (e.g. `submit_claim` for builders vs `submit_completion_claim` for
+  // contractors). Either satisfies the command; the specific name wins if present.
+  const requireAnyPerm = (perms: string[]) => {
+    if (perms.some((perm) => actor.permissions.includes(perm))) return;
+    throw new EngineError(
+      403,
+      'AUTHORITY_DENIED',
+      `Actor ${actor.name} (${actor.role}) lacks required authority "${perms.join('" or "')}" for command "${command}".`
+    );
+  };
+
   const runTx = db.transaction(() => {
     const now = new Date().toISOString();
 
@@ -2016,7 +2028,11 @@ export function executeCommand(
       case 'submit_completion_claim':
       case 'submit_contradictory_claim': {
         const isContra = command === 'submit_contradictory_claim';
-        requirePerm(isContra ? 'submit_contradictory_claim' : 'submit_completion_claim');
+        requireAnyPerm(
+          isContra
+            ? ['submit_contradictory_claim', 'submit_claim']
+            : ['submit_completion_claim', 'submit_claim']
+        );
 
         const undertakingId = String(payload.undertakingId ?? '');
         const undRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId);
