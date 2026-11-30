@@ -3803,3 +3803,26 @@ progress {
   color: var(--ink-tertiary);
   opacity: 0.75;
 }
+
+/* First real partner mark: same optical height as the empty slots (34px box,
+   22px cap height) so future logos align without per-file tuning. */
+.partner-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  color: var(--ink-primary);
+}
+
+.partner-word {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.028em;
+  white-space: nowrap;
+}
+
+.partner-word-thin {
+  font-weight: 300;
+  opacity: 0.72;
+}

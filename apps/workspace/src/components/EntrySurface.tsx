@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { AptLabsMark } from './AptLabsMark';
+import { BenbenSystemsLogo } from './PartnerLogos';
 import { ArrowRight, CheckCircle2, Fingerprint, ShieldCheck, Users } from './icons';
 
 type DemoActor = {
@@ -125,7 +126,8 @@ export function EntrySurface({ stage, onStage, onEnter }: Props) {
           <div className="entry-partners">
             <span className="entry-partners-label mono">PILOT INSTITUTIONS &amp; PARTNERS</span>
             <div className="entry-partners-row">
-              {Array.from({ length: 5 }).map((_, i) => (
+              <BenbenSystemsLogo />
+              {Array.from({ length: 4 }).map((_, i) => (
                 <span key={i} className="entry-partner-slot" aria-hidden="true">
                   Partner logo
                 </span>
