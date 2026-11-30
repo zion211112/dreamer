@@ -17,8 +17,12 @@
     "test:server": "cd apps/workspace && tsx server/verify.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:local:up": "docker compose -f docker-compose.identity.yml up -d",
+    "db:local:up": "docker compose -f docker-compose.identity.yml up -d postgres",
     "db:local:down": "docker compose -f docker-compose.identity.yml stop postgres",
+    "db:test:up": "docker compose -f docker-compose.identity.yml up -d --wait postgres-test",
+    "db:test:down": "docker compose -f docker-compose.identity.yml stop postgres-test",
+    "mail:local:up": "docker compose -f docker-compose.identity.yml up -d --wait mailpit",
+    "mail:local:down": "docker compose -f docker-compose.identity.yml stop mailpit",
     "db:seed": "cd apps/workspace && tsx server/seed-cli.ts"
   },
   "dependencies": {

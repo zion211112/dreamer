@@ -71,7 +71,7 @@
 - [x] **Step 1: Add B18 with authority and scope.** State that B18 supersedes only B15's five visible Operate destinations as the primary presentation; retain environment/domain semantics and B12/B13 authority. Explain routes, four doors, contextual deep links, and no feature disappearance. Narrow B14/B15 wording to distinguish historical implementation evidence from the current runnable stack.
 - [x] **Step 2: Correct charter/agent docs without claiming auth/Postgres UI is implemented.** Separate active React/Vite prototype facts from accepted target architecture; identify B12 stack as target until DB/session evidence passes.
 - [x] **Step 3: Run consistency scan.** Search `docs/design/charter.md`, `AGENTS.md`, `QUICKSTART.md`, B14/B15 for claims of current nav/frontend/auth. Expected: no statement simultaneously calls the old five-door rail the active target and B18 the current chosen presentation; B14 remains a separate migration decision. Verified by grep/manual read; updated stale current-runtime claims in B14/B15 and agent docs.
-- [ ] **Step 4: Commit.** `git add docs/decisions/B18-task-first-workspace.md docs/design/charter.md docs/decisions/B14-preact-browser-client.md docs/decisions/B15-workspace-environments.md docs/superpowers/specs/2026-11-30-aptlabs-end-to-end-workspace-design.md docs/superpowers/plans/2026-11-30-aptlabs-end-to-end-workspace.md AGENTS.md QUICKSTART.md && git commit -m "docs: adopt task-first workspace navigation"`.
+- [x] **Step 4: Commit.** `e8734d5 docs: adopt task-first workspace navigation` (local only; not pushed).
 
 ### Task 2: Make local PostgreSQL and mail testing recoverable, not destructive
 
@@ -84,12 +84,12 @@
 
 **Interfaces:** `loadConfig(env): AppConfig` validates `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, trusted origins, SMTP, and `NODE_ENV`; test config can use explicit test-only secrets. Missing production credentials fail startup/readiness closed. Add local Mailpit SMTP only as a dev/test service; no public OAuth placeholders.
 
-- [ ] **Step 1: Write config tests.** `rejectsMissingProductionSecret`, `rejectsWeakProductionSecret`, `requiresDatabaseUrl`, `restrictsTrustedOrigins`, and `allowsExplicitLocalTestConfig` assert exact behavior.
-- [ ] **Step 2: Run `npx vitest run apps/workspace/server/config.test.ts`; confirm the tests fail for missing implementation.**
-- [ ] **Step 3: Implement config validation and local Mailpit service.** Keep PostgreSQL volume name and port unchanged; do not add `down -v`. Document `npm run db:local:up`, health wait, mail UI port, and stop-without-volume-deletion.
-- [ ] **Step 4: Run config test and `docker compose -f docker-compose.identity.yml config`.** Expected: tests pass and compose renders without changing volume declaration.
-- [ ] **Step 5: Start only the isolated `postgres-test` service and verify `pg_isready` on its distinct port.** Its data directory is tmpfs; the existing stopped `postgres` container and named volume stay untouched. Stop the ephemeral service after verification.
-- [ ] **Step 6: Commit config/compose only after test-service health check.**
+- [x] **Step 1: Write config tests.** `apps/workspace/server/config.test.ts` covers required DB URL, missing/weak production secret, explicit local config, exact/wildcard/HTTPS origin rules, production SMTP requirements, and partial SMTP config.
+- [x] **Step 2: Run config tests before implementation.** Confirmed the initial run failed because the implementation file did not exist.
+- [x] **Step 3: Implement config validation and local Mailpit service.** Retained persistent Postgres volume/port; added an isolated tmpfs test service and Mailpit bound to localhost, safe up/stop scripts, SMTP settings, and local instructions.
+- [x] **Step 4: Run config test and Compose validation.** Config tests passed and `docker compose ... config --quiet` succeeded; persistent volume declaration remains unchanged.
+- [x] **Step 5: Start only isolated `postgres-test` and verify health.** `pg_isready` succeeded on port 54330; tmpfs service stopped afterward. Mailpit Compose health and `http://127.0.0.1:8025/` succeeded, then it stopped. Persistent container remained exited and its volume remained present/untouched.
+- [x] **Step 6: Commit config/compose only after test-service health check.** `git status`/diff reviewed; commit includes only the isolated config, local service definitions, instructions, and this plan's evidence. The SQLite app remains runtime-default.
 
 ### Task 3: Add PostgreSQL schemas and Better Auth, with additive migration proof
 

@@ -38,9 +38,16 @@ npm run build:api
 npm test
 npm run test:server  # SQLite prototype kernel contracts
 
-# PostgreSQL/Better Auth integration is in progress; do not run db:migrate
-# against the persistent local identity volume during this implementation.
+# Disposable Postgres test service (tmpfs; disappears when stopped)
+npm run db:test:up
+npm run db:test:down
 
+# Local-only email catcher: SMTP 127.0.0.1:1025, inbox http://127.0.0.1:8025
+npm run mail:local:up
+npm run mail:local:down
+
+# Never run migrations against the existing persistent `postgres` service
+# until its volume contents are explicitly backed up and reviewed.
 # Stop local PostgreSQL without deleting its volume
 npm run db:local:down
 ```
