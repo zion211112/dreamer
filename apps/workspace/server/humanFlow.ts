@@ -237,6 +237,28 @@ export function seedHumanFlowIfEmpty(db: Database.Database): void {
   insertWallet.run('ACT-CHRISTINE', 620000, 420, 485000, now);
   insertWallet.run('ACT-WANJIKU', 410000, 1150, 260000, now);
 
+  // Idempotent: keeps a claimable job that matches the learning-shell proposal open on
+  // both fresh and already-seeded databases (the block below returns early when assets exist).
+  db.prepare(`
+    INSERT OR IGNORE INTO work_opportunities (
+      id, code, title, community, asset_id, asset_name, reward_kes,
+      commitment_type, description, posted_by_actor_id, claimed_by_actor_id,
+      claimed_by_name, status, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'open', ?)
+  `).run(
+    'WRK-05',
+    'WORK-105',
+    'BenbenOS Learning Shell: cognitive-load pacing module',
+    'Builders',
+    'ASSET-BENBENOS',
+    'BenbenOS',
+    120000,
+    'Sprint · 6 days',
+    'Ship the scheduling core of a learning shell: retrieval prompts on a forgetting curve, scaffold fading per skill, and one provenance entry per attempt. Pays KES 120,000 + 90 minted BenbenOS units on a verified completion claim.',
+    'ACT-KEMOLY',
+    new Date().toISOString()
+  );
+
   const assetCount = (db.prepare('SELECT COUNT(*) as c FROM builder_assets').get() as { c: number }).c;
   if (assetCount > 0) return;
 
