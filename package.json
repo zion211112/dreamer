@@ -10,7 +10,7 @@
     "dev": "concurrently -k -n api,web \"npm:serve:api\" \"npm:serve:web\"",
     "serve:api": "cd apps/workspace && tsx watch server/index.ts",
     "serve:web": "cd apps/workspace && npm run dev:client",
-    "build": "cd apps/workspace && npm run build",
+    "build": "npm run build:web && npm run build:function",
     "build:api": "cd apps/workspace && tsc --noEmit",
     "test": "cd apps/workspace && npm run test",
     "test:api": "node scripts/test-workbench-api.mjs",
@@ -30,7 +30,9 @@
     "graph:build": "graphify . --code-only --no-cluster --max-workers 4",
     "graph:update": "graphify . --code-only --no-cluster --max-workers 4",
     "graph:watch": "graphify watch .",
-    "graph:q": "graphify query"
+    "graph:q": "graphify query",
+    "build:web": "cd apps/workspace && npm run build",
+    "build:function": "node scripts/build-api.mjs"
   },
   "dependencies": {
     "@paralleldrive/cuid2": "^3.3.0",
@@ -42,7 +44,8 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "express": "^5.3.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
@@ -57,7 +60,6 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-plugin-import": "^2.32.0",
-    "express": "^5.3.0",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "tailwindcss": "^4.3.5",

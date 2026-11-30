@@ -63,3 +63,9 @@ cookies.txt
 
 # local verification screenshots
 /workspace-*.png
+
+# Bundled function output (built by scripts/build-api.mjs)
+api/_server.mjs
+
+# Session screenshots
+.screenshots/

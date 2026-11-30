@@ -162,7 +162,13 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-const PORT = Number(process.env.PORT || 3000);
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`APT-LABS Productive Workspace Kernel listening on http://0.0.0.0:${PORT}`);
-});
+export default app;
+
+// Vercel imports this module as a request handler. Only the local and
+// self-hosted runs bind a port.
+if (!process.env.VERCEL) {
+  const PORT = Number(process.env.PORT || 3000);
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`APT-LABS Productive Workspace Kernel listening on http://0.0.0.0:${PORT}`);
+  });
+}

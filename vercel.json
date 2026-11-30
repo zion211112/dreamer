@@ -1,9 +1,17 @@
 {
+  "framework": null,
   "buildCommand": "npm run build",
-  "outputDirectory": "dist/apt-labs/browser",
+  "outputDirectory": "apps/workspace/dist",
+  "functions": {
+    "api/[...all].js": {
+      "includeFiles": "apps/workspace/data/demo-snapshot.db",
+      "memory": 1024,
+      "maxDuration": 60
+    }
+  },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

@@ -1,5 +1,26 @@
-.git
-.env
-.env.*
-bin
+# Upload only what the build and the function need. Everything here stays in the
+# repository; Vercel just does not receive it.
+.agents
+.claude
+.kilo
+.superpowers
+.impeccable
+.screenshots
+docs
+engine
+graphify-out
+libs
+public
+src
+apps/workspace/dist
+*.png
 *.log
+cookies.txt
+test_pipeline.py
+bench_gateway.py
+install.ps1
+start-engine-server.sh
+start_engine_server.cmd
+start_bifrost.cmd
+test-results
+playwright-report
