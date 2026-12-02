@@ -234,13 +234,101 @@ textarea:focus-visible {
   background: var(--bg-hover);
 }
 
-.rail-persona-trigger {
+.agent-dock-trigger {
   margin-top: 6px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  position: relative;
+}
+
+/* Agent Deck shares the navigator pane and stays below its scrollable links. */
+.agent-dock {
+  flex: 0 0 min(38vh, 300px);
+  min-height: 220px;
+  width: 100%;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.agent-dock.open {
+  display: flex;
+}
+
+.agent-dock-head {
+  min-height: 46px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.agent-dock-subtitle {
+  margin-top: 3px;
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+
+.agent-dock-thread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 12px;
+}
+
+.agent-dock-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-tertiary);
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.agent-dock-notice strong {
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.agent-dock-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--border-hairline);
+  flex-shrink: 0;
+}
+
+.agent-dock-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  max-height: 68px;
+  resize: none;
+  padding: 8px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 11px;
+}
+
+.agent-dock-input:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.agent-dock-composer button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* ---------- Plane 1: Recursive Context Navigator ---------- */
@@ -475,27 +563,6 @@ textarea:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-}
-
-/* Navigator Footer — quiet sovereignty anchor */
-.nav-sovereignty-foot {
-  border-top: 1px solid var(--border-hairline);
-  padding: 10px 14px;
-  background: transparent;
-  border-left: none;
-  border-right: none;
-  border-bottom: none;
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  transition: background var(--transition-fast);
-}
-
-.nav-sovereignty-foot:hover {
-  background: var(--bg-hover);
 }
 
 /* Floating Sovereignty & Persona Popover */

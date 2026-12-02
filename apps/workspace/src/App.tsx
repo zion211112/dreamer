@@ -9,7 +9,6 @@ import {
   GitBranch,
   Globe,
   Layers,
-  Lock,
   Moon,
   Network,
   PanelLeft,
@@ -164,7 +163,8 @@ export function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [personaPopover, setPersonaPopover] = useState<'none' | 'rail' | 'topbar'>('none');
+  const [personaPopover, setPersonaPopover] = useState<'none' | 'topbar'>('none');
+  const [agentDockOpen, setAgentDockOpen] = useState(true);
   const [theme, setTheme] = useState<'slate' | 'mineral'>('mineral');
   const [exportedVc, setExportedVc] = useState<VerifiableEvidenceBundle | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -445,13 +445,6 @@ export function App() {
   const pendingOutboxCount = data.outbox.filter((o) => o.deliveryStatus !== 'delivered').length;
   const draftWorkflowsCount = data.workflows.filter((w) => w.status === 'draft').length;
 
-  const actorTone =
-    data.currentInstitution.accentRole === 'federated'
-      ? 'federated'
-      : data.currentInstitution.accentRole === 'verifier'
-      ? 'verified'
-      : 'authority';
-
   // Recursive breadcrumb computation
   const breadcrumbSegments: string[] = [MODULE_META[moduleId].title.toUpperCase()];
   if (moduleId === 'operate') {
@@ -563,11 +556,13 @@ export function App() {
             {theme === 'slate' ? <Sun size={15} strokeWidth={1.6} /> : <Moon size={15} strokeWidth={1.6} />}
           </button>
           <button
-            className="rail-persona-trigger"
-            onClick={() => setPersonaPopover((p) => (p === 'rail' ? 'none' : 'rail'))}
-            title={`Sovereignty: ${data.currentActor.name} (${data.currentInstitution.name})`}
+            className="rail-icon-btn agent-dock-trigger"
+            onClick={() => setAgentDockOpen((v) => !v)}
+            title={agentDockOpen ? 'Close Agent Deck' : 'Open Agent Deck'}
+            aria-label={agentDockOpen ? 'Close Agent Deck' : 'Open Agent Deck'}
+            aria-expanded={agentDockOpen}
           >
-            <MonogramAvatar monogram={data.currentActor.monogram} tone={actorTone} />
+            <Cpu size={15} strokeWidth={1.6} />
           </button>
         </div>
       </nav>
@@ -799,29 +794,44 @@ export function App() {
             )}
           </div>
 
-          <button
-            className="nav-sovereignty-foot"
-            onClick={() => setPersonaPopover((p) => (p === 'rail' ? 'none' : 'rail'))}
-            title="Switch Sovereign Jurisdiction & Persona"
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-              <span className="mono" style={{ fontSize: 10, fontWeight: 600, color: 'var(--ink-primary)' }}>
-                {data.currentInstitution.code}
-              </span>
-              {data.sovereigntyStats.redactedPrivateCount > 0 ? (
-                <span className="mono" style={{ fontSize: 9.5, color: 'var(--ep-federated)' }}>
-                  <Lock size={9} style={{ verticalAlign: -1 }} /> {data.sovereigntyStats.redactedPrivateCount} hidden
-                </span>
-              ) : (
-                <span className="mono" style={{ fontSize: 9.5, color: 'var(--ep-verified)' }}>
-                  {data.sovereigntyStats.visibleUndertakingCount}/{data.sovereigntyStats.totalNetworkUndertakings} scope
-                </span>
-              )}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--ink-tertiary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
-              {data.currentActor.name} · {data.currentActor.role}
-            </div>
-          </button>
+          {agentDockOpen && (
+            <section className="agent-dock open" aria-label="Agent Deck">
+              <div className="agent-dock-head">
+                <div>
+                  <div className="pane-title">AGENT DECK</div>
+                  <div className="agent-dock-subtitle">Workspace assistant</div>
+                </div>
+                <button
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => setAgentDockOpen(false)}
+                  aria-label="Close Agent Deck"
+                  title="Close Agent Deck"
+                  style={{ padding: 3 }}
+                >
+                  <X size={12} />
+                </button>
+              </div>
+              <div className="agent-dock-thread" aria-live="polite">
+                <div className="agent-dock-notice">
+                  <Cpu size={15} strokeWidth={1.6} />
+                  <strong>Assistant not connected</strong>
+                  <span>Connect an agent runtime to start a workspace conversation.</span>
+                </div>
+              </div>
+              <div className="agent-dock-composer">
+                <textarea
+                  className="agent-dock-input"
+                  aria-label="Message to Agent Deck"
+                  placeholder="Agent runtime unavailable"
+                  rows={1}
+                  disabled
+                />
+                <button className="btn btn-sm" aria-label="Send message" disabled>
+                  <Radio size={13} />
+                </button>
+              </div>
+            </section>
+          )}
         </aside>
       )}
 
@@ -1090,11 +1100,7 @@ export function App() {
           />
           <div
             className="sovereignty-popover"
-            style={
-              personaPopover === 'rail'
-                ? { left: 76, bottom: 14 }
-                : { top: 54, right: inspectorOpen ? 330 : 24 }
-            }
+            style={{ top: 54, right: inspectorOpen ? 330 : 24 }}
           >
             <div className="sovereignty-pop-head">
               <div>
