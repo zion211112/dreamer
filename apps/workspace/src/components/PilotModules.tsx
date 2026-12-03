@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { pilot } from '../api';
-import { ArrowRight, CircleDot, FileCheck, Plus, RefreshCw, Wrench } from './icons';
+import { ArrowRight, CircleDot, FileCheck, Plus, RefreshCw, Sliders, Wrench } from './icons';
 import '../styles/pilot-modules.css';
 import type { CommunityResponse, CommunityTab, CommunityKnowledgeItem, CommunityPerson, CommunityOpportunity, PilotKnowledgeRecord } from '../../shared/types';
 
@@ -336,12 +336,22 @@ function CommunityModule() {
 
 /* ------------------------------ MY WORK ------------------------------ */
 
+type WorkFilter = 'all' | 'leading' | 'contributing' | 'awaiting-me' | 'completed';
+const WORK_FILTERS: { key: WorkFilter; label: string }[] = [
+  { key: 'all', label: 'All work' },
+  { key: 'leading', label: 'Leading' },
+  { key: 'contributing', label: 'Contributing' },
+  { key: 'awaiting-me', label: 'Awaiting me' },
+  { key: 'completed', label: 'Completed' },
+];
+
 function WorkModule() {
   const [state, setState] = useState<{ data: any[] | null; error: string | null; loading: boolean }>({
     data: null,
     error: null,
     loading: true
   });
+  const [filter, setFilter] = useState<WorkFilter>('all');
 
   const load = useCallback(async () => {
     setState({ data: null, error: null, loading: true });
@@ -353,29 +363,61 @@ function WorkModule() {
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   if (state.loading) return <div className="sublime-shell-scroll"><p className="pilot-loading">Loading your work…</p></div>;
   if (state.error) return <div className="sublime-shell-scroll"><p className="pilot-error" role="alert">{state.error}</p></div>;
 
-  const items = state.data ?? [];
+  const all = state.data ?? [];
+  const filtered = all;
+  const count = filter === 'all' ? all.length : 0;
+
   return (
     <div className="sublime-shell-scroll">
       <main>
-        <header className="today-exceptions-header">
+        <header className="work-header">
           <div>
             <h1>My work</h1>
             <p>Undertakings your organisations lead or take part in.</p>
           </div>
-          <EvidenceLabel />
+          <div className="work-header-actions">
+            <button className="work-new-btn" onClick={() => {}}>
+              <Plus size={13} aria-hidden="true" /> New undertaking
+            </button>
+            <button className="work-overview-link">
+              Work overview <ArrowRight size={12} />
+            </button>
+          </div>
         </header>
-        {items.length === 0 ? (
-          <EmptyState title="No undertakings yet" hint="Create one in your organisation, or join one through an invitation." />
+
+        <div className="work-filter-row" role="tablist" aria-label="Work filters">
+          {WORK_FILTERS.map(({ key, label }) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={filter === key}
+              className={`work-filter ${filter === key ? 'is-active' : ''}`}
+              onClick={() => setFilter(key)}
+            >
+              {label}
+              {key === 'all' && <span className="work-filter-count">{all.length}</span>}
+            </button>
+          ))}
+          <span className="work-filter-spacer" />
+          <button className="work-templates-link">Templates</button>
+          <button className="work-filters-toggle" aria-label="More filters">
+            <Sliders size={13} aria-hidden="true" />
+          </button>
+        </div>
+
+        {filtered.length === 0 ? (
+          <EmptyState
+            title="No undertakings yet"
+            hint="Create one in your organisation, or join one through an invitation."
+          />
         ) : (
           <ul className="pilot-list">
-            {items.map((u: any) => (
+            {filtered.map((u: any) => (
               <li key={u.id} className="pilot-list-item">
                 <span className="pilot-list-title">
                   <Wrench size={13} aria-hidden="true" /> {u.code} · {u.title}
