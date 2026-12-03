@@ -566,6 +566,51 @@ export interface IntelligenceResponse {
 }
 
 /* ==========================================================================
+   COMMUNITY — session-scoped discovery feed (PROTOTYPE)
+   ========================================================================== */
+
+export type CommunityTab = 'opportunities' | 'people' | 'knowledge';
+
+export interface CommunityOpportunity {
+  id: string;
+  code: string;
+  title: string;
+  domain: string;
+  lifecycle: string;
+  leadOrganisation: string;
+  plannedStart: string | null;
+  plannedEnd: string | null;
+  expectedOutcome: string;
+}
+
+export interface CommunityPerson {
+  personId: string;
+  name: string;
+  email: string;
+  role: string;
+  organisation: string;
+  organisationCode: string;
+}
+
+export interface CommunityKnowledgeItem {
+  id: string;
+  code: string;
+  kind: string;
+  title: string;
+  summary: string;
+  tags: string[];
+  status: string;
+  organisation: string;
+  createdAt: string;
+}
+
+export interface CommunityResponse {
+  evidenceLabel: 'PROTOTYPE';
+  tab: CommunityTab;
+  items: Array<CommunityOpportunity | CommunityPerson | CommunityKnowledgeItem>;
+}
+
+/* ==========================================================================
    PRODUCTIVE POWER INFRASTRUCTURE — PPE, PRODUCTION CELLS, JOBS & 3 LEDGERS
    Underlying economic engines powering the 5 Operate modules, Studio & Connect
    ========================================================================== */
