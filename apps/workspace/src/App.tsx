@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Briefcase,
@@ -15,7 +15,6 @@ import {
   Network,
   PanelLeft,
   PanelLeftClose,
-  PanelRight,
   Radio,
   Search,
   Shield,
@@ -28,7 +27,6 @@ import {
 } from './components/icons';
 import type {
   BootstrapPayload,
-  CommandGate,
   UndertakingDossier,
   VerifiableEvidenceBundle,
 } from '../shared/types';
@@ -55,7 +53,6 @@ import { OnboardSurface } from './components/OnboardSurface';
 import { ConnectSurface, FieldModeSurface } from './components/ConnectAndField';
 import {
   CommandPalette,
-  RightInspector,
   type InspectedEntity,
 } from './components/InspectorAndPalette';
 
@@ -168,11 +165,80 @@ export function App() {
   const [returnTo, setReturnTo] = useState<{ module: ModuleId; operate: OperateModule; studio: StudioTab; connect: ConnectTab; label: string } | null>(null);
   const [workbenchAssetView, setWorkbenchAssetView] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [personaPopover, setPersonaPopover] = useState<'none' | 'topbar'>('none');
   const [agentDockOpen, setAgentDockOpen] = useState(true);
   const [theme, setTheme] = useState<'slate' | 'mineral'>('mineral');
+  // Agent deck: a working assistant thread that grounds replies in the live session.
+  interface AgentMsg {
+    id: number;
+    from: 'user' | 'agent';
+    text: string;
+  }
+  const [agentMessages, setAgentMessages] = useState<AgentMsg[]>([
+    {
+      id: 1,
+      from: 'agent',
+      text: `Signed in as ${'you'}. Ask me about your open work, records, or people — or tell me what to do next.`,
+    },
+  ]);
+  const [agentDraft, setAgentDraft] = useState('');
+  const agentMsgSeq = useRef(1);
+
+  const replyFromAgent = useCallback(
+    (input: string, ctx: { actor: string; module: string; openWork: number; records: number; openOpps: number }) => {
+      const t = input.toLowerCase();
+      const nav = (m: OperateModule, steer = '') => {
+        setModuleId('operate');
+        setOperateModule(m);
+        return steer;
+      };
+      if (/\b(work|undertak|task|open|queue|desk|today)\b/.test(t)) {
+        return nav(
+          'workbench',
+          `You have ${ctx.openWork} open item${ctx.openWork === 1 ? '' : 's'} on your desk right now. I've switched to My work — press J/K to step through them, or tell me which one to open.`
+        );
+      }
+      if (/\b(record|note|knowledge|learn|entry|capture)\b/.test(t)) {
+        return nav(
+          'records',
+          `Records holds ${ctx.records} captured item${ctx.records === 1 ? '' : 's'} for you. I've opened Records — you can add a new record there.`
+        );
+      }
+      if (/\b(people|team|member|who|partner|community|opportunity|idea)\b/.test(t)) {
+        return nav(
+          'commons',
+          `Community surfaces ${ctx.openOpps} open opportunit${ctx.openOpps === 1 ? 'y' : 'ies'} across your organisations. I've opened it — switch between People, Opportunities and Knowledge with the tabs.`
+        );
+      }
+      if (/\b(what|who|status|where|how)\b/.test(t)) {
+        return `As ${ctx.actor}, you're in ${ctx.module}. ${ctx.openWork} open item${ctx.openWork === 1 ? '' : 's'} on your desk and ${ctx.records} record${ctx.records === 1 ? '' : 's'} in Records. Tell me where to focus and I'll move there.`;
+      }
+      return `Got it. I can steer you across Today, My work, Community and Records, or open a specific item. Say "my open work" to see your desk, "add a record" to capture something, or "who's in the network" for people.`;
+    },
+    []
+  );
+
+  const sendAgentMessage = useCallback(() => {
+    const text = agentDraft.trim();
+    if (!text) return;
+    const seq = () => {
+      agentMsgSeq.current += 1;
+      return agentMsgSeq.current;
+    };
+    const userMsg: AgentMsg = { id: seq(), from: 'user', text };
+    const ctx = {
+      actor: data?.currentActor?.name ?? 'you',
+      module: MODULE_META[moduleId].title,
+      openWork: data?.undertakings?.length ?? 0,
+      records: data?.human?.ideas?.length ?? 0,
+      openOpps: data?.human?.opportunities?.filter((o) => o.status === 'open').length ?? 0,
+    };
+    const reply = replyFromAgent(text, ctx);
+    const agentMsg: AgentMsg = { id: seq(), from: 'agent', text: reply };
+    setAgentMessages((m) => [...m, userMsg, agentMsg].slice(-24));
+    setAgentDraft('');
+  }, [agentDraft, data, moduleId, replyFromAgent]);
   // Beginner-friendly default: advanced surfaces (Studio + deep Operate modules)
   // are locked. Toggle to unlock. Persisted locally.
   const [advancedMode, setAdvancedMode] = useState<boolean>(() => {
@@ -192,7 +258,7 @@ export function App() {
   // Keep the workspace on a beginner-safe surface when advanced mode is off.
   useEffect(() => {
     if (advancedMode) return;
-    if (moduleId === 'studio') {
+    if (moduleId === 'studio' || moduleId === 'connect') {
       setModuleId('operate');
       setOperateModule('overview');
     }
@@ -294,9 +360,7 @@ export function App() {
       }
       if (inInput || paletteOpen) return;
 
-      if (e.key.toLowerCase() === 'i') {
-        setInspectorOpen((v) => !v);
-      } else if (e.key === '[') {
+      if (e.key === '[') {
         setNavOpen((v) => !v);
       } else if (
         moduleId === 'operate' &&
@@ -335,50 +399,6 @@ export function App() {
       }
     },
     [actorId, pushToast, refreshAll, selectedUndertakingId]
-  );
-
-  const handleExecuteGate = useCallback(
-    async (gate: CommandGate) => {
-      if (!dossier) return;
-      if (gate.command === 'bind_commitment' && gate.targetId) {
-        await handleExecuteCommand('bind_commitment', { commitmentId: gate.targetId });
-      } else if (gate.command === 'resolve_encumbrance_collision' && gate.targetId) {
-        await handleExecuteCommand('resolve_encumbrance_collision', {
-          encumbranceId: gate.targetId,
-          newStartDate: '2026-12-10',
-          newEndDate: '2026-12-15',
-        });
-      } else if (gate.command === 'resolve_sync_conflict' && gate.targetId) {
-        await handleExecuteCommand('resolve_sync_conflict', {
-          activityId: gate.targetId,
-          choice: 'adopt_field',
-        });
-      } else if (gate.command === 'verify_claim' && gate.targetId) {
-        await handleExecuteCommand('verify_claim', {
-          claimId: gate.targetId,
-          reviewNotes:
-            'Independently inspected and physically verified via Inspector governed command. Ed25519 attestation issued.',
-        });
-      } else if (gate.command === 'challenge_claim' && gate.targetId) {
-        await handleExecuteCommand('challenge_claim', {
-          claimId: gate.targetId,
-          reason: 'Challenged via Inspector review; corrective rework required prior to settlement.',
-        });
-      } else if (gate.command === 'submit_completion_claim') {
-        setModuleId('operate');
-        setOperateModule('workbench');
-        setActiveStratum('assurance');
-      } else if (gate.command === 'adjudicate_dispute') {
-        setModuleId('operate');
-        setOperateModule('workbench');
-        setActiveStratum('mandate');
-      } else if (gate.command === 'link_erp_reference') {
-        setModuleId('operate');
-        setOperateModule('workbench');
-        setActiveStratum('value');
-      }
-    },
-    [dossier, handleExecuteCommand]
   );
 
   const handleExportVcToVerifier = useCallback(
@@ -578,21 +598,23 @@ export function App() {
             </button>
           )}
 
-          <button
-            role="tab"
-            aria-selected={moduleId === 'connect'}
-            data-module="connect"
-            className={`rail-module-btn ${moduleId === 'connect' ? 'active' : ''}`}
-            onClick={() => {
-              setModuleId('connect');
-              setNavOpen(true);
-            }}
-            title="Connect — Capability flows, partner portal, outbox & W3C VC 2.0"
-          >
-            <Globe size={17} strokeWidth={1.6} />
-            <span className="rail-module-label">Connect</span>
-            {pendingOutboxCount > 0 && <span className="rail-pip" />}
-          </button>
+          {advancedMode && (
+            <button
+              role="tab"
+              aria-selected={moduleId === 'connect'}
+              data-module="connect"
+              className={`rail-module-btn ${moduleId === 'connect' ? 'active' : ''}`}
+              onClick={() => {
+                setModuleId('connect');
+                setNavOpen(true);
+              }}
+              title="Connect — Capability flows, partner portal, outbox & W3C VC 2.0"
+            >
+              <Globe size={17} strokeWidth={1.6} />
+              <span className="rail-module-label">Connect</span>
+              {pendingOutboxCount > 0 && <span className="rail-pip" />}
+            </button>
+          )}
         </div>
 
         <div className="rail-spacer" />
@@ -601,7 +623,7 @@ export function App() {
           <button
             className={`rail-icon-btn ${advancedMode ? 'active' : ''}`}
             onClick={() => setAdvancedMode((v) => !v)}
-            title={advancedMode ? 'Lock advanced surfaces (Studio, Network, Intelligence, Onboard)' : 'Unlock advanced surfaces'}
+            title={advancedMode ? 'Lock advanced surfaces (Studio, Connect, Network, Intelligence, Onboard)' : 'Unlock advanced surfaces'}
             aria-label={advancedMode ? 'Lock advanced surfaces' : 'Unlock advanced surfaces'}
             aria-pressed={advancedMode}
           >
@@ -878,47 +900,6 @@ export function App() {
             )}
           </div>
 
-          {agentDockOpen && (
-            <section className="agent-dock" aria-label="Assistant">
-              <div className="agent-dock-head">
-                <div>
-                  <div className="agent-dock-title">Assistant</div>
-                </div>
-                <div className="agent-dock-status">
-                  <span className="agent-dock-status-dot" aria-hidden="true" />
-                  Not connected
-                </div>
-                <button
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => setAgentDockOpen(false)}
-                  aria-label="Close Agent Deck"
-                  title="Close Agent Deck"
-                  style={{ padding: 3 }}
-                >
-                  <X size={12} />
-                </button>
-              </div>
-              <div className="agent-dock-thread" aria-live="polite">
-                <div className="agent-dock-notice">
-                  <Cpu size={15} strokeWidth={1.6} />
-                  <span>Connect an agent to start a conversation.</span>
-                </div>
-              </div>
-              <div className="agent-dock-composer">
-                <textarea
-                  className="agent-dock-input"
-                  aria-label="Message assistant"
-                  placeholder="Message assistant"
-                  title="Connect an agent to send messages"
-                  rows={1}
-                  disabled
-                />
-                <button className="agent-dock-send" aria-label="Send message" title="Connect an agent to send messages" disabled>
-                  <ArrowRight size={14} strokeWidth={2} style={{ transform: 'rotate(-90deg)' }} />
-                </button>
-              </div>
-            </section>
-          )}
         </aside>
       )}
 
@@ -961,28 +942,6 @@ export function App() {
 
           <div className="topbar-right" style={{ gap: 10 }}>
             <span className="prototype-label" title="Synthetic demo records · authenticated session">Demo</span>
-            {/* Active persona; the full roster lives in the sovereignty popover */}
-            <div className="persona-quick-switch" aria-label="Active persona">
-              <button
-                className="persona-pill-btn active"
-                onClick={() => setPersonaPopover((p) => (p === 'topbar' ? 'none' : 'topbar'))}
-                title="Switch persona"
-                aria-haspopup="listbox"
-                aria-expanded={personaPopover === 'topbar'}
-              >
-                <span>{data.currentActor.name.split(' ').slice(-1)[0]}</span>
-                <span style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>{data.currentActor.role.split(' & ')[0]}</span>
-              </button>
-            </div>
-
-            <button
-              className={`btn btn-sm ${inspectorOpen ? '' : 'btn-ghost'}`}
-              onClick={() => setInspectorOpen((v) => !v)}
-              title="Toggle Deep Inspector (I)"
-              style={{ height: 28 }}
-            >
-              <PanelRight size={13} />
-            </button>
           </div>
         </header>
 
@@ -1198,15 +1157,61 @@ export function App() {
         )}
       </main>
 
-      {/* PLANE 3: PRECISION CONTEXTUAL INSPECTOR */}
-      {inspectorOpen && (
-        <RightInspector
-          data={data}
-          dossier={dossier}
-          inspected={inspected}
-          onExecuteGate={handleExecuteGate}
-          onClose={() => setInspectorOpen(false)}
-        />
+      {/* AGENT DECK — bottom-center, working assistant over the live session */}
+      {agentDockOpen && (
+        <section className="agent-dock agent-dock-center" aria-label="Assistant">
+          <div className="agent-dock-head">
+            <div className="agent-dock-title-row">
+              <Cpu size={14} strokeWidth={1.6} />
+              <span className="agent-dock-title">Assistant</span>
+              <span className="agent-dock-status">
+                <span className="agent-dock-status-dot agent-dock-status-live" aria-hidden="true" />
+                Live
+              </span>
+            </div>
+            <button
+              className="btn btn-sm btn-ghost"
+              onClick={() => setAgentDockOpen(false)}
+              aria-label="Close Agent Deck"
+              title="Close Agent Deck"
+              style={{ padding: 3 }}
+            >
+              <X size={12} />
+            </button>
+          </div>
+          <div className="agent-dock-thread" aria-live="polite">
+            {agentMessages.map((m) => (
+              <div key={m.id} className={`agent-dock-msg agent-dock-${m.from}`}>
+                {m.text}
+              </div>
+            ))}
+          </div>
+          <div className="agent-dock-composer">
+            <textarea
+              className="agent-dock-input"
+              aria-label="Message assistant"
+              placeholder="Ask about your open work, records, people — or what to do next"
+              rows={1}
+              value={agentDraft}
+              onChange={(e) => setAgentDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  sendAgentMessage();
+                }
+              }}
+            />
+            <button
+              className="agent-dock-send"
+              aria-label="Send message"
+              title="Send"
+              onClick={sendAgentMessage}
+              disabled={!agentDraft.trim()}
+            >
+              <ArrowRight size={14} strokeWidth={2} style={{ transform: 'rotate(-90deg)' }} />
+            </button>
+          </div>
+        </section>
       )}
 
       {/* FLOATING SOVEREIGNTY & PERSONA POPOVER */}
@@ -1218,7 +1223,7 @@ export function App() {
           />
           <div
             className="sovereignty-popover"
-            style={{ top: 54, right: inspectorOpen ? 330 : 24 }}
+            style={{ top: 54, right: 24 }}
           >
             <div className="sovereignty-pop-head">
               <div>
