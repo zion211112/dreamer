@@ -274,32 +274,179 @@
   .today-refresh-spin { animation: none; }
 }
 
-/* ---- Today tab strip ---- */
-.today-tabs {
+/* ---- Suggested action hero ---- */
+.today-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  padding: 22px 24px 18px;
+  margin-bottom: 16px;
+}
+.today-hero::after {
+  content: "";
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  border: 1px solid rgba(91, 123, 98, 0.10);
+  border-radius: 50%;
+  right: -80px;
+  top: -100px;
+  box-shadow: 0 0 0 20px rgba(91, 123, 98, 0.02), 0 0 0 42px rgba(91, 123, 98, 0.015);
+  pointer-events: none;
+}
+.today-hero-top {
   display: flex;
-  gap: 0;
-  margin: 0 0 18px;
-  border-bottom: 1px solid var(--border-hairline);
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  position: relative;
+  z-index: 1;
 }
-.today-tab {
-  appearance: none;
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 9px 16px;
-  font-size: 12.5px;
-  font-weight: 500;
-  letter-spacing: 0.2px;
+.today-hero-eyebrow {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--ink-tertiary);
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
 }
-.today-tab:hover { color: var(--ink-secondary); }
-.today-tab.is-active {
+.today-hero-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--gold-bg);
+  color: var(--gold);
+}
+.today-hero-title {
+  font-size: 19px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
   color: var(--ink-primary);
-  border-bottom-color: var(--gold);
+  margin: 14px 0 6px;
+  position: relative;
+  z-index: 1;
 }
-.today-tab:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.today-hero-copy {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  line-height: 1.6;
+  max-width: 56ch;
+  margin: 0;
+  position: relative;
+  z-index: 1;
+}
+.today-hero-action {
+  margin-top: 18px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  border-radius: 9px;
+  padding: 14px 15px;
+  position: relative;
+  z-index: 1;
+}
+.today-hero-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.today-hero-action-label {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+.today-hero-action-name {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-top: 4px;
+}
+.today-hero-action-tag {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: var(--gold-bg);
+  color: var(--gold);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.today-hero-action-desc {
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+  margin-top: 8px;
+}
+.today-hero-action-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.today-hero-progress {
+  flex: 1;
+  max-width: 140px;
+  height: 4px;
+  background: var(--bg-recessed);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.today-hero-progress span {
+  display: block;
+  height: 100%;
+  width: 38%;
+  background: var(--green, #77947a);
+  border-radius: 4px;
+}
+.today-hero-progress-label {
+  font-size: 9px;
+  color: var(--ink-tertiary);
+  white-space: nowrap;
+}
+.today-hero-continue {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  background: var(--ink-primary);
+  color: var(--bg-surface);
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+.today-hero-continue:hover { background: var(--ink-secondary); }
+.today-hero-continue:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.today-hero-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  position: relative;
+  z-index: 1;
+}
+.today-hero-foot span {
+  font-size: 10px;
+  color: var(--ink-tertiary);
+  letter-spacing: 0.02em;
+}
+
 .today-bento-grid {
   display: grid;
   grid-template-columns: 1.4fr 1fr 1fr;

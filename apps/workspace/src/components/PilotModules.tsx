@@ -60,7 +60,6 @@ function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void; onT
   const [recentRecords, setRecentRecords] = useState<PilotKnowledgeRecord[]>([]);
   const [openings, setOpenings] = useState<CommunityOpportunity[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<'action' | 'focus' | 'output'>('action');
 
   const load = useCallback(async () => {
     setToday({ data: null, error: null, loading: true });
@@ -93,7 +92,9 @@ function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void; onT
   if (today.loading) return <p className="pilot-loading">Loading today’s queue…</p>;
   if (today.error) return <p className="pilot-error" role="alert">{today.error}</p>;
 
-  const { items, counts } = today.data!;
+  const { items } = today.data!;
+  const topItem = items[0];
+  const topLinked = topItem ? `${topItem.undertakingCode} · ${topItem.title}` : 'No active undertaking';
   return (
     <div className="sublime-shell-scroll">
       <main className="today-bento">
@@ -118,11 +119,50 @@ function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void; onT
           </div>
         </header>
 
-        <nav className="today-tabs" role="tablist" aria-label="Today views">
-          <button role="tab" aria-selected={activeTab === 'action'} className={`today-tab ${activeTab === 'action' ? 'is-active' : ''}`} onClick={() => setActiveTab('action')}>Suggested action</button>
-          <button role="tab" aria-selected={activeTab === 'focus'} className={`today-tab ${activeTab === 'focus' ? 'is-active' : ''}`} onClick={() => setActiveTab('focus')}>Needs focus</button>
-          <button role="tab" aria-selected={activeTab === 'output'} className={`today-tab ${activeTab === 'output' ? 'is-active' : ''}`} onClick={() => setActiveTab('output')}>Expected output</button>
-        </nav>
+        {/* Suggested action hero */}
+        <article className="today-hero">
+          <div className="today-hero-top">
+            <span className="today-hero-eyebrow">Your next move</span>
+            <span className="today-hero-tag">{topItem ? 'Needs focus' : 'Ready to advance'}</span>
+          </div>
+          <h2 className="today-hero-title">
+            {topItem ? topItem.title : 'No active suggestions yet'}
+          </h2>
+          <p className="today-hero-copy">
+            {topItem
+              ? topItem.detail
+              : 'Once you start an undertaking, your next highest-value step will appear here.'}
+          </p>
+
+          {topItem && (
+            <div className="today-hero-action">
+              <div className="today-hero-action-row">
+                <div>
+                  <span className="today-hero-action-label">Suggested action</span>
+                  <span className="today-hero-action-name">{topItem.action}</span>
+                </div>
+                <span className="today-hero-action-tag">Needs focus</span>
+              </div>
+              <div className="today-hero-action-desc">
+                Expected output: {topItem.detail}
+              </div>
+              <div className="today-hero-action-meta">
+                <div className="today-hero-progress">
+                  <span />
+                </div>
+                <span className="today-hero-progress-label">Scoping progress</span>
+                <button className="today-hero-continue" onClick={() => onNavigate('work')}>
+                  Continue <ArrowRight size={11} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="today-hero-foot">
+            <span>{topLinked}</span>
+            {topItem && <span>{topItem.undertakingCode}</span>}
+          </div>
+        </article>
 
         <div className="today-bento-grid">
           {/* Attention queue */}
