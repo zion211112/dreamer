@@ -4,6 +4,20 @@
    rendered from session-scoped pilot data. Warm, minimal, stepped type.
    ============================================================ */
 
+/* ---- Evidence tag: quiet pane-corner, not a loud accent pill ---- */
+.sublime-shell-scroll .sublime-chip {
+  border-radius: var(--radius-xs);
+  background: var(--bg-recessed);
+  border-color: var(--border-subtle);
+  color: var(--ink-tertiary);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+}
+
 /* ---- Tabs (Community) ---- */
 .pilot-tabs {
   display: flex;
