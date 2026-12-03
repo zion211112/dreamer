@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { pilot } from '../api';
-import { ArrowRight, CircleDot, FileCheck, Plus, Wrench } from './icons';
+import { ArrowRight, CircleDot, FileCheck, Plus, RefreshCw, Wrench } from './icons';
 import '../styles/pilot-modules.css';
 import type { CommunityResponse, CommunityTab, CommunityKnowledgeItem, CommunityPerson, CommunityOpportunity, PilotKnowledgeRecord } from '../../shared/types';
 
@@ -59,6 +59,8 @@ function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void; onT
   );
   const [recentRecords, setRecentRecords] = useState<PilotKnowledgeRecord[]>([]);
   const [openings, setOpenings] = useState<CommunityOpportunity[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<'action' | 'focus' | 'output'>('action');
 
   const load = useCallback(async () => {
     setToday({ data: null, error: null, loading: true });
@@ -80,6 +82,12 @@ function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void; onT
     }
   }, []);
 
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+
   useEffect(() => { load(); }, [load]);
 
   if (today.loading) return <p className="pilot-loading">Loading today’s queue…</p>;
@@ -94,21 +102,33 @@ function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void; onT
             <h1>Today</h1>
             <p>What needs your attention right now. Everything is scoped to your organisations.</p>
           </div>
-          <button className="btn btn-primary today-new-und-btn" onClick={() => onNavigate('work')}>
-            <Plus size={13} aria-hidden="true" /> New Undertaking
-          </button>
+          <div className="today-header-actions">
+            <button
+              className="today-refresh-btn"
+              onClick={refresh}
+              disabled={refreshing}
+              aria-label="Refresh today’s data"
+            >
+              <RefreshCw size={13} className={refreshing ? 'today-refresh-spin' : undefined} aria-hidden="true" />
+              <span>{refreshing ? 'Refreshing' : 'Refresh'}</span>
+            </button>
+            <button className="btn btn-primary today-new-und-btn" onClick={() => onNavigate('work')}>
+              <Plus size={13} aria-hidden="true" /> New Undertaking
+            </button>
+          </div>
         </header>
+
+        <nav className="today-tabs" role="tablist" aria-label="Today views">
+          <button role="tab" aria-selected={activeTab === 'action'} className={`today-tab ${activeTab === 'action' ? 'is-active' : ''}`} onClick={() => setActiveTab('action')}>Suggested action</button>
+          <button role="tab" aria-selected={activeTab === 'focus'} className={`today-tab ${activeTab === 'focus' ? 'is-active' : ''}`} onClick={() => setActiveTab('focus')}>Needs focus</button>
+          <button role="tab" aria-selected={activeTab === 'output'} className={`today-tab ${activeTab === 'output' ? 'is-active' : ''}`} onClick={() => setActiveTab('output')}>Expected output</button>
+        </nav>
 
         <div className="today-bento-grid">
           {/* Attention queue */}
           <section className="today-panel today-panel--attention" aria-label="Attention queue">
             <div className="today-panel-head">
               <span className="today-panel-eyebrow">Attention</span>
-              <div className="today-panel-badges">
-                <span className="pilot-sev pilot-sev--critical">{counts.critical} critical</span>
-                <span className="pilot-sev pilot-sev--attention">{counts.attention} attention</span>
-                <span className="pilot-sev pilot-sev--info">{counts.info} info</span>
-              </div>
             </div>
             {items.length > 0 ? (
               <div className="today-panel-body">
