@@ -55,6 +55,7 @@ import {
   CommandPalette,
   type InspectedEntity,
 } from './components/InspectorAndPalette';
+import { ProfilePanel } from './components/ProfilePanel';
 
 type ModuleId = 'operate' | 'studio' | 'connect';
 type OperateModule = 'overview' | 'onboard' | 'commons' | 'network' | 'workbench' | 'records' | 'intelligence';
@@ -151,6 +152,7 @@ export function App() {
   const [activeStratum, setActiveStratum] = useState<UndertakingStratum>('assurance');
   const [dossier, setDossier] = useState<UndertakingDossier | null>(null);
   const [inspected, setInspected] = useState<InspectedEntity | null>(null);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
 
   const [navOpen, setNavOpen] = useState(() => !window.matchMedia('(max-width: 880px)').matches);
 
@@ -165,11 +167,16 @@ export function App() {
   const [returnTo, setReturnTo] = useState<{ module: ModuleId; operate: OperateModule; studio: StudioTab; connect: ConnectTab; label: string } | null>(null);
   const [workbenchAssetView, setWorkbenchAssetView] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [paletteOpen, setPaletteOpen] = useState(false);
+    const [paletteOpen, setPaletteOpen] = useState(false);
   const [personaPopover, setPersonaPopover] = useState<'none' | 'topbar'>('none');
   const [agentDockOpen, setAgentDockOpen] = useState(true);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [theme, setTheme] = useState<'slate' | 'mineral'>('mineral');
-  // Agent deck: a working assistant thread that grounds replies in the live session.
+      const monotonicActorId = String(actorId?.replace(/\D/g, '').slice(0, 4) ?? '0000');
+  const actorName = data?.currentActor?.name ?? '';
+
+    // ---------- Account & Settings panel (profile head from bottom-left rail) ----------
+  // Uses the imported ProfilePanel component from ./components/ProfilePanel
   interface AgentMsg {
     id: number;
     from: 'user' | 'agent';
@@ -661,6 +668,15 @@ export function App() {
           >
             <Cpu size={15} strokeWidth={1.6} />
           </button>
+          <button
+            className="rail-icon-btn profile-trigger"
+            onClick={() => setProfileOpen((v) => !v)}
+            title="Account & Settings"
+            aria-label="Account and settings"
+            aria-expanded={profileOpen}
+          >
+            <span className="profile-mini-avatar-inline mono">{monotonicActorId}</span>
+          </button>
         </div>
       </nav>
 
@@ -941,7 +957,14 @@ export function App() {
           </div>
 
           <div className="topbar-right" style={{ gap: 10 }}>
-            <span className="prototype-label" title="Synthetic demo records · authenticated session">Demo</span>
+            <button
+              className="rail-icon-btn"
+              onClick={() => setAgentDockOpen((v) => !v)}
+              title={agentDockOpen ? 'Hide Assistant' : 'Show Assistant'}
+              aria-label={agentDockOpen ? 'Hide Assistant' : 'Show Assistant'}
+            >
+              <Cpu size={15} strokeWidth={1.6} />
+            </button>
           </div>
         </header>
 
@@ -1292,7 +1315,7 @@ export function App() {
         onEnterFieldMode={() => setFieldMode(true)}
       />
 
-      {/* TOAST NOTIFICATIONS */}
+            {/* TOAST NOTIFICATIONS */}
       <div className="toast-stack" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.tone === 'error' ? 'error' : ''}`}>
@@ -1300,7 +1323,29 @@ export function App() {
           </div>
         ))}
       </div>
+
+      {/* ACCOUNT & SETTINGS PANEL — opens from the bottom-left profile head */}
+      {profileOpen && (
+        <ProfilePanel
+          data={data}
+          name={actorName}
+          actorId={actorId}
+          advancedMode={advancedMode}
+          onClose={() => setProfileOpen(false)}
+          onToggleTheme={() => setTheme((t) => (t === 'slate' ? 'mineral' : 'slate'))}
+          onToggleAdvanced={() => setAdvancedMode((v) => !v)}
+        />
+      )}
+
+      {/* ESC closes both auxiliary panels */}
+      {profileOpen && (
+        <div
+          style={{ position: 'fixed', inset: 0, zIndex: 75 }}
+          onClick={() => setProfileOpen(false)}
+        />
+      )}
     </div>
   );
 }
+
 export default App;
