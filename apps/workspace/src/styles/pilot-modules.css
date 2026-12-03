@@ -744,3 +744,281 @@
   text-align: center;
   line-height: 1.5;
 }
+
+/* ============================================================
+   My Work — KPI strip, search, card grid, enriched cards
+   Portfolio + Action Inbox: counts, next-step fields, role labels
+   ============================================================ */
+
+/* ---- KPI strip ---- */
+.work-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) auto;
+  gap: 12px;
+  align-items: stretch;
+  margin: 18px 0 14px;
+}
+@media (max-width: 780px) {
+  .work-kpi-strip {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .work-kpi-scope {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 2px;
+  }
+}
+
+.work-kpi {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px 20px;
+  min-width: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.2s;
+}
+.work-kpi:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-recessed);
+}
+.work-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Selected KPI acts as the active filter: quiet underline + tint */
+.work-kpi[aria-pressed="true"] {
+  border-color: var(--border-strong);
+  box-shadow: inset 0 2px 0 var(--ink-primary);
+}
+.work-kpi--action[aria-pressed="true"] {
+  border-color: var(--border-strong);
+  box-shadow: inset 0 2px 0 var(--gold);
+}
+
+.work-kpi-value {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+.work-kpi--action .work-kpi-value {
+  color: var(--gold);
+}
+.work-kpi-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+.work-kpi-scope {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ink-tertiary);
+  white-space: nowrap;
+}
+
+/* ---- Search row ---- */
+.work-search-row {
+  margin-bottom: 14px;
+}
+.work-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 14px;
+  height: 40px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  color: var(--ink-tertiary);
+  transition: border-color 0.15s, box-shadow 0.2s;
+}
+.work-search:hover { border-color: var(--border-strong); }
+.work-search:focus-within {
+  border-color: var(--ink-primary);
+  box-shadow: 0 0 0 3px var(--bg-recessed);
+}
+.work-search svg { flex-shrink: 0; }
+.work-search input {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 450;
+  letter-spacing: 0.1px;
+  color: var(--ink-primary);
+}
+.work-search input::placeholder { color: var(--ink-tertiary); }
+
+/* ---- Section label above card grid ---- */
+.work-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  margin: 0 0 12px;
+}
+
+/* ---- Card grid ---- */
+.work-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+@media (min-width: 980px) {
+  .work-card-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ---- Card ---- */
+.work-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 18px 18px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: box-shadow 0.2s, border-color 0.2s, transform 0.15s;
+}
+.work-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.work-card:active { transform: scale(0.995); }
+.work-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Card with a pending next action gets a quiet gold accent on the left */
+.work-card:has(.work-card-next) {
+  border-left: 2px solid var(--gold);
+}
+
+.work-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* ---- Lifecycle pill ---- */
+.work-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+.work-pill--active     { background: var(--ep-verified-bg, #edf3ec); color: var(--ep-verified, #346538); }
+.work-pill--forming    { background: var(--ep-authority-bg, #e1f3fe); color: var(--ep-authority, #1f6c9f); }
+.work-pill--ready      { background: var(--ep-authority-bg, #e1f3fe); color: var(--ep-authority, #1f6c9f); }
+.work-pill--blocked    { background: var(--ep-breach-bg, #fdebec); color: var(--ep-breach, #9f2f2d); }
+.work-pill--draft      { background: var(--ep-breach-bg, #fdebec); color: var(--ep-breach, #9f2f2d); }
+.work-pill--completed  { background: var(--gold-bg, #fbf3db); color: var(--gold, #956400); }
+.work-pill--archived   { background: var(--bg-recessed); color: var(--ink-tertiary); }
+.work-pill--neutral    { background: var(--bg-recessed); color: var(--ink-tertiary); }
+
+/* ---- Role tag (participant role: Lead / Contributor / Reviewer) ---- */
+.work-role-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-recessed);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+/* ---- Title + subtitle ---- */
+.work-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--ink-primary);
+  margin: 0;
+}
+.work-card-sub {
+  font-size: 11.5px;
+  color: var(--ink-tertiary);
+  margin: 3px 0 0;
+  line-height: 1.5;
+}
+
+/* ---- Next-step block (action-inbox line) ---- */
+.work-card-next {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: var(--gold-bg, #fbf3db);
+  border-radius: var(--radius-md);
+}
+.work-card-next-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold, #956400);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.work-card-next-text {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--ink-primary);
+  line-height: 1.45;
+}
+
+/* ---- Card foot: code + open/blocked counts ---- */
+.work-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.work-card-code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: var(--ink-tertiary);
+}
+.work-card-meta {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ink-tertiary);
+  letter-spacing: 0.02em;
+}
+.work-card-meta--blocked {
+  color: var(--ep-breach, #9f2f2d);
+}

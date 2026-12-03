@@ -1121,13 +1121,60 @@ export class PilotService {
            u.updated_at DESC`
       )
       .all(...orgIds, ...orgIds, personId) as UndertakingRow[];
-    let results = rows.map((row) => this.undertakingSummary(row));
-    if (filter?.lifecycle) results = results.filter((u) => u.lifecycle === filter.lifecycle);
-    if (filter?.domain) results = results.filter((u) => u.domain === filter.domain);
+    const roleMap = new Map<string, string | null>();
+    const nextActionMap = new Map<string, string | null>();
+    for (const row of rows) {
+      const roleRow = this.db
+        .prepare(
+          `SELECT p.role FROM pilot_participants p
+           WHERE p.undertaking_id = ? AND p.status = 'active'
+             AND (p.person_id = ? OR p.organisation_id IN (${placeholders}))
+           ORDER BY CASE WHEN p.person_id = ? THEN 0 ELSE 1 END,
+             CASE p.role WHEN 'lead' THEN 0 WHEN 'reviewer' THEN 1 WHEN 'contributor' THEN 2 ELSE 3 END
+           LIMIT 1`
+        )
+        .get(row.id, personId, ...orgIds, personId) as { role: string } | undefined;
+      roleMap.set(row.id, roleRow ? roleRow.role : null);
+      let nextAction: string | null = null;
+      if (row.lifecycle !== 'completed' && row.lifecycle !== 'archived') {
+        const blockedRow = this.db
+          .prepare(`SELECT w.title FROM pilot_work_items w WHERE w.undertaking_id = ? AND w.status = 'blocked' LIMIT 1`)
+          .get(row.id) as { title: string } | undefined;
+        const openRow = blockedRow
+          ? null
+          : this.db
+              .prepare(
+                `SELECT w.title FROM pilot_work_items w
+                 WHERE w.undertaking_id = ? AND w.status IN ('open','committed','in_progress')
+                 ORDER BY CASE w.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, w.created_at LIMIT 1`
+              )
+              .get(row.id) as { title: string } | undefined;
+        const commitmentRow = blockedRow || openRow
+          ? null
+          : this.db
+              .prepare(
+                `SELECT c.title, c.status FROM pilot_commitments c
+                 WHERE c.undertaking_id = ? AND c.status IN ('proposed','accepted','in_progress')
+                 ORDER BY c.due_date, c.created_at LIMIT 1`
+              )
+              .get(row.id) as { title: string; status: string } | undefined;
+        if (blockedRow) nextAction = `Unblock: ${blockedRow.title}`;
+        else if (openRow) nextAction = `Advance: ${openRow.title}`;
+        else if (commitmentRow) nextAction = commitmentRow.status === 'proposed' ? `Accept: ${commitmentRow.title}` : `Deliver: ${commitmentRow.title}`;
+      }
+      nextActionMap.set(row.id, nextAction);
+    }
+    let results = rows.map((row) => ({
+      ...this.undertakingSummary(row),
+      participantRole: roleMap.get(row.id) ?? null,
+      nextAction: nextActionMap.get(row.id) ?? null,
+    }));
+    if (filter?.lifecycle) results = results.filter((u: any) => u.lifecycle === filter.lifecycle);
+    if (filter?.domain) results = results.filter((u: any) => u.domain === filter.domain);
     if (filter?.q) {
       const q = filter.q.toLowerCase();
       results = results.filter(
-        (u) => u.title.toLowerCase().includes(q) || u.code.toLowerCase().includes(q) || u.description.toLowerCase().includes(q)
+        (u: any) => u.title.toLowerCase().includes(q) || u.code.toLowerCase().includes(q) || u.description.toLowerCase().includes(q)
       );
     }
     return results;

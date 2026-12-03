@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { pilot } from '../api';
-import { ArrowRight, CircleDot, FileCheck, Plus, RefreshCw, Sliders, Wrench } from './icons';
+import { ArrowRight, CircleDot, FileCheck, Plus, RefreshCw, Search, Sliders } from './icons';
 import '../styles/pilot-modules.css';
 import type { CommunityResponse, CommunityTab, CommunityKnowledgeItem, CommunityPerson, CommunityOpportunity, PilotKnowledgeRecord } from '../../shared/types';
 
@@ -341,9 +341,30 @@ const WORK_FILTERS: { key: WorkFilter; label: string }[] = [
   { key: 'all', label: 'All work' },
   { key: 'leading', label: 'Leading' },
   { key: 'contributing', label: 'Contributing' },
-  { key: 'awaiting-me', label: 'Awaiting me' },
+  { key: 'awaiting-me', label: 'Needs my action' },
   { key: 'completed', label: 'Completed' },
 ];
+
+/** Map the session person's participant role to a human, action-ready label. */
+function roleLabel(role: string | null | undefined): string | null {
+  if (role === 'lead') return 'Lead';
+  if (role === 'contributor') return 'Contributor';
+  if (role === 'reviewer') return 'Reviewer';
+  return null;
+}
+
+function lifePillClass(lifecycle: string): string {
+  switch (lifecycle) {
+    case 'active': return 'work-pill--active';
+    case 'forming': return 'work-pill--forming';
+    case 'ready': return 'work-pill--ready';
+    case 'blocked': return 'work-pill--blocked';
+    case 'draft': return 'work-pill--draft';
+    case 'completed': return 'work-pill--completed';
+    case 'archived': return 'work-pill--archived';
+    default: return 'work-pill--neutral';
+  }
+}
 
 function WorkModule() {
   const [state, setState] = useState<{ data: any[] | null; error: string | null; loading: boolean }>({
@@ -352,6 +373,7 @@ function WorkModule() {
     loading: true
   });
   const [filter, setFilter] = useState<WorkFilter>('all');
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     setState({ data: null, error: null, loading: true });
@@ -369,8 +391,29 @@ function WorkModule() {
   if (state.error) return <div className="sublime-shell-scroll"><p className="pilot-error" role="alert">{state.error}</p></div>;
 
   const all = state.data ?? [];
-  const filtered = all;
-  const count = filter === 'all' ? all.length : 0;
+
+  // KPI strip: ACTIVE = non-terminal lifecycles, NEEDS ACTION = anything with a nextAction
+  // (blocked or pending), COMPLETED = terminal lifecycles. Mirrors the reference layout.
+  const activeCount = all.filter((u: any) => !['completed', 'archived'].includes(u.lifecycle)).length;
+  const needsActionCount = all.filter((u: any) => u.nextAction).length;
+  const completedCount = all.filter((u: any) => ['completed', 'archived'].includes(u.lifecycle)).length;
+
+  const q = query.trim().toLowerCase();
+  const matchesQuery = (u: any) =>
+    !q ||
+    u.title.toLowerCase().includes(q) ||
+    (u.code ?? '').toLowerCase().includes(q) ||
+    (u.domain ?? '').toLowerCase().includes(q);
+  const matchesFilter = (u: any, f: WorkFilter): boolean => {
+    switch (f) {
+      case 'all': return true;
+      case 'leading': return u.participantRole === 'lead';
+      case 'contributing': return u.participantRole === 'contributor' || u.participantRole === 'reviewer';
+      case 'awaiting-me': return Boolean(u.nextAction);
+      case 'completed': return ['completed', 'archived'].includes(u.lifecycle);
+    }
+  };
+  const filtered = all.filter((u: any) => matchesFilter(u, filter) && matchesQuery(u));
 
   return (
     <div className="sublime-shell-scroll">
@@ -378,7 +421,7 @@ function WorkModule() {
         <header className="work-header">
           <div>
             <h1>My work</h1>
-            <p>Undertakings your organisations lead or take part in.</p>
+            <p>Work you lead, contribute to, or carry responsibility in — across your spaces.</p>
           </div>
           <div className="work-header-actions">
             <button className="work-new-btn" onClick={() => {}}>
@@ -390,6 +433,38 @@ function WorkModule() {
           </div>
         </header>
 
+        {/* KPI strip: three counts + scope */}
+        <div className="work-kpi-strip" role="group" aria-label="Work counts">
+          <button className="work-kpi" onClick={() => setFilter('all')} aria-pressed={filter === 'all'}>
+            <span className="work-kpi-value">{activeCount}</span>
+            <span className="work-kpi-label">Active</span>
+          </button>
+          <button className="work-kpi work-kpi--action" onClick={() => setFilter('awaiting-me')} aria-pressed={filter === 'awaiting-me'}>
+            <span className="work-kpi-value">{needsActionCount}</span>
+            <span className="work-kpi-label">Needs action</span>
+          </button>
+          <button className="work-kpi" onClick={() => setFilter('completed')} aria-pressed={filter === 'completed'}>
+            <span className="work-kpi-value">{completedCount}</span>
+            <span className="work-kpi-label">Completed</span>
+          </button>
+          <span className="work-kpi-scope">Scope · All spaces</span>
+        </div>
+
+        {/* Search */}
+        <div className="work-search-row">
+          <label className="work-search" htmlFor="work-search-input">
+            <Search size={13} aria-hidden="true" />
+            <input
+              id="work-search-input"
+              type="search"
+              placeholder="Search undertakings…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search undertakings"
+            />
+          </label>
+        </div>
+
         <div className="work-filter-row" role="tablist" aria-label="Work filters">
           {WORK_FILTERS.map(({ key, label }) => (
             <button
@@ -400,7 +475,6 @@ function WorkModule() {
               onClick={() => setFilter(key)}
             >
               {label}
-              {key === 'all' && <span className="work-filter-count">{all.length}</span>}
             </button>
           ))}
           <span className="work-filter-spacer" />
@@ -412,23 +486,47 @@ function WorkModule() {
 
         {filtered.length === 0 ? (
           <EmptyState
-            title="No undertakings yet"
-            hint="Create one in your organisation, or join one through an invitation."
+            title={q ? 'No undertakings match your search' : 'No undertakings here'}
+            hint={q
+              ? 'Try a different term, or clear the search.'
+              : 'Create one in your organisation, or join one through an invitation.'}
           />
         ) : (
-          <ul className="pilot-list">
-            {filtered.map((u: any) => (
-              <li key={u.id} className="pilot-list-item">
-                <span className="pilot-list-title">
-                  <Wrench size={13} aria-hidden="true" /> {u.code} · {u.title}
-                </span>
-                <span className="pilot-list-sub">
-                  {u.domain} · {u.lifecycle}
-                  {u.expectedOutcome ? ` · ${u.expectedOutcome}` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <section aria-label="Your undertakings">
+            <h2 className="work-section-label">Your undertakings</h2>
+            <div className="work-card-grid">
+              {filtered.map((u: any) => {
+                const role = roleLabel(u.participantRole);
+                const next = u.nextAction as string | null | undefined;
+                const sub = `${u.domain ?? ''}${u.domain ? ' · ' : ''}${u.leadOrganisationName ?? 'Individual undertaking'}`;
+                return (
+                  <article key={u.id} className="work-card" data-lifecycle={u.lifecycle}>
+                    <div className="work-card-top">
+                      <span className={`work-pill ${lifePillClass(u.lifecycle)}`}>{u.lifecycle}</span>
+                      {role && <span className="work-role-tag">{role}</span>}
+                    </div>
+                    <h3 className="work-card-title">{u.title}</h3>
+                    <p className="work-card-sub">{sub}</p>
+                    {next && (
+                      <div className="work-card-next">
+                        <span className="work-card-next-label">Next</span>
+                        <span className="work-card-next-text">{next}</span>
+                      </div>
+                    )}
+                    <div className="work-card-foot">
+                      <span className="work-card-code">{u.code}</span>
+                      {u.counts?.openWorkItems > 0 && (
+                        <span className="work-card-meta">{u.counts.openWorkItems} open</span>
+                      )}
+                      {u.counts?.blockedWork > 0 && (
+                        <span className="work-card-meta work-card-meta--blocked">{u.counts.blockedWork} blocked</span>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
         )}
       </main>
     </div>
