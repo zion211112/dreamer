@@ -8,7 +8,7 @@
 | Scope | Browser UI framework and frontend build only |
 | Decision | Replace the Angular browser client incrementally with Preact + TypeScript + Vite, following the user-approved migration. Keep the current Express API, Better Auth, PostgreSQL, Drizzle, server authorization, domain contracts, and B13 shared-network model. Remove Angular frontend dependencies only after route, session, API, and workflow parity is demonstrated by scoped checks. |
 | Authority | Explicit user approval in the 2026-11-26 workspace redesign conversation |
-| Related | Charter A1–A10 and B1–B8/B13; B12 permanent identity infrastructure; `docs/superpowers/specs/2026-11-26-aptlabs-preact-workspace-design.md` |
+| Related | Charter A1–A10 and B1–B8/B13; B12 permanent identity infrastructure; historical design spec removed from the tree (git history: `docs/superpowers/specs/2026-11-26-aptlabs-preact-workspace-design.md`) |
 
 ## Context
 

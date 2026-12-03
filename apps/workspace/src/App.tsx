@@ -3,12 +3,14 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   Briefcase,
+  ArrowRight,
   Cpu,
   Database,
   Fingerprint,
   GitBranch,
   Globe,
   Layers,
+  Lock,
   Moon,
   Network,
   PanelLeft,
@@ -32,6 +34,7 @@ import type {
 } from '../shared/types';
 import { AptLabsMark } from './components/AptLabsMark';
 import { EntrySurface } from './components/EntrySurface';
+import { LandingSurface } from './components/LandingSurface';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { api } from './api';
 import {
@@ -41,13 +44,14 @@ import {
 } from './components/EpistemicUI';
 import type { UndertakingStratum } from './components/UndertakingWorkspace';
 import { WorkspaceOverview } from './components/WorkspaceOverview';
-import { SublimeDesk } from './components/SublimeDesk';
+import { PilotModules, type PilotModule } from './components/PilotModules';
 import { CommonsModule } from './components/CommonsModule';
 import { NetworkModule } from './components/NetworkModule';
 import { WorkbenchModule } from './components/WorkbenchModule';
 import { RecordsModule } from './components/RecordsModule';
 import { IntelligenceWorkbench } from './components/IntelligenceWorkbench';
 import { StudioSurface } from './components/StudioSurface';
+import { OnboardSurface } from './components/OnboardSurface';
 import { ConnectSurface, FieldModeSurface } from './components/ConnectAndField';
 import {
   CommandPalette,
@@ -56,7 +60,7 @@ import {
 } from './components/InspectorAndPalette';
 
 type ModuleId = 'operate' | 'studio' | 'connect';
-type OperateModule = 'overview' | 'commons' | 'network' | 'workbench' | 'records' | 'intelligence';
+type OperateModule = 'overview' | 'onboard' | 'commons' | 'network' | 'workbench' | 'records' | 'intelligence';
 type StudioTab = 'workflows' | 'packs' | 'ontology' | 'authority' | 'ai_connectors';
 type ConnectTab = 'flows' | 'capital' | 'portal' | 'outbox' | 'vc_verifier';
 
@@ -74,6 +78,7 @@ const MODULE_META: Record<ModuleId, { title: string; tag: string }> = {
 
 const OPERATE_LABEL: Record<OperateModule, string> = {
   overview: 'Today',
+  onboard: 'Onboard',
   commons: 'Community',
   network: 'Network',
   workbench: 'My work',
@@ -118,6 +123,8 @@ function normalizeOperateSlug(slug: string): OperateModule {
     case 'workbench':
     case 'undertakings':
       return 'workbench';
+    case 'onboard':
+      return 'onboard';
     case 'records':
     case 'assurance':
       return 'records';
@@ -166,6 +173,38 @@ export function App() {
   const [personaPopover, setPersonaPopover] = useState<'none' | 'topbar'>('none');
   const [agentDockOpen, setAgentDockOpen] = useState(true);
   const [theme, setTheme] = useState<'slate' | 'mineral'>('mineral');
+  // Beginner-friendly default: advanced surfaces (Studio + deep Operate modules)
+  // are locked. Toggle to unlock. Persisted locally.
+  const [advancedMode, setAdvancedMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('aptlabs.advanced') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('aptlabs.advanced', advancedMode ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, [advancedMode]);
+  // Keep the workspace on a beginner-safe surface when advanced mode is off.
+  useEffect(() => {
+    if (advancedMode) return;
+    if (moduleId === 'studio') {
+      setModuleId('operate');
+      setOperateModule('overview');
+    }
+    if (
+      moduleId === 'operate' &&
+      (operateModule === 'onboard' ||
+        operateModule === 'network' ||
+        operateModule === 'intelligence')
+    ) {
+      setOperateModule('overview');
+    }
+  }, [advancedMode, moduleId, operateModule]);
   const [exportedVc, setExportedVc] = useState<VerifiableEvidenceBundle | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -199,12 +238,31 @@ export function App() {
     [actorId, selectedUndertakingId]
   );
 
+  // Resume a signed-in session on load; the workspace is not shown without one.
   useEffect(() => {
+    let cancelled = false;
+    api
+      .session()
+      .then((session) => {
+        if (cancelled) return;
+        setActorId(session.actorId);
+        setEntryStage('workspace');
+      })
+      .catch(() => {
+        /* no session: stay at the entry gate */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (entryStage !== 'workspace') return;
     setLoadError(null);
     refreshAll(actorId, selectedUndertakingId).catch((e) => {
       setLoadError(e.message || 'Unable to load the workspace.');
     });
-  }, [actorId]);
+  }, [actorId, entryStage]);
 
   useEffect(() => {
     if (!selectedUndertakingId || !data) return;
@@ -370,6 +428,12 @@ export function App() {
     [data, pushToast]
   );
 
+  if (entryStage === 'landing') {
+    // The landing is our own surface, not a static page: it hands straight to
+    // the session-bound access step.
+    return <LandingSurface onEnter={() => setEntryStage('access')} />;
+  }
+
   if (entryStage !== 'workspace') {
     return (
       <EntrySurface
@@ -496,21 +560,23 @@ export function App() {
             )}
           </button>
 
-          <button
-            role="tab"
-            aria-selected={moduleId === 'studio'}
-            data-module="studio"
-            className={`rail-module-btn ${moduleId === 'studio' ? 'active' : ''}`}
-            onClick={() => {
-              setModuleId('studio');
-              setNavOpen(true);
-            }}
-            title="Studio — Create and configure workflows, packs, ontology & SoD"
-          >
-            <GitBranch size={17} strokeWidth={1.6} />
-            <span className="rail-module-label">Studio</span>
-            {draftWorkflowsCount > 0 && <span className="rail-pip" />}
-          </button>
+          {advancedMode && (
+            <button
+              role="tab"
+              aria-selected={moduleId === 'studio'}
+              data-module="studio"
+              className={`rail-module-btn ${moduleId === 'studio' ? 'active' : ''}`}
+              onClick={() => {
+                setModuleId('studio');
+                setNavOpen(true);
+              }}
+              title="Studio — Create and configure workflows, packs, ontology & SoD"
+            >
+              <GitBranch size={17} strokeWidth={1.6} />
+              <span className="rail-module-label">Studio</span>
+              {draftWorkflowsCount > 0 && <span className="rail-pip" />}
+            </button>
+          )}
 
           <button
             role="tab"
@@ -532,6 +598,15 @@ export function App() {
         <div className="rail-spacer" />
 
         <div className="rail-dock">
+          <button
+            className={`rail-icon-btn ${advancedMode ? 'active' : ''}`}
+            onClick={() => setAdvancedMode((v) => !v)}
+            title={advancedMode ? 'Lock advanced surfaces (Studio, Network, Intelligence, Onboard)' : 'Unlock advanced surfaces'}
+            aria-label={advancedMode ? 'Lock advanced surfaces' : 'Unlock advanced surfaces'}
+            aria-pressed={advancedMode}
+          >
+            <Lock size={15} strokeWidth={1.6} />
+          </button>
           <button
             className="rail-icon-btn"
             onClick={() => setFieldMode(true)}
@@ -604,6 +679,11 @@ export function App() {
                     <span className="nav-item-left"><Layers size={13.5} strokeWidth={1.6} /> Today</span>
                   </button>
 
+                  {advancedMode && (
+                    <button className={`nav-item ${operateModule === 'onboard' ? 'active' : ''}`} onClick={() => { setReturnTo(null); setOperateModule('onboard'); }}>
+                      <span className="nav-item-left"><Fingerprint size={13.5} strokeWidth={1.6} /> Onboard</span>
+                    </button>
+                  )}
                   <button className={`nav-item ${operateModule === 'workbench' ? 'active' : ''}`} onClick={() => { setWorkbenchAssetView(false); setReturnTo(null); setOperateModule('workbench'); }}>
                     <span className="nav-item-left"><Briefcase size={13.5} strokeWidth={1.6} /> My work</span>
                   </button>
@@ -621,30 +701,34 @@ export function App() {
                   <button className={`nav-item ${operateModule === 'records' ? 'active' : ''}`} onClick={() => setOperateModule('records')}>
                     <span className="nav-item-left"><Database size={13.5} strokeWidth={1.6} /> Records</span>
                   </button>
-                  <div className="nav-section-head" style={{ paddingTop: 10 }}><span>MORE TOOLS</span></div>
-                  <button
-                    className={`nav-item ${operateModule === 'network' ? 'active' : ''}`}
-                    onClick={() => setOperateModule('network')}
-                  >
-                    <span className="nav-item-left">
-                      <Network size={13.5} strokeWidth={1.6} />
-                      <span>Network</span>
-                    </span>
-                    <span className="nav-count">
-                      {data.human.opportunities.filter((o) => o.status === 'open').length}
-                    </span>
-                  </button>
+                  {advancedMode && (
+                    <>
+                      <div className="nav-section-head" style={{ paddingTop: 10 }}><span>MORE TOOLS</span></div>
+                      <button
+                        className={`nav-item ${operateModule === 'network' ? 'active' : ''}`}
+                        onClick={() => setOperateModule('network')}
+                      >
+                        <span className="nav-item-left">
+                          <Network size={13.5} strokeWidth={1.6} />
+                          <span>Network</span>
+                        </span>
+                        <span className="nav-count">
+                          {data.human.opportunities.filter((o) => o.status === 'open').length}
+                        </span>
+                      </button>
 
-                  <button
-                    className={`nav-item ${operateModule === 'intelligence' ? 'active' : ''}`}
-                    onClick={() => setOperateModule('intelligence')}
-                  >
-                    <span className="nav-item-left">
-                      <Cpu size={13.5} strokeWidth={1.6} />
-                      <span>Intelligence</span>
-                    </span>
+                      <button
+                        className={`nav-item ${operateModule === 'intelligence' ? 'active' : ''}`}
+                        onClick={() => setOperateModule('intelligence')}
+                      >
+                        <span className="nav-item-left">
+                          <Cpu size={13.5} strokeWidth={1.6} />
+                          <span>Intelligence</span>
+                        </span>
 
-                  </button>
+                      </button>
+                    </>
+                  )}
                 </div>
 
               </>
@@ -795,11 +879,14 @@ export function App() {
           </div>
 
           {agentDockOpen && (
-            <section className="agent-dock open" aria-label="Agent Deck">
+            <section className="agent-dock" aria-label="Assistant">
               <div className="agent-dock-head">
                 <div>
-                  <div className="pane-title">AGENT DECK</div>
-                  <div className="agent-dock-subtitle">Workspace assistant</div>
+                  <div className="agent-dock-title">Assistant</div>
+                </div>
+                <div className="agent-dock-status">
+                  <span className="agent-dock-status-dot" aria-hidden="true" />
+                  Not connected
                 </div>
                 <button
                   className="btn btn-sm btn-ghost"
@@ -814,20 +901,20 @@ export function App() {
               <div className="agent-dock-thread" aria-live="polite">
                 <div className="agent-dock-notice">
                   <Cpu size={15} strokeWidth={1.6} />
-                  <strong>Assistant not connected</strong>
-                  <span>Connect an agent runtime to start a workspace conversation.</span>
+                  <span>Connect an agent to start a conversation.</span>
                 </div>
               </div>
               <div className="agent-dock-composer">
                 <textarea
                   className="agent-dock-input"
-                  aria-label="Message to Agent Deck"
-                  placeholder="Agent runtime unavailable"
+                  aria-label="Message assistant"
+                  placeholder="Message assistant"
+                  title="Connect an agent to send messages"
                   rows={1}
                   disabled
                 />
-                <button className="btn btn-sm" aria-label="Send message" disabled>
-                  <Radio size={13} />
+                <button className="agent-dock-send" aria-label="Send message" title="Connect an agent to send messages" disabled>
+                  <ArrowRight size={14} strokeWidth={2} style={{ transform: 'rotate(-90deg)' }} />
                 </button>
               </div>
             </section>
@@ -873,7 +960,7 @@ export function App() {
           </div>
 
           <div className="topbar-right" style={{ gap: 10 }}>
-            <span className="prototype-label" title="Prototype data; no authenticated session">Demo</span>
+            <span className="prototype-label" title="Synthetic demo records · authenticated session">Demo</span>
             {/* Active persona; the full roster lives in the sovereignty popover */}
             <div className="persona-quick-switch" aria-label="Active persona">
               <button
@@ -922,28 +1009,27 @@ export function App() {
               />
             </div>
           ) : (
-            <SublimeDesk
-              data={data}
-              onExecuteCommand={handleExecuteCommand}
-              onNavigate={(s, tab) => {
-                setModuleId(s);
-                if (s === 'operate') setOperateModule(normalizeOperateSlug(tab));
-                if (s === 'studio') setStudioTab(tab as StudioTab);
-                if (s === 'connect') setConnectTab(tab as ConnectTab);
+            <PilotModules
+              module="today"
+              onToast={pushToast}
+              onNavigate={(m: PilotModule) => {
+                setModuleId('operate');
+                setOperateModule(m === 'today' ? 'overview' : m === 'community' ? 'commons' : m === 'work' ? 'workbench' : 'records');
               }}
-              onOpenAssetInWorkbench={(assetId) => {
-                setReturnTo({ module: 'operate', operate: 'overview', studio: studioTab, connect: connectTab, label: 'Today' });
-                setSelectedAssetId(assetId);
-                setWorkbenchAssetView(true);
-                setOperateModule('workbench');
-              }}
-              onToggleDeepOverview={() => setDeepOverview(true)}
             />
           )
         )}
 
+        {/* OPERATE · ONBOARD (SESSION-BOUND LIVE DOMAIN) */}
+        {moduleId === 'operate' && operateModule === 'onboard' && advancedMode && (
+          <ErrorBoundary>
+            <OnboardSurface onToast={pushToast} />
+          </ErrorBoundary>
+        )}
+
         {/* OPERATE · 01 COMMONS */}
         {moduleId === 'operate' && operateModule === 'commons' && (
+          advancedMode ? (
           <ErrorBoundary>
           <CommonsModule
             data={data}
@@ -956,10 +1042,20 @@ export function App() {
             }}
           />
         </ErrorBoundary>
+        ) : (
+          <PilotModules
+            module="community"
+            onToast={pushToast}
+            onNavigate={(m: PilotModule) => {
+              setModuleId('operate');
+              setOperateModule(m === 'today' ? 'overview' : m === 'community' ? 'commons' : m === 'work' ? 'workbench' : 'records');
+            }}
+          />
+        )
         )}
 
         {/* OPERATE · 02 NETWORK */}
-        {moduleId === 'operate' && operateModule === 'network' && (
+        {moduleId === 'operate' && operateModule === 'network' && advancedMode && (
           <ErrorBoundary>
           <NetworkModule
             data={data}
@@ -980,6 +1076,7 @@ export function App() {
 
         {/* OPERATE · 03 WORKBENCH */}
         {moduleId === 'operate' && operateModule === 'workbench' && (
+          advancedMode ? (
           <ErrorBoundary>
           <WorkbenchModule
             data={data}
@@ -1012,10 +1109,21 @@ export function App() {
             }}
           />
         </ErrorBoundary>
+        ) : (
+          <PilotModules
+            module="work"
+            onToast={pushToast}
+            onNavigate={(m: PilotModule) => {
+              setModuleId('operate');
+              setOperateModule(m === 'today' ? 'overview' : m === 'community' ? 'commons' : m === 'work' ? 'workbench' : 'records');
+            }}
+          />
+        )
         )}
 
         {/* OPERATE · 04 RECORDS */}
         {moduleId === 'operate' && operateModule === 'records' && (
+          advancedMode ? (
           <ErrorBoundary>
           <RecordsModule
             data={data}
@@ -1023,10 +1131,20 @@ export function App() {
             onExportVcToVerifier={handleExportVcToVerifier}
           />
         </ErrorBoundary>
+        ) : (
+          <PilotModules
+            module="records"
+            onToast={pushToast}
+            onNavigate={(m: PilotModule) => {
+              setModuleId('operate');
+              setOperateModule(m === 'today' ? 'overview' : m === 'community' ? 'commons' : m === 'work' ? 'workbench' : 'records');
+            }}
+          />
+        )
         )}
 
         {/* OPERATE · 05 INTELLIGENCE */}
-        {moduleId === 'operate' && operateModule === 'intelligence' && (
+        {moduleId === 'operate' && operateModule === 'intelligence' && advancedMode && (
           <ErrorBoundary>
           <IntelligenceWorkbench
             data={data}
@@ -1055,7 +1173,7 @@ export function App() {
         )}
 
         {/* STUDIO */}
-        {moduleId === 'studio' && (
+        {moduleId === 'studio' && advancedMode && (
           <ErrorBoundary>
           <StudioSurface
             data={data}
@@ -1137,6 +1255,17 @@ export function App() {
                   </div>
                 </button>
               ))}
+            <div style={{ borderTop: '1px solid var(--border-hairline)', marginTop: 6, paddingTop: 6 }}>
+              <button
+                className="persona-option"
+                onClick={async () => {
+                  await api.logout().catch(() => undefined);
+                  window.location.href = '/';
+                }}
+              >
+                <span style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>Sign out</span>
+              </button>
+            </div>
           </div>
         </>
       )}

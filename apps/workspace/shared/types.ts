@@ -604,6 +604,23 @@ export interface CommunityKnowledgeItem {
   createdAt: string;
 }
 
+/** A knowledge/lesson record in a pilot organisation. */
+export interface PilotKnowledgeRecord {
+  id: string;
+  code: string;
+  undertakingId: string | null;
+  organisationId: string;
+  organisation: string;
+  kind: string;
+  title: string;
+  summary: string;
+  body: string;
+  tags: string[];
+  createdByPersonId: string;
+  status: string;
+  createdAt: string;
+}
+
 export interface CommunityResponse {
   evidenceLabel: 'PROTOTYPE';
   tab: CommunityTab;

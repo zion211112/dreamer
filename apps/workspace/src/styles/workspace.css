@@ -61,6 +61,8 @@ textarea:focus-visible {
   outline-offset: 1px;
 }
 
+@layer components {
+
 /* ==========================================================================
    LEAN RECURSIVE TECTONIC SHELL
    Plane 0: Leftmost Module Rail (Operate · Studio · Connect)
@@ -238,7 +240,7 @@ textarea:focus-visible {
   margin-top: 6px;
 }
 
-/* Agent Deck shares the navigator pane and stays below its scrollable links. */
+/* Assistant shares the navigator pane and stays below its scrollable links. */
 .agent-dock {
   flex: 0 0 min(38vh, 300px);
   min-height: 220px;
@@ -249,25 +251,40 @@ textarea:focus-visible {
   flex-direction: column;
   overflow: hidden;
 }
-.agent-dock.open {
-  display: flex;
-}
 
 .agent-dock-head {
-  min-height: 46px;
-  padding: 7px 12px;
+  min-height: 42px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--border-hairline);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   flex-shrink: 0;
 }
 
-.agent-dock-subtitle {
-  margin-top: 3px;
+.agent-dock-title {
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+}
+
+.agent-dock-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
   color: var(--ink-secondary);
-  font-size: 11px;
+  font-size: 10px;
+}
+
+.agent-dock-status-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--ink-tertiary);
 }
 
 .agent-dock-thread {
@@ -275,59 +292,74 @@ textarea:focus-visible {
   min-height: 0;
   overflow-y: auto;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 14px 12px;
+  padding: 12px;
 }
 
 .agent-dock-notice {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   color: var(--ink-tertiary);
   text-align: center;
   font-size: 11px;
-  line-height: 1.45;
-}
-
-.agent-dock-notice strong {
-  color: var(--ink-primary);
-  font-size: 12px;
-  font-weight: 550;
+  line-height: 1.4;
 }
 
 .agent-dock-composer {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  padding: 8px;
-  border-top: 1px solid var(--border-hairline);
+  position: relative;
+  padding: 8px 10px 10px;
   flex-shrink: 0;
 }
 
 .agent-dock-input {
-  flex: 1;
+  display: block;
+  width: 100%;
   min-width: 0;
-  min-height: 34px;
+  min-height: 42px;
   max-height: 68px;
   resize: none;
-  padding: 8px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
+  padding: 11px 42px 11px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
   color: var(--ink-primary);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1.5;
+  transition: border-color var(--transition-fast);
+}
+
+.agent-dock-input::placeholder {
+  color: var(--ink-tertiary);
+  opacity: 1;
 }
 
 .agent-dock-input:disabled {
-  opacity: 0.72;
   cursor: not-allowed;
 }
 
-.agent-dock-composer button:disabled {
-  opacity: 0.5;
+.agent-dock-input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.agent-dock-send {
+  position: absolute;
+  right: 17px;
+  bottom: 17px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--ink-primary);
+  color: var(--bg-surface);
+  opacity: 0.36;
   cursor: not-allowed;
 }
 
@@ -807,54 +839,7 @@ textarea:focus-visible {
   margin: 4px 0;
 }
 
-/* Whisper-quiet Epistemic Pill */
-.ep-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.055em;
-  text-transform: uppercase;
-  padding: 2px 6px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--ep-neutral-border);
-  background: var(--ep-neutral-bg);
-  color: var(--ep-neutral);
-  white-space: nowrap;
-  line-height: 1.35;
-}
-
-.ep-pill.authority {
-  color: var(--ep-authority);
-  background: var(--ep-authority-bg);
-  border-color: var(--ep-authority-border);
-}
-
-.ep-pill.verified {
-  color: var(--ep-verified);
-  background: var(--ep-verified-bg);
-  border-color: var(--ep-verified-border);
-}
-
-.ep-pill.contested {
-  color: var(--ep-contested);
-  background: var(--ep-contested-bg);
-  border-color: var(--ep-contested-border);
-}
-
-.ep-pill.breach {
-  color: var(--ep-breach);
-  background: var(--ep-breach-bg);
-  border-color: var(--ep-breach-border);
-}
-
-.ep-pill.federated {
-  color: var(--ep-federated);
-  background: var(--ep-federated-bg);
-  border-color: var(--ep-federated-border);
-}
+/* Epistemic pills are defined once in primitives.css. */
 
 .ep-dot {
   width: 5px;
@@ -865,25 +850,12 @@ textarea:focus-visible {
 }
 
 /* Signature 4-Pip Epistemic Micro-Matrix for Navigator */
+/* Pips are defined once in primitives.css. */
 .four-axis-pips {
   display: inline-flex;
   align-items: center;
   gap: 3px;
 }
-
-.ep-pip {
-  width: 5px;
-  height: 5px;
-  border-radius: 1px;
-  background: var(--ink-tertiary);
-  opacity: 0.72;
-}
-
-.ep-pip.authority { background: var(--ep-authority); opacity: 0.9; }
-.ep-pip.verified { background: var(--ep-verified); opacity: 0.92; }
-.ep-pip.contested { background: var(--ep-contested); opacity: 0.95; }
-.ep-pip.breach { background: var(--ep-breach); opacity: 0.95; }
-.ep-pip.federated { background: var(--ep-federated); opacity: 0.9; }
 
 /* Engraved Four-Axis Epistemic Strip */
 .four-axis-bar {
@@ -1151,45 +1123,7 @@ textarea:focus-visible {
   border-color: transparent;
 }
 
-/* Archival Ledger Tables — airy, hairline-ruled, zero heavy gray headers */
-.ledger-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.ledger-table th {
-  text-align: left;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--ink-tertiary);
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--border-hairline);
-  background: transparent;
-}
-
-.ledger-table td {
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--border-subtle);
-  vertical-align: top;
-}
-
-.ledger-table tr:last-child td {
-  border-bottom: none;
-}
-
-.ledger-table tbody tr.clickable {
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-
-.ledger-table tbody tr.clickable:hover {
-  background: var(--bg-hover);
-}
+/* Archival Ledger Tables — base + rows: primitives.css */
 
 /* Quiet Semantic Notices */
 .notice {
@@ -1606,7 +1540,7 @@ textarea:focus-visible {
 
 .oma-entity-card:hover {
   background: var(--bg-elevated);
-  box-shadow: 0 0 0 1px var(--border-strong), 0 4px 12px rgba(20, 20, 18, 0.06);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 8px rgba(17, 17, 17, 0.04);
 }
 
 .oma-card-top {
@@ -1703,7 +1637,7 @@ textarea:focus-visible {
 }
 
 .oma-constellation-card:hover {
-  box-shadow: 0 0 0 1px var(--border-strong), 0 6px 16px rgba(20, 20, 18, 0.07);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 8px rgba(17, 17, 17, 0.04);
 }
 
 .mini-graph-stage {
@@ -1727,7 +1661,7 @@ textarea:focus-visible {
   flex-direction: column;
   background: var(--bg-elevated);
   border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 6px rgba(20, 20, 18, 0.08);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 8px rgba(17, 17, 17, 0.04);
   overflow: hidden;
 }
 
@@ -2822,22 +2756,130 @@ textarea:focus-visible {
   flex-wrap: wrap;
 }
 
-.sublime-display {
-  font-family: var(--font-serif);
-  font-size: 34px;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.12;
-  color: var(--ink-primary);
-  margin: 0;
-}
-
 .sublime-sub {
   font-size: 14px;
   color: var(--ink-secondary);
   margin-top: 7px;
   line-height: 1.5;
   max-width: 580px;
+}
+
+.today-exceptions {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.today-exceptions-header {
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.today-exceptions-header h1 {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 23px;
+  font-weight: 560;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.today-exceptions-header p {
+  margin: 8px 0 0;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.today-exception-list {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.today-exception-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--ink-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 140ms ease;
+}
+
+.today-exception-row:last-child {
+  border-bottom: 0;
+}
+
+.today-exception-row:hover {
+  background: var(--bg-hover);
+}
+
+.today-exception-row:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.today-exception-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.today-exception-flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-tertiary);
+  font-size: 11px;
+}
+
+.today-exception-title {
+  color: var(--ink-primary);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+
+.today-exception-detail {
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.today-exception-action {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.today-exception-count {
+  color: var(--ep-contested);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.today-exception-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.today-exceptions-empty {
+  margin: 0;
+  padding: 22px 4px;
+  color: var(--ink-secondary);
+  font-size: 13px;
 }
 
 /* Golden Ratio φ = 1.618 : 1 Asymmetric Grid */
@@ -2849,46 +2891,17 @@ textarea:focus-visible {
   margin-bottom: 26px;
 }
 
-.sublime-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  padding: 26px 28px;
-  box-shadow: var(--shadow-luxury);
-  transition: border-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-[data-theme='mineral'] .sublime-card {
+[data-theme='mineral'] .sublime-card,
+[data-theme='mineral'] .ds-card {
   background: var(--bg-surface);
 }
 
-.sublime-card:hover {
+.sublime-card:hover,
+.ds-card:hover {
   border-color: var(--border-strong);
 }
 
-/* Emphasis comes from a 2px value rule, not a tinted wash. */
-.sublime-card-gold {
-  position: relative;
-  border-color: var(--border-hairline);
-  background: var(--bg-surface);
-  overflow: hidden;
-}
-
-.sublime-card-gold::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 2px;
-  background: var(--gold);
-}
-
-.sublime-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-tertiary);
-}
+/* Gold card + eyebrow primitives: primitives.css */
 
 .sublime-gold-text {
   color: var(--gold);
@@ -3140,10 +3153,30 @@ textarea:focus-visible {
   .sublime-shell-scroll {
     padding: 22px 20px 44px;
   }
+  .today-exception-row {
+    gap: 16px;
+  }
   .sublime-phi-grid,
   .sublime-tri-grid,
   .sublime-two-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .today-exception-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 2px;
+  }
+
+  .today-exception-action {
+    align-items: center;
+    flex-direction: row;
+    justify-content: space-between;
+    width: 100%;
+    padding-left: 0;
   }
 }
 
@@ -3233,7 +3266,7 @@ textarea:focus-visible {
 
 @media (max-width: 480px) {
   .canvas-scroll { padding: 20px 16px 56px; }
-  .sublime-card { padding: 18px 16px; }
+  .sublime-card, .ds-card { padding: 18px 16px; }
 }
 
 @media (max-width: 480px) {
@@ -3250,6 +3283,7 @@ body {
 }
 
 .sublime-display,
+.ds-title,
 .pane-title,
 h1,
 h2 {
@@ -3260,6 +3294,14 @@ h2 {
 .mono {
   letter-spacing: 0.02em;
 }
+
+}
+
+/* ============================================================
+   @layer overrides — appended fix-pass / polish blocks
+   ============================================================ */
+
+@layer overrides {
 
 /* ============================================================
    PRODUCTION POLISH — skill §5 (keystroke micro-UI)
@@ -3292,6 +3334,7 @@ kbd,
 
 /* Display: editorial serifs need size, tight tracking and short leading. */
 .sublime-display,
+.ds-title,
 .pane-title,
 h1 {
   font-size: clamp(32px, 3.1vw, 44px);
@@ -3304,15 +3347,18 @@ h1 {
   padding: 32px 40px 56px;
 }
 
-.sublime-card {
+.sublime-card,
+.ds-card {
   padding: 24px 28px;
 }
 
 /* A 2px lift and a barely-there shadow read as depth without noise. */
-.sublime-card:hover {
+.sublime-card:hover,
+.ds-card:hover {
   box-shadow: 0 2px 10px rgba(17, 17, 17, 0.045);
 }
-.sublime-card:active {
+.sublime-card:active,
+.ds-card:active {
   transform: scale(0.998);
 }
 
@@ -3365,6 +3411,7 @@ h1 {
   }
 }
 
+
 /* ============================================================
    FIX PASS — responsive nav, one primary CTA, honest tables
    ============================================================ */
@@ -3395,21 +3442,27 @@ h1 {
 }
 
 /* (3) Tables allocate columns instead of letting prose choose. */
-.ledger-table {
+.ledger-table,
+.ds-table {
   table-layout: fixed;
 }
 .ledger-table th,
-.ledger-table td {
+.ledger-table td,
+.ds-table th,
+.ds-table td {
   overflow-wrap: break-word;
   word-break: normal;
   hyphens: none;
 }
-.ledger-table td {
+.ledger-table td,
+.ds-table td {
   vertical-align: top;
 }
 /* Codes, hashes and timestamps are single tokens: never break them. */
 .ledger-table td .mono,
-.ledger-table td code {
+.ledger-table td code,
+.ds-table td .mono,
+.ds-table td code {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3491,6 +3544,8 @@ progress {
 .rail-module-btn.active svg,
 .nav-item.active svg {
   color: var(--ink-primary);
+}
+
 }
 
 /* ============================================================
@@ -3696,8 +3751,44 @@ progress {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 286px;
+  max-height: 214px;
   overflow-y: auto;
+}
+
+/* Demo sign-in fields */
+.entry-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.entry-field > span {
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: var(--ink-tertiary);
+}
+
+.entry-input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.entry-input:focus {
+  outline: none;
+  border-color: var(--ink-primary);
+}
+
+.entry-hint {
+  margin: 6px 0 0;
+  font-size: 10px;
+  color: var(--ink-tertiary);
 }
 
 .entry-actor {

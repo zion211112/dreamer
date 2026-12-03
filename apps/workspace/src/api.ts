@@ -239,6 +239,11 @@ export const pilot = {
     return apiFetch<CommunityResponse>(`/api/pilot/community?tab=${encodeURIComponent(tab)}`);
   },
 
+  knowledge(organisationId?: string) {
+    const qs = organisationId ? `?organisationId=${encodeURIComponent(organisationId)}` : '';
+    return apiFetch<import('../shared/types').PilotKnowledgeRecord[]>(`/api/pilot/knowledge${qs}`);
+  },
+
   createKnowledge(organisationId: string, body: Record<string, unknown>) {
     return apiFetch<any[]>('/api/pilot/knowledge', {
       method: 'POST',

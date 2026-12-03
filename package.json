@@ -27,6 +27,8 @@
     "mail:local:up": "docker compose -f docker-compose.identity.yml up -d --wait mailpit",
     "mail:local:down": "docker compose -f docker-compose.identity.yml stop mailpit",
     "db:seed": "cd apps/workspace && tsx server/seed-cli.ts",
+    "pilot:seed": "cd apps/workspace && tsx server/pilot/seed-cli.ts",
+    "pilot:reset": "cd apps/workspace && tsx server/pilot/seed-cli.ts --reset",
     "graph:build": "graphify . --code-only --no-cluster --max-workers 4",
     "graph:update": "graphify . --code-only --no-cluster --max-workers 4",
     "graph:watch": "graphify watch .",

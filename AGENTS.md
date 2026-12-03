@@ -27,9 +27,10 @@ but do not infer that runtime integration, tenant isolation, or production opera
   Existing Commons, Network, Workbench, Records and specialist capabilities remain contextual.
   B14's Preact direction and B15's environment model are separate accepted decisions; they do not
   describe the current runnable client or override B18's primary presentation.
-- Production identity is not yet evidenced: APIs accepting browser-supplied actor identity must not
-  be described as secure session-derived authorization. B12 requires Better Auth + PostgreSQL/Drizzle;
-  no localStorage auth fallback is supported.
+- Demo identity is now session-derived: the entry gate signs in against the SQLite identity layer,
+workspace writes ignore any client-supplied actor id, and reads use the session actor by default
+(ADR B20). Production identity is still not evidenced, and B12's Better Auth + PostgreSQL/Drizzle
+remains the target; no localStorage auth fallback is supported.
 
 The stack can evolve: architectural moves require an ADR in `docs/decisions/`. Legacy Angular and
 older client trees must be assessed from the actual routes/scripts before being called active.

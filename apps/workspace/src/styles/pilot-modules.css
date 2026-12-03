@@ -1,0 +1,172 @@
+/* ============================================================
+   pilot-modules.css
+   Four primary Operate modules (Today, Community, My work, Records)
+   rendered from session-scoped pilot data. Warm, minimal, stepped type.
+   ============================================================ */
+
+/* ---- Tabs (Community) ---- */
+.pilot-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 14px 0 18px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.pilot-tab {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.pilot-tab:hover {
+  color: var(--ink-primary);
+}
+.pilot-tab.is-active {
+  color: var(--ink-primary);
+  border-bottom-color: var(--gold);
+}
+.pilot-tab:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+/* ---- Today severity counts ---- */
+.pilot-today-counts {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0 22px;
+}
+.pilot-count {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 16px;
+  min-width: 84px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s;
+}
+.pilot-count:hover {
+  border-color: var(--border-strong);
+}
+.pilot-count-val {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+.pilot-count-label {
+  font-size: 11px;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+/* ---- Severity tags ---- */
+.pilot-sev {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  margin-right: 6px;
+}
+.pilot-sev--critical {
+  background: var(--ep-contested-bg, rgba(176, 43, 43, 0.1));
+  color: var(--ep-contested, #b02b2b);
+}
+.pilot-sev--attention {
+  background: var(--gold-bg);
+  color: var(--gold);
+}
+.pilot-sev--info {
+  background: var(--bg-recessed);
+  color: var(--ink-secondary);
+}
+
+/* ---- List rows (Community / My work / Records) ---- */
+.pilot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.pilot-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+.pilot-list-item:last-child {
+  border-bottom: 0;
+}
+.pilot-list-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ink-primary);
+}
+.pilot-list-sub {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  letter-spacing: 0.1px;
+}
+
+/* ---- Empty / loading / error ---- */
+.pilot-empty {
+  padding: 40px 16px;
+  text-align: center;
+  border: 1px dashed var(--border-hairline);
+  border-radius: var(--radius-md);
+  margin-top: 18px;
+}
+.pilot-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin: 0 0 5px;
+}
+.pilot-empty-hint {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  margin: 0;
+}
+.pilot-loading {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  padding: 28px 0;
+  text-align: center;
+}
+.pilot-error {
+  font-size: 12.5px;
+  color: var(--ep-contested, #b02b2b);
+  padding: 20px;
+  border: 1px solid var(--ep-contested-bg, rgba(176, 43, 43, 0.2));
+  background: var(--ep-contested-bg, rgba(176, 43, 43, 0.05));
+  border-radius: var(--radius-md);
+}
+
+/* ---- Evidence chip: keep the prototype label compact on the header row ---- */
+.today-exceptions-header .sublime-chip {
+  align-self: flex-start;
+}

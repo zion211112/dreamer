@@ -17,7 +17,9 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:3000',
-        changeOrigin: true,
+        // Preserve the browser's Host header so the kernel's same-origin and
+        // CSRF checks see the origin the user is actually on.
+        changeOrigin: false,
       },
     },
   },

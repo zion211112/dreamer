@@ -5,14 +5,6 @@
       "command": "C:/Users/zION/.local/bin/graphify-mcp.exe",
       "args": ["C:/Users/zION/Documents/dreamer/graphify-out/graph.json"]
     },
-    "better-design": {
-      "type": "http",
-      "url": "https://better-design.com/api/mcp",
-      "headers": {
-        "Authorization": "Bearer bd_live_zGdvccIJn8gs905PreCaSzIyux7aVuH7",
-        "X-Better-Design-Client": "claude-code"
-      }
-    },
     "sakaniui": { "type": "stdio", "command": "sakaniui-mcp", "args": [] },
     "systembridge-mcp": { "type": "stdio", "command": "systembridge-mcp", "args": [] },
     "designlang": { "type": "stdio", "command": "designlang", "args": ["mcp"] }

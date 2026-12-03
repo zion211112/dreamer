@@ -70,9 +70,12 @@
   --ep-neutral-border: rgba(17, 17, 17, 0.10);
 
   /* Typography — Geist-ish grotesque + Newsreader editorial + monospace meta */
-  --font-sans: 'Geist Sans', 'SF Pro Display', 'Helvetica Neue', 'Switzer', -apple-system,
+  /* Families must match what index.html actually loads: Google names the
+     family "Geist" (not "Geist Sans") and "JetBrains Mono" (not "Geist Mono"),
+     or the stack silently falls through to Segoe UI / generic monospace. */
+  --font-sans: 'Geist', 'SF Pro Display', 'Helvetica Neue', 'Switzer', -apple-system,
     BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'Geist Mono', 'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, SFMono-Regular, 'Geist Mono', monospace;
   --font-serif: 'Newsreader', 'Lyon Text', 'Instrument Serif', Georgia, serif;
 
   /* Architecture */

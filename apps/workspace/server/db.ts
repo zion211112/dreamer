@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { initPpeSchema } from './ppe.js';
 import { initHumanFlowSchema } from './humanFlow.js';
+import { initPilotSchema } from './pilot/schema.js';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'aptlabs.db');
@@ -18,6 +19,7 @@ const SERVERLESS_DB = process.env.APT_DB_PATH || '/tmp/aptlabs.db';
 const BUNDLED_DB = path.resolve(process.cwd(), 'apps/workspace/data/demo-snapshot.db');
 
 function runtimeDbPath(): string {
+  if (process.env.APT_DB_PATH) return process.env.APT_DB_PATH;
   if (!process.env.VERCEL) return DB_PATH;
   if (!fs.existsSync(SERVERLESS_DB) && fs.existsSync(BUNDLED_DB)) {
     // Copy then rename: a half-written file must never be opened as the kernel.
@@ -334,4 +336,5 @@ export function initSchema(db: Database.Database): void {
   `);
   initPpeSchema(db);
   initHumanFlowSchema(db);
+  initPilotSchema(db);
 }

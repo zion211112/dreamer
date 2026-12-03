@@ -9,7 +9,7 @@
 | Decision | Present four task-first doors: **Today**, **My work**, **Community**, and **Records**. Surface domain capabilities in the context of the work and records they serve. Keep specialized/admin/analysis surfaces secondary until they provide a complete authorized workflow. |
 | Authority | User selected layout B (task-first desk) and authorized proceeding with the approved end-to-end workspace design on 2026-11-30. |
 | Supersedes | B1's five visible primary destinations and B15's five-item Operate navigation rail as the primary presentation for this implementation. Does not reverse B15's accepted Preact direction, Studio/Connect domain/environment semantics, or B12/B13 architecture. |
-| Related | B1, B12, B13, B14, B15; `docs/superpowers/specs/2026-11-30-aptlabs-end-to-end-workspace-design.md`. |
+| Related | B1, B12, B13, B14, B15; historical design spec removed from the tree (git history: `docs/superpowers/specs/2026-11-30-aptlabs-end-to-end-workspace-design.md`). |
 
 ## Context
 
