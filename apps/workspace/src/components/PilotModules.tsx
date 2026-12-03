@@ -54,88 +54,138 @@ function EvidenceLabel() {
 /* ------------------------------ TODAY ------------------------------ */
 
 function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void; onToast: (m: string, tone?: 'ok' | 'error') => void }) {
-  const [state, setState] = useState<{ data: TodayResponse | null; error: string | null; loading: boolean }>(
+  const [today, setToday] = useState<{ data: TodayResponse | null; error: string | null; loading: boolean }>(
     { data: null, error: null, loading: true }
   );
+  const [recentRecords, setRecentRecords] = useState<PilotKnowledgeRecord[]>([]);
+  const [openings, setOpenings] = useState<CommunityOpportunity[]>([]);
 
   const load = useCallback(async () => {
-    setState({ data: null, error: null, loading: true });
+    setToday({ data: null, error: null, loading: true });
     try {
-      const data = await pilot.today();
-      setState({ data, error: null, loading: false });
+      const [todayData, records, comm] = await Promise.allSettled([
+        pilot.today() as Promise<TodayResponse>,
+        pilot.knowledge(),
+        pilot.community('opportunities'),
+      ]);
+      if (todayData.status === 'fulfilled') {
+        setToday({ data: todayData.value, error: null, loading: false });
+      } else {
+        setToday({ data: null, error: (todayData.reason as Error)?.message || 'Unable to load today’s queue.', loading: false });
+      }
+      if (records.status === 'fulfilled') setRecentRecords(records.value.slice(0, 4));
+      if (comm.status === 'fulfilled') setOpenings((comm.value.items ?? []) as CommunityOpportunity[]);
     } catch (e: any) {
-      setState({ data: null, error: e?.message || 'Unable to load today’s queue.', loading: false });
+      setToday({ data: null, error: e?.message || 'Unable to load today’s queue.', loading: false });
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
-  if (state.loading) return <p className="pilot-loading">Loading today’s queue…</p>;
-  if (state.error) return <p className="pilot-error" role="alert">{state.error}</p>;
+  if (today.loading) return <p className="pilot-loading">Loading today’s queue…</p>;
+  if (today.error) return <p className="pilot-error" role="alert">{today.error}</p>;
 
-  const { items, counts } = state.data!;
+  const { items, counts } = today.data!;
   return (
     <div className="sublime-shell-scroll">
-      <main className="today-exceptions">
-        <header className="today-exceptions-header">
+      <main className="today-bento">
+        <header className="today-bento-header">
           <div>
             <h1>Today</h1>
             <p>What needs your attention right now. Everything is scoped to your organisations.</p>
           </div>
-          <button className="btn btn-primary btn-new-undertaking" onClick={() => onNavigate('work')}>
+          <button className="btn btn-primary today-new-und-btn" onClick={() => onNavigate('work')}>
             <Plus size={13} aria-hidden="true" /> New Undertaking
           </button>
         </header>
 
-        <div className="pilot-today-counts" aria-label="Severity counts">
-          <button className="pilot-count" onClick={() => onNavigate('work')} aria-label={`${counts.critical} critical items in My work`}>
-            <span className="pilot-count-val">{counts.critical}</span>
-            <span className="pilot-count-label">Critical</span>
-          </button>
-          <button className="pilot-count" onClick={() => onNavigate('work')} aria-label={`${counts.attention} items needing attention`}>
-            <span className="pilot-count-val">{counts.attention}</span>
-            <span className="pilot-count-label">Attention</span>
-          </button>
-          <button className="pilot-count" onClick={() => onNavigate('work')} aria-label={`${counts.info} informational items`}>
-            <span className="pilot-count-val">{counts.info}</span>
-            <span className="pilot-count-label">Info</span>
-          </button>
-        </div>
-
-        {items.length > 0 ? (
-          <section className="today-exception-list" aria-label="Today’s queue">
-            {items.map((item) => (
-              <button
-                key={item.id}
-                className="today-exception-row"
-                onClick={() => onNavigate(item.kind.startsWith('work') || item.kind.startsWith('com') ? 'work' : 'records')}
-                aria-label={`${item.title}. ${item.action}`}
-              >
-                <span className="today-exception-copy">
-                  <span className="today-exception-flow">
-                    <SeverityTag severity={item.severity} />
-                    {item.undertakingCode}
-                  </span>
-                  <span className="today-exception-title">{item.title}</span>
-                  <span className="today-exception-detail">{item.detail}</span>
-                </span>
-                <span className="today-exception-action">
-                  <span className="today-exception-open">
-                    {item.action}
-                    <ArrowRight size={13} />
-                  </span>
-                </span>
-              </button>
-            ))}
+        <div className="today-bento-grid">
+          {/* Attention queue */}
+          <section className="today-panel today-panel--attention" aria-label="Attention queue">
+            <div className="today-panel-head">
+              <span className="today-panel-eyebrow">Attention</span>
+              <div className="today-panel-badges">
+                <span className="pilot-sev pilot-sev--critical">{counts.critical} critical</span>
+                <span className="pilot-sev pilot-sev--attention">{counts.attention} attention</span>
+                <span className="pilot-sev pilot-sev--info">{counts.info} info</span>
+              </div>
+            </div>
+            {items.length > 0 ? (
+              <div className="today-panel-body">
+                {items.map((item) => (
+                  <button
+                    key={item.id}
+                    className="today-queue-row"
+                    onClick={() => onNavigate(item.kind.startsWith('work') || item.kind.startsWith('com') ? 'work' : 'records')}
+                    aria-label={`${item.title}. ${item.action}`}
+                  >
+                    <span className="today-queue-copy">
+                      <span className="today-queue-flow">
+                        <SeverityTag severity={item.severity} />
+                        <span className="today-queue-code">{item.undertakingCode}</span>
+                      </span>
+                      <span className="today-queue-title">{item.title}</span>
+                      <span className="today-queue-detail">{item.detail}</span>
+                    </span>
+                    <span className="today-queue-action">
+                      {item.action}
+                      <ArrowRight size={12} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="today-panel-empty">Clear queue. Nothing blocked or overdue.</div>
+            )}
           </section>
-        ) : (
-          <EmptyState
-            title="Nothing needs your attention"
-            hint="No critical or overdue items across your organisations. Check back when work moves."
-          />
-        )}
+
+          {/* Recent record activity */}
+          <section className="today-panel today-panel--records" aria-label="Recent record activity">
+            <div className="today-panel-head">
+              <span className="today-panel-eyebrow">Recent records</span>
+              <button className="today-panel-link" onClick={() => onNavigate('records')}>All records →</button>
+            </div>
+            {recentRecords.length > 0 ? (
+              <div className="today-panel-body">
+                {recentRecords.map((r) => (
+                  <button key={r.id} className="today-record-row" onClick={() => onNavigate('records')}>
+                    <span className="today-record-copy">
+                      <span className="today-record-code">{r.code}</span>
+                      <span className="today-record-title">{r.title}</span>
+                    </span>
+                    <span className="today-record-meta">{r.kind}{r.status ? ` · ${r.status}` : ''}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="today-panel-empty">No records yet. Knowledge you capture will appear here.</div>
+            )}
+          </section>
+
+          {/* Relevant openings */}
+          <section className="today-panel today-panel--openings" aria-label="Relevant openings">
+            <div className="today-panel-head">
+              <span className="today-panel-eyebrow">Relevant openings</span>
+              <button className="today-panel-link" onClick={() => onNavigate('community')}>Community →</button>
+            </div>
+            {openings.length > 0 ? (
+              <div className="today-panel-body">
+                {openings.map((o) => (
+                  <button key={o.id} className="today-opening-row" onClick={() => onNavigate('community')}>
+                    <span className="today-opening-copy">
+                      <span className="today-opening-code">{o.code}</span>
+                      <span className="today-opening-title">{o.title}</span>
+                    </span>
+                    <span className="today-opening-meta">{o.lifecycle}{o.leadOrganisation ? ` · ${o.leadOrganisation}` : ''}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="today-panel-empty">No open opportunities yet. Check Community for live openings.</div>
+            )}
+          </section>
+
+        </div>
       </main>
     </div>
   );
@@ -354,7 +404,7 @@ export function PilotModules({ module, onNavigate, onToast: _onToast }: Props) {
       return <WorkModule />;
     case 'records':
       return <RecordsModule />;
-    default:
-      return <TodayModule onNavigate={onNavigate} />;
+          default:
+        return <TodayModule onNavigate={onNavigate} onToast={_onToast} />;
   }
 }
