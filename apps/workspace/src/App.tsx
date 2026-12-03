@@ -660,15 +660,6 @@ export function App() {
             {theme === 'slate' ? <Sun size={15} strokeWidth={1.6} /> : <Moon size={15} strokeWidth={1.6} />}
           </button>
           <button
-            className="rail-icon-btn agent-dock-trigger"
-            onClick={() => setAgentDockOpen((v) => !v)}
-            title={agentDockOpen ? 'Close Agent Deck' : 'Open Agent Deck'}
-            aria-label={agentDockOpen ? 'Close Agent Deck' : 'Open Agent Deck'}
-            aria-expanded={agentDockOpen}
-          >
-            <Cpu size={15} strokeWidth={1.6} />
-          </button>
-          <button
             className="rail-icon-btn profile-trigger"
             onClick={() => setProfileOpen((v) => !v)}
             title="Account & Settings"
@@ -1331,19 +1322,14 @@ export function App() {
           name={actorName}
           actorId={actorId}
           advancedMode={advancedMode}
+          theme={theme === 'slate' ? 'slate' : 'light'}
           onClose={() => setProfileOpen(false)}
           onToggleTheme={() => setTheme((t) => (t === 'slate' ? 'mineral' : 'slate'))}
           onToggleAdvanced={() => setAdvancedMode((v) => !v)}
         />
       )}
 
-      {/* ESC closes both auxiliary panels */}
-      {profileOpen && (
-        <div
-          style={{ position: 'fixed', inset: 0, zIndex: 75 }}
-          onClick={() => setProfileOpen(false)}
-        />
-      )}
+
     </div>
   );
 }
