@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { pilot } from '../api';
-import { ArrowRight, CircleDot, FileCheck, Wrench } from './icons';
+import { ArrowRight, CircleDot, FileCheck, Plus, Wrench } from './icons';
 import '../styles/pilot-modules.css';
 import type { CommunityResponse, CommunityTab, CommunityKnowledgeItem, CommunityPerson, CommunityOpportunity, PilotKnowledgeRecord } from '../../shared/types';
 
@@ -53,7 +53,7 @@ function EvidenceLabel() {
 
 /* ------------------------------ TODAY ------------------------------ */
 
-function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void }) {
+function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void; onToast: (m: string, tone?: 'ok' | 'error') => void }) {
   const [state, setState] = useState<{ data: TodayResponse | null; error: string | null; loading: boolean }>(
     { data: null, error: null, loading: true }
   );
@@ -84,7 +84,9 @@ function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void }) {
             <h1>Today</h1>
             <p>What needs your attention right now. Everything is scoped to your organisations.</p>
           </div>
-          <EvidenceLabel />
+          <button className="btn btn-primary btn-new-undertaking" onClick={() => onNavigate('work')}>
+            <Plus size={13} aria-hidden="true" /> New Undertaking
+          </button>
         </header>
 
         <div className="pilot-today-counts" aria-label="Severity counts">
@@ -345,7 +347,7 @@ function RecordsModule() {
 export function PilotModules({ module, onNavigate, onToast: _onToast }: Props) {
   switch (module) {
     case 'today':
-      return <TodayModule onNavigate={onNavigate} />;
+      return <TodayModule onNavigate={onNavigate} onToast={_onToast} />;
     case 'community':
       return <CommunityModule />;
     case 'work':
