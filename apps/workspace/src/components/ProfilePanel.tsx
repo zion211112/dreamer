@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import type { BootstrapPayload } from '../shared/types';
+import type { BootstrapPayload } from '../../shared/types';
 import {
   User,
   Gear,
@@ -102,14 +102,14 @@ export function ProfilePanel({
               <span className="profile-avatar">{initials}</span>
               <div>
                 <p className="profile-name">{name || 'Signed in as you'}</p>
-                <p className="profile-sub">{data ? data.identity?.jurisdiction ?? 'Demo workspace' : '—'}</p>
+                <p className="profile-sub">{data ? data.currentInstitution?.jurisdiction ?? 'Demo workspace' : '—'}</p>
               </div>
             </div>
             <div className="profile-rows">
               <div className="profile-row">
                 <span className="profile-row-icon"><Globe size={13} /></span>
                 <span className="profile-row-label">Jurisdiction</span>
-                <span className="profile-row-val mono">{data?.identity?.jurisdiction ?? 'Demo'}</span>
+                <span className="profile-row-val mono">{data?.currentInstitution?.jurisdiction ?? 'Demo'}</span>
               </div>
               <div className="profile-row">
                 <span className="profile-row-icon"><Lock size={13} /></span>

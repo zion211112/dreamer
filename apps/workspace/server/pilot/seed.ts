@@ -97,6 +97,9 @@ const ORGS = [
   { key: 'aggregator', code: 'ORG-DEMO-0003', name: 'Sagana Aggregation Ltd (DEMO)', kind: 'enterprise', jurisdiction: 'Sagana, Kirinyaga County' },
   { key: 'transport', code: 'ORG-DEMO-0004', name: 'Mwea Transport SACCO (DEMO)', kind: 'cooperative', jurisdiction: 'Mwea, Kirinyaga County' },
   { key: 'storage', code: 'ORG-DEMO-0005', name: 'Kutus Cold Storage (DEMO)', kind: 'enterprise', jurisdiction: 'Kutus, Kirinyaga County' },
+  { key: 'rig', code: 'ORG-DEMO-0006', name: 'Kutus Fabrication Rig (DEMO)', kind: 'enterprise', jurisdiction: 'Kutus, Kirinyaga County' },
+  { key: 'gradlab', code: 'ORG-DEMO-0007', name: 'Kirinyaga Graduate Research Lab (DEMO)', kind: 'university', jurisdiction: 'Kirinyaga County, Kenya' },
+  { key: 'youthcrew', code: 'ORG-DEMO-0008', name: 'Mwea Youth Crew (DEMO)', kind: 'cooperative', jurisdiction: 'Mwea, Kirinyaga County' },
 ];
 
 const PEOPLE: PersonSpec[] = [
@@ -108,6 +111,9 @@ const PEOPLE: PersonSpec[] = [
   { key: 'aggregatorAdmin', email: 'joseph.kariuki@demo.aptlabs.local', name: 'Joseph Kariuki', orgKey: 'aggregator', role: 'org_admin' },
   { key: 'transportAdmin', email: 'alice.wambui@demo.aptlabs.local', name: 'Alice Wambui', orgKey: 'transport', role: 'org_admin' },
   { key: 'storageAdmin', email: 'daniel.mutua@demo.aptlabs.local', name: 'Daniel Mutua', orgKey: 'storage', role: 'org_admin' },
+  { key: 'rigAdmin', email: 'rig@demo.aptlabs.local', name: 'Rig Operator (DEMO)', orgKey: 'rig', role: 'org_admin' },
+  { key: 'graduate', email: 'graduate@demo.aptlabs.local', name: 'Graduate Researcher (DEMO)', orgKey: 'gradlab', role: 'contributor' },
+  { key: 'dropout', email: 'dropout@demo.aptlabs.local', name: 'Dropout Job Seeker (DEMO)', orgKey: 'youthcrew', role: 'contributor' },
 ];
 
 function insertPerson(db: Database.Database, spec: PersonSpec, passwordHash: string): string {
@@ -124,13 +130,15 @@ function insertWorkspacePerson(
   db: Database.Database,
   spec: (typeof WORKSPACE_PEOPLE)[number],
   passwordHash: string
-): void {
+): string {
   const now = nowIso();
+  const id = newId('per');
   db.prepare(
     `INSERT INTO pilot_persons
        (id, email, display_name, password_hash, kernel_actor_id, status, is_operator, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`
-  ).run(newId('per'), spec.email, spec.name, passwordHash, spec.kernelActorId, spec.operator ? 1 : 0, now, now);
+  ).run(id, spec.email, spec.name, passwordHash, spec.kernelActorId, spec.operator ? 1 : 0, now, now);
+  return id;
 }
 
 export function seedPilotDemo(db: Database.Database): DemoSeedResult {
@@ -155,8 +163,9 @@ export function seedPilotDemo(db: Database.Database): DemoSeedResult {
     for (const person of PEOPLE) {
       personIdByKey.set(person.key, insertPerson(db, person, passwordHash));
     }
+    const workspacePersonIdByKey = new Map<string, string>();
     for (const person of WORKSPACE_PEOPLE) {
-      insertWorkspacePerson(db, person, passwordHash);
+      workspacePersonIdByKey.set(person.email, insertWorkspacePerson(db, person, passwordHash));
     }
     const operatorId = personIdByKey.get('operator')!;
     for (const org of ORGS) {
@@ -172,6 +181,27 @@ export function seedPilotDemo(db: Database.Database): DemoSeedResult {
         `INSERT INTO pilot_memberships (id, organisation_id, person_id, role, status, created_at)
          VALUES (?, ?, ?, ?, 'active', ?)`
       ).run(newId('mem'), orgIdByKey.get(person.orgKey)!, personIdByKey.get(person.key)!, person.role, now);
+    }
+    // Link the workspace demo cast to organisations so session-bound accounts
+    // see the live demo data instead of an empty shell. wanjiku (institutional
+    // lead) anchors the buyer org; others take roles matching their function.
+    const workspaceRoleByOrg: Array<{ email: string; orgKey: string; role: string }> = [
+      { email: 'wanjiku@demo.aptlabs.local', orgKey: 'buyer', role: 'org_admin' },
+      { email: 'amina@demo.aptlabs.local', orgKey: 'buyer', role: 'reviewer' },
+      { email: 'kiprop@demo.aptlabs.local', orgKey: 'coop', role: 'contributor' },
+      { email: 'kamau@demo.aptlabs.local', orgKey: 'storage', role: 'contributor' },
+      { email: 'muthoni@demo.aptlabs.local', orgKey: 'buyer', role: 'observer' },
+      { email: 'mwangi@demo.aptlabs.local', orgKey: 'buyer', role: 'contributor' },
+      { email: 'nadia@demo.aptlabs.local', orgKey: 'buyer', role: 'observer' },
+    ];
+    for (const link of workspaceRoleByOrg) {
+      const personId = workspacePersonIdByKey.get(link.email);
+      const orgId = orgIdByKey.get(link.orgKey);
+      if (!personId || !orgId) continue;
+      db.prepare(
+        `INSERT INTO pilot_memberships (id, organisation_id, person_id, role, status, created_at)
+         VALUES (?, ?, ?, ?, 'active', ?)`
+      ).run(newId('mem'), orgId, personId, link.role, now);
     }
   });
   tx();

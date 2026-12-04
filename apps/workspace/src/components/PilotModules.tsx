@@ -3,6 +3,7 @@ import { motion, MotionConfig } from 'motion/react';
 import { pilot } from '../api';
 import { ArrowRight, ChevronRight, CircleDot, FileCheck, LayoutGrid, Plus, RefreshCw, Search, Sliders } from './icons';
 import '../styles/pilot-modules.css';
+import { CommunityGraph } from './CommunityGraph';
 import type { CommunityResponse, CommunityTab, CommunityKnowledgeItem, CommunityPerson, CommunityOpportunity, PilotKnowledgeRecord } from '../../shared/types';
 
 export type PilotModule = 'today' | 'community' | 'work' | 'records';
@@ -254,13 +255,26 @@ function TodayModule({ onNavigate }: { onNavigate: (m: PilotModule) => void; onT
 
 /* --------------------------- COMMUNITY --------------------------- */
 
-function CommunityModule() {
-  const [tab, setTab] = useState<CommunityTab>('opportunities');
+type CommunityView = CommunityTab | 'graph';
+
+const COMMUNITY_VIEWS: Array<{ key: CommunityView; label: string }> = [
+  { key: 'opportunities', label: 'Opportunities' },
+  { key: 'people', label: 'People' },
+  { key: 'knowledge', label: 'Knowledge' },
+  { key: 'graph', label: 'Graph' },
+];
+
+function CommunityModule({ onToast }: { onToast?: (message: string, tone?: 'ok' | 'error') => void }) {
+  const [tab, setTab] = useState<CommunityView>('opportunities');
   const [state, setState] = useState<{ data: CommunityResponse | null; error: string | null; loading: boolean }>(
     { data: null, error: null, loading: true }
   );
 
-  const load = useCallback(async (next: CommunityTab) => {
+  const load = useCallback(async (next: CommunityView) => {
+    if (next === 'graph') {
+      setState({ data: null, error: null, loading: false });
+      return;
+    }
     setState({ data: null, error: null, loading: true });
     try {
       const data = await pilot.community(next);
@@ -288,19 +302,23 @@ function CommunityModule() {
         </header>
 
         <div className="pilot-tabs" role="tablist" aria-label="Community views">
-          {(['opportunities', 'people', 'knowledge'] as CommunityTab[]).map((t) => (
+          {COMMUNITY_VIEWS.map((view) => (
             <button
-              key={t}
+              key={view.key}
               role="tab"
-              aria-selected={tab === t}
-              className={`pilot-tab ${tab === t ? 'is-active' : ''}`}
-              onClick={() => setTab(t)}
+              aria-selected={tab === view.key}
+              className={`pilot-tab ${tab === view.key ? 'is-active' : ''}`}
+              onClick={() => setTab(view.key)}
             >
-              {t === 'opportunities' ? 'Opportunities' : t === 'people' ? 'People' : 'Knowledge'}
+              {view.label}
             </button>
           ))}
         </div>
 
+        {tab === 'graph' ? (
+          <CommunityGraph onToast={onToast} />
+        ) : (
+        <>
         {state.loading && <p className="pilot-loading">Loading…</p>}
         {state.error && <p className="pilot-error" role="alert">{state.error}</p>}
         {!state.loading && !state.error && items.length === 0 && (
@@ -329,6 +347,8 @@ function CommunityModule() {
               );
             })}
           </ul>
+        )}
+        </>
         )}
       </main>
     </div>
@@ -370,7 +390,21 @@ function lifePillClass(lifecycle: string): string {
 const LIFECYCLES = ['draft', 'forming', 'ready', 'active', 'blocked', 'completed'] as const;
 
 interface WorkTemplateCommitment { title: string; dueInDays: number; evidence: string }
-type WorkTemplateGroup = 'field' | 'operator';
+type WorkTemplateGroup = 'field' | 'operator' | 'family';
+interface WorkTemplateStep {
+  key: string;
+  verb: string;
+  title: string;
+  domain: string;
+  brief: string;
+  purpose: string;
+  roles: string[];
+  expectedOutcome: string;
+  acceptance: string;
+  commitments: WorkTemplateCommitment[];
+  n8nWorkflow: string;
+  evidenceType: string;
+}
 interface WorkTemplate {
   id: string;
   group: WorkTemplateGroup;
@@ -386,11 +420,14 @@ interface WorkTemplate {
   expectedOutcome: string;
   acceptance: string;
   commitments: WorkTemplateCommitment[];
+  steps?: WorkTemplateStep[];
+  n8nWorkflow?: string;
 }
 
 const TEMPLATE_GROUPS: { key: WorkTemplateGroup; label: string; note: string }[] = [
   { key: 'field', label: 'Fields', note: 'Start something with a draft' },
   { key: 'operator', label: 'Operator', note: 'Run what already exists' },
+  { key: 'family', label: 'Build', note: 'Ship a product end to end — multi-actor, n8n-orchestrated' },
 ];
 
 /** Ten patterns: five fields a person opens, five operator moves an agent runs. Each is the same
@@ -622,6 +659,120 @@ const WORK_TEMPLATES: WorkTemplate[] = [
       { title: 'Escalation tested with its owner', dueInDays: 10, evidence: 'Escalation trail' },
     ],
   },
+
+  /* ---- Family: a product built across a network of organisations ---- */
+  {
+    id: 'build',
+    group: 'family',
+    verb: 'Build',
+    title: 'Build a product end to end',
+    meta: ['Research', 'fabrication', 'labour', 'delivery', 'backing'],
+    spine: ['research', 'actualize', 'hire', 'deliver', 'back'],
+    agent: 'orchestrates the chain across organisations',
+    domain: 'make',
+    brief:
+      'A graduate suggests the research, the rig actualizes it, a dropout seeks and takes a job in the rig, the rig delivers the product, and users back the build. One parent undertaking, one chain of evidence, many organisations.',
+    purpose:
+      'A product that did not exist before, built across a network of organisations, with every handoff evidenced and every actor credited.',
+    roles: ['Lead', 'Contributor', 'Reviewer'],
+    expectedOutcome: 'A delivered product with research, build, labour, delivery and backing all recorded and settled.',
+    acceptance:
+      'Research finding accepted, artefact built and tested, labour recorded, product delivered, and at least one backing pledge recorded.',
+    commitments: [
+      { title: 'Parent build undertaking opened', dueInDays: 1, evidence: 'Build brief' },
+    ],
+    n8nWorkflow: 'w8-back',
+    steps: [
+      {
+        key: 'research',
+        verb: 'Research',
+        title: 'Graduate suggests the research',
+        domain: 'study',
+        brief: 'A graduate proposes the question and the source trail the product will rest on.',
+        purpose: 'A defensible finding that the rig can build from.',
+        roles: ['Lead', 'Reviewer'],
+        expectedOutcome: 'A written finding with sources attached.',
+        acceptance: 'Question stated, sources cited, finding accepted by the rig.',
+        commitments: [
+          { title: 'Research question and scope written', dueInDays: 3, evidence: 'Research brief' },
+          { title: 'Source trail assembled and cited', dueInDays: 14, evidence: 'Annotated source list' },
+          { title: 'Finding defended to the rig', dueInDays: 21, evidence: 'Reviewed finding' },
+        ],
+        n8nWorkflow: 'w6-suggest',
+        evidenceType: 'Research finding',
+      },
+      {
+        key: 'actualize',
+        verb: 'Actualize',
+        title: 'Rig actualizes the research',
+        domain: 'make',
+        brief: 'The fabrication rig turns the finding into a build brief, parts list and test.',
+        purpose: 'A buildable artefact specification grounded in the research.',
+        roles: ['Lead', 'Contributor'],
+        expectedOutcome: 'A build brief and parts list the rig can execute.',
+        acceptance: 'Brief agreed, parts sourced, test defined.',
+        commitments: [
+          { title: 'Build brief and test defined', dueInDays: 4, evidence: 'Build brief' },
+          { title: 'Parts sourced and logged', dueInDays: 10, evidence: 'Parts list' },
+        ],
+        n8nWorkflow: 'w1-commit',
+        evidenceType: 'Build log',
+      },
+      {
+        key: 'hire',
+        verb: 'Hire',
+        title: 'Dropout seeks and takes a job in the rig',
+        domain: 'practice',
+        brief: 'A dropout applies, is matched to a role in the rig, and records the engagement.',
+        purpose: 'Labour capacity attached to the build with a verifiable engagement.',
+        roles: ['Lead', 'Contributor'],
+        expectedOutcome: 'An engagement record linking the dropout to a role in the rig.',
+        acceptance: 'Application received, role assigned, engagement recorded.',
+        commitments: [
+          { title: 'Application and skill claim recorded', dueInDays: 2, evidence: 'Application record' },
+          { title: 'Role assigned in the rig', dueInDays: 5, evidence: 'Assignment trail' },
+          { title: 'Engagement recorded with a reference', dueInDays: 7, evidence: 'Engagement record' },
+        ],
+        n8nWorkflow: 'w7-hire',
+        evidenceType: 'Labor record',
+      },
+      {
+        key: 'deliver',
+        verb: 'Deliver',
+        title: 'Rig delivers the product',
+        domain: 'make',
+        brief: 'The rig builds, tests and delivers the product against the brief.',
+        purpose: 'A delivered product that survives its own test.',
+        roles: ['Lead', 'Contributor', 'Reviewer'],
+        expectedOutcome: 'A working artefact delivered and accepted.',
+        acceptance: 'Artefact built, test performed and recorded, delivery accepted.',
+        commitments: [
+          { title: 'Artefact built to the brief', dueInDays: 21, evidence: 'Build log with parts' },
+          { title: 'Test performed and recorded', dueInDays: 28, evidence: 'Test result' },
+          { title: 'Delivery accepted by the backer', dueInDays: 35, evidence: 'Delivery acceptance' },
+        ],
+        n8nWorkflow: 'w5-produce',
+        evidenceType: 'Delivery proof',
+      },
+      {
+        key: 'back',
+        verb: 'Back',
+        title: 'Users back the build',
+        domain: 'test',
+        brief: 'Users pledge backing to the delivered product; money settles externally.',
+        purpose: 'Evidence of willingness to pay, recorded as a pledge.',
+        roles: ['Lead', 'Reviewer'],
+        expectedOutcome: 'At least one backing pledge recorded against the product.',
+        acceptance: 'Backing pledge recorded with amount and backer.',
+        commitments: [
+          { title: 'Backing pledge recorded', dueInDays: 10, evidence: 'Backing pledge' },
+          { title: 'Settlement reference linked', dueInDays: 14, evidence: 'Settlement reference' },
+        ],
+        n8nWorkflow: 'w8-back',
+        evidenceType: 'Backing receipt',
+      },
+    ],
+  },
 ];
 
 /** A due date N days out, in the YYYY-MM-DD form the commitment endpoint validates. */
@@ -707,18 +858,21 @@ function WorkModule({ onToast }: { onToast?: (message: string, tone?: 'ok' | 'er
     const title = provision.title.trim() || template.title;
     setProvision((p) => ({ ...p, busy: true, error: null }));
     try {
-      const created: any = await pilot.createUndertaking({
+      const steps = template.steps ?? [];
+      const isFamily = steps.length > 0;
+      const parent: any = await pilot.createUndertaking({
         title,
         domain: template.domain,
         leadOrganisationId: spaceId,
         description: `${provision.brief.trim() || template.purpose}\n\nDrafted from the ${template.verb} pattern. Roles: ${template.roles.join(', ')}.`,
         expectedOutcome: template.expectedOutcome,
         acceptanceConditions: template.acceptance,
+        templateKey: template.id,
       });
-      const createdId = created?.id ?? created?.undertaking?.id;
-      if (!createdId) throw new Error('Undertaking created, but the response carried no id.');
+      const parentId = parent?.id ?? parent?.undertaking?.id;
+      if (!parentId) throw new Error('Undertaking created, but the response carried no id.');
       for (const c of template.commitments) {
-        await pilot.createCommitment(createdId, {
+        await pilot.createCommitment(parentId, {
           title: c.title,
           dueDate: isoInDays(c.dueInDays),
           evidenceRequired: c.evidence,
@@ -726,10 +880,37 @@ function WorkModule({ onToast }: { onToast?: (message: string, tone?: 'ok' | 'er
           committingOrganisationId: spaceId,
         });
       }
+      let totalCommitments = template.commitments.length;
+      if (isFamily) {
+        for (const step of steps) {
+          const sub: any = await pilot.createUndertaking({
+            title: `${title} — ${step.verb}`,
+            domain: step.domain,
+            leadOrganisationId: spaceId,
+            description: `${step.brief}\n\nStep of the ${template.verb} family. n8n workflow: ${step.n8nWorkflow}.`,
+            expectedOutcome: step.expectedOutcome,
+            acceptanceConditions: step.acceptance,
+            parentUndertakingId: parentId,
+            templateKey: `${template.id}.${step.key}`,
+          });
+          const subId = sub?.id ?? sub?.undertaking?.id;
+          if (!subId) throw new Error('Sub-undertaking created, but the response carried no id.');
+          for (const c of step.commitments) {
+            await pilot.createCommitment(subId, {
+              title: c.title,
+              dueDate: isoInDays(c.dueInDays),
+              evidenceRequired: `${step.evidenceType} — ${c.evidence}`,
+              acceptanceCriteria: step.acceptance,
+              committingOrganisationId: spaceId,
+            });
+          }
+          totalCommitments += step.commitments.length;
+        }
+      }
       await load();
       showWork();
       onToast?.(
-        `${created?.code ?? title} drafted — ${template.commitments.length} commitments proposed.`,
+        `${parent?.code ?? title} drafted — ${totalCommitments} commitments proposed${isFamily ? ` across 1 parent + ${steps.length} steps` : ''}.`,
         'ok'
       );
     } catch (e: any) {
@@ -1255,7 +1436,7 @@ export function PilotModules({ module, onNavigate, onToast: _onToast }: Props) {
     case 'today':
       return <TodayModule onNavigate={onNavigate} onToast={_onToast} />;
     case 'community':
-      return <CommunityModule />;
+      return <CommunityModule onToast={_onToast} />;
     case 'work':
       return <WorkModule onToast={_onToast} />;
     case 'records':

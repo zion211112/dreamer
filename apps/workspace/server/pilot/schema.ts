@@ -278,6 +278,8 @@ export function initPilotSchema(db: Database.Database): void {
   ensureColumn(db, 'pilot_invitations', 'target_organisation_id', 'target_organisation_id TEXT REFERENCES pilot_organisations(id)');
   ensureColumn(db, 'pilot_undertakings', 'blocked_from', 'blocked_from TEXT');
   ensureColumn(db, 'pilot_persons', 'kernel_actor_id', 'kernel_actor_id TEXT');
+  ensureColumn(db, 'pilot_undertakings', 'parent_undertaking_id', 'parent_undertaking_id TEXT REFERENCES pilot_undertakings(id)');
+  ensureColumn(db, 'pilot_undertakings', 'template_key', 'template_key TEXT');
 
   // Append-only audit trail: security and operational history must not be
   // silently rewritten, even by a future code path that forgets.

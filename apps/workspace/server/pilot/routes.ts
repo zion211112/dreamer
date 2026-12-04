@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { ServiceError } from './domain.js';
-import { communityFeed, PilotService } from './service.js';
+import { communityFeed, communityGraph, PilotService } from './service.js';
 import {
   clearSessionCookie,
   isSameOrigin,
@@ -90,7 +90,7 @@ export function createPilotRouter(db: Db): Router {
       return;
     }
     const open =
-      req.path === '/auth/login' || req.path === '/auth/register' || req.path === '/auth/bootstrap';
+      req.path === '/auth/login' || req.path === '/auth/register' || req.path === '/auth/bootstrap' || req.path === '/auth/guest';
     if (open) return next();
     const pilot = req.pilot;
     if (!pilot) {
@@ -173,6 +173,16 @@ export function createPilotRouter(db: Db): Router {
       );
       setSessionCookie(res, bundle.token, secureCookies());
       res.json(cookiePayload(bundle));
+    } catch (err) {
+      handle(res, err);
+    }
+  });
+
+  router.post('/auth/guest', (req, res) => {
+    try {
+      const bundle = service.guest(String(req.headers['user-agent'] ?? ''));
+      setSessionCookie(res, bundle.token, secureCookies());
+      res.status(201).json(cookiePayload(bundle));
     } catch (err) {
       handle(res, err);
     }
@@ -545,6 +555,16 @@ export function createPilotRouter(db: Db): Router {
   });
 
   // ---------------- COMMUNITY (session-scoped discovery) ----------------
+
+  router.get('/community/graph', (req: PilotRequest, res) => {
+    try {
+      const pilot = requireSession(req);
+      const requested = req.query.maxNodes ? Number(req.query.maxNodes) : undefined;
+      res.json(communityGraph(db, pilot.personId, { maxNodes: requested }));
+    } catch (err) {
+      handle(res, err);
+    }
+  });
 
   router.get('/community', (req: PilotRequest, res) => {
     try {

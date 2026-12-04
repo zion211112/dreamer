@@ -3227,7 +3227,7 @@ textarea:focus-visible {
 
 @media (max-width: 1080px) {
   .sublime-shell-scroll {
-    padding: 22px 20px 44px;
+    padding: 22px 20px 260px;
   }
   .today-exception-row {
     gap: 16px;
@@ -3418,9 +3418,10 @@ h1 {
   letter-spacing: -0.03em;
 }
 
-/* Everything sits on a 4px grid. */
+/* Everything sits on a 4px grid. The deep bottom gutter keeps the last row of
+   content above the fixed Assistant dock, which otherwise swallows the click. */
 .sublime-shell-scroll {
-  padding: 32px 40px 56px;
+  padding: 32px 40px 280px;
 }
 
 .sublime-card,

@@ -147,6 +147,8 @@ interface UndertakingRow {
   completed_at: string | null;
   archived_at: string | null;
   lead_organisation_name?: string;
+  parent_undertaking_id?: string | null;
+  template_key?: string | null;
 }
 
 interface CommitmentRow {
@@ -382,6 +384,39 @@ export class PilotService {
       summary: `${row.display_name} signed in.`,
     });
     return this.issueSession(row.id, input.userAgent);
+  }
+
+  /** Issue a session for an ephemeral guest account, no credentials required.
+   *  Used to test the workspace as you build, without demo accounts. The guest
+   *  is linked to a kernel actor so the engine data layer still loads; it has
+   *  no organisation memberships until one is created. */
+  guest(userAgent = ''): SessionBundle {
+    const email = 'guest@sessionless.local';
+    let row = this.db.prepare('SELECT * FROM pilot_persons WHERE email = ?').get(email) as PersonRow | undefined;
+    if (!row) {
+      const now = nowIso();
+      const id = newId('per');
+      const password = randomUUID();
+      this.db
+        .prepare(
+          `INSERT INTO pilot_persons (id, email, display_name, password_hash, kernel_actor_id, status, is_operator, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'active', 0, ?, ?)`
+        )
+        .run(id, email, 'Guest', hashPassword(password), 'ACT-KEMOLY', now, now);
+      row = this.db.prepare('SELECT * FROM pilot_persons WHERE id = ?').get(id) as PersonRow;
+      this.appendEvent({
+        undertakingId: null,
+        organisationId: null,
+        actorPersonId: id,
+        eventType: 'pilot.guest_created',
+        subjectType: 'person',
+        subjectId: id,
+        summary: 'Sessionless guest account created.',
+      });
+    }
+    if (row.status !== 'active') fail(403, 'ACCOUNT_DISABLED', 'This account is suspended.');
+    this.db.prepare('UPDATE pilot_persons SET last_login_at = ?, updated_at = ? WHERE id = ?').run(nowIso(), nowIso(), row.id);
+    return this.issueSession(row.id, userAgent);
   }
 
   private issueSession(personId: string, userAgent = ''): SessionBundle {
@@ -1066,8 +1101,8 @@ export class PilotService {
           `INSERT INTO pilot_undertakings
            (id, code, title, description, domain, lifecycle, lead_organisation_id, created_by_person_id,
             expected_outcome, acceptance_conditions, location, planned_start, planned_end, budget_amount,
-            budget_currency, version, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+            budget_currency, parent_undertaking_id, template_key, version, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
         )
         .run(
           id,
@@ -1084,6 +1119,8 @@ export class PilotService {
           plannedEnd,
           optionalNumber(input.budgetAmount, 'Budget amount'),
           optionalText(input.budgetCurrency, 'Currency', 8) || 'KES',
+          optionalText(input.parentUndertakingId, 'Parent undertaking', 80) || null,
+          optionalText(input.templateKey, 'Template key', 80) || null,
           now,
           now
         );
@@ -1212,6 +1249,8 @@ export class PilotService {
       lifecycle: row.lifecycle as UndertakingLifecycle,
       leadOrganisationId: row.lead_organisation_id,
       leadOrganisationName: row.lead_organisation_name ?? orgName(this.db, row.lead_organisation_id),
+      parentUndertakingId: row.parent_undertaking_id ?? null,
+      templateKey: row.template_key ?? null,
       expectedOutcome: row.expected_outcome,
       location: row.location,
       plannedStart: row.planned_start,
@@ -2853,5 +2892,160 @@ export function communityFeed(db: Db, personId: string, tab: CommunityTab) {
       organisation: r.org_name,
       createdAt: r.created_at,
     })),
+  };
+}
+
+/**
+ * Bounded community graph. `totals` count the whole authorised scope; the returned
+ * slice is capped per organisation so the browser receives a layout-sized graph
+ * rather than an unbounded network. Selection is deterministic (newest first), and
+ * every node is derived from the same membership scope as `communityFeed`.
+ */
+export function communityGraph(db: Db, personId: string, options: { maxNodes?: number } = {}) {
+  const requested = Number.isFinite(options.maxNodes) ? Number(options.maxNodes) : 240;
+  const maxNodes = Math.min(Math.max(Math.trunc(requested), 40), 800);
+
+  const orgs = db
+    .prepare(
+      `SELECT o.id, o.name, o.code, o.kind
+       FROM pilot_memberships m
+       JOIN pilot_organisations o ON o.id = m.organisation_id
+       WHERE m.person_id = ? AND m.revoked_at IS NULL AND m.status = 'active'
+       ORDER BY o.name`
+    )
+    .all(personId) as Array<{ id: string; name: string; code: string; kind: string }>;
+
+  if (!orgs.length) {
+    return {
+      evidenceLabel: 'PROTOTYPE' as const,
+      nodes: [],
+      edges: [],
+      totals: { organisations: 0, people: 0, undertakings: 0, knowledge: 0, returned: 0, truncated: false },
+      caps: { perOrganisation: 0, maxNodes },
+    };
+  }
+
+  const orgIds = orgs.map((o) => o.id);
+  const placeholders = orgIds.map(() => '?').join(',');
+  const countOf = (sql: string): number =>
+    ((db.prepare(sql).get(...orgIds) as { c: number } | undefined)?.c ?? 0);
+
+  const totals = {
+    organisations: orgs.length,
+    people: countOf(
+      `SELECT COUNT(DISTINCT person_id) AS c FROM pilot_memberships
+       WHERE organisation_id IN (${placeholders}) AND revoked_at IS NULL AND status = 'active'`
+    ),
+    undertakings: countOf(
+      `SELECT COUNT(*) AS c FROM pilot_undertakings WHERE lead_organisation_id IN (${placeholders})`
+    ),
+    knowledge: countOf(`SELECT COUNT(*) AS c FROM pilot_knowledge WHERE organisation_id IN (${placeholders})`),
+  };
+
+  // Budget: organisations + up to three entity kinds per organisation.
+  const perOrganisation = Math.max(4, Math.floor((maxNodes - orgs.length) / (orgs.length * 3)));
+
+  const nodes: Array<{ id: string; kind: string; label: string; sublabel: string }> = [];
+  const edges: Array<{ id: string; source: string; target: string; kind: string }> = [];
+  let people = 0;
+  let undertakings = 0;
+  let knowledge = 0;
+
+  for (const org of orgs) {
+    const orgNodeId = `org:${org.id}`;
+    nodes.push({
+      id: orgNodeId,
+      kind: 'organisation',
+      label: org.name,
+      sublabel: `${org.code} · ${org.kind.replace(/_/g, ' ')}`,
+    });
+
+    const memberRows = db
+      .prepare(
+        `SELECT p.id, p.display_name, m.role
+         FROM pilot_memberships m
+         JOIN pilot_persons p ON p.id = m.person_id
+         WHERE m.organisation_id = ? AND m.revoked_at IS NULL AND m.status = 'active'
+         ORDER BY m.role, p.display_name
+         LIMIT ?`
+      )
+      .all(org.id, perOrganisation) as Array<{ id: string; display_name: string; role: string }>;
+    for (const row of memberRows) {
+      const id = `per:${row.id}`;
+      nodes.push({
+        id,
+        kind: 'person',
+        label: row.display_name,
+        sublabel: `${row.role.replace(/_/g, ' ')} · ${org.code}`,
+      });
+      edges.push({ id: `e:${id}:${orgNodeId}`, source: id, target: orgNodeId, kind: 'member' });
+      people += 1;
+    }
+
+    const undertakingRows = db
+      .prepare(
+        `SELECT id, code, title, lifecycle, domain
+         FROM pilot_undertakings
+         WHERE lead_organisation_id = ?
+         ORDER BY updated_at DESC
+         LIMIT ?`
+      )
+      .all(org.id, perOrganisation) as Array<{
+      id: string;
+      code: string;
+      title: string;
+      lifecycle: string;
+      domain: string;
+    }>;
+    for (const row of undertakingRows) {
+      const id = `und:${row.id}`;
+      nodes.push({
+        id,
+        kind: 'undertaking',
+        label: row.title,
+        sublabel: `${row.code} · ${row.lifecycle} · ${row.domain}`,
+      });
+      edges.push({ id: `e:${id}:${orgNodeId}`, source: id, target: orgNodeId, kind: 'leads' });
+      undertakings += 1;
+    }
+
+    const knowledgeRows = db
+      .prepare(
+        `SELECT id, code, title, kind, status
+         FROM pilot_knowledge
+         WHERE organisation_id = ?
+         ORDER BY created_at DESC
+         LIMIT ?`
+      )
+      .all(org.id, perOrganisation) as Array<{
+      id: string;
+      code: string;
+      title: string;
+      kind: string;
+      status: string;
+    }>;
+    for (const row of knowledgeRows) {
+      const id = `kno:${row.id}`;
+      nodes.push({
+        id,
+        kind: 'knowledge',
+        label: row.title,
+        sublabel: `${row.code} · ${row.kind} · ${row.status}`,
+      });
+      edges.push({ id: `e:${id}:${orgNodeId}`, source: id, target: orgNodeId, kind: 'holds' });
+      knowledge += 1;
+    }
+  }
+
+  return {
+    evidenceLabel: 'PROTOTYPE' as const,
+    nodes,
+    edges,
+    totals: {
+      ...totals,
+      returned: nodes.length,
+      truncated: people < totals.people || undertakings < totals.undertakings || knowledge < totals.knowledge,
+    },
+    caps: { perOrganisation, maxNodes },
   };
 }

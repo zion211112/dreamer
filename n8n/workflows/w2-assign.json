@@ -1,0 +1,11 @@
+{
+  "name": "APT-LABS W2 Assign",
+  "nodes": [
+    { "parameters": { "httpMethod": "POST", "path": "aptlabs/assign", "responseMode": "onReceived", "options": {} }, "id": "trigger", "name": "Webhook Trigger", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [240, 300] },
+    { "parameters": { "method": "POST", "url": "={{ $env.APTLABS_API_URL }}/api/assign", "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify($json) }}", "options": {} }, "id": "assign", "name": "Assign in APT-LABS", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4, "position": [480, 300] }
+  ],
+  "connections": { "Webhook Trigger": { "main": [[{ "node": "Assign in APT-LABS", "type": "main", "index": 0 }]] } },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "meta": { "aptlabsKineticAction": "assign", "requiresHumanApproval": true }
+}

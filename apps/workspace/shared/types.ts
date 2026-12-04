@@ -627,6 +627,42 @@ export interface CommunityResponse {
   items: Array<CommunityOpportunity | CommunityPerson | CommunityKnowledgeItem>;
 }
 
+export type CommunityGraphKind = 'organisation' | 'person' | 'undertaking' | 'knowledge';
+
+export interface CommunityGraphNode {
+  id: string;
+  kind: CommunityGraphKind;
+  label: string;
+  sublabel: string;
+}
+
+export interface CommunityGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  kind: 'member' | 'leads' | 'holds';
+}
+
+/**
+ * A bounded slice of the actor's community graph. `totals` are true counts for the
+ * whole authorised scope; `nodes` is capped server-side so a browser never has to
+ * receive or lay out an unbounded network.
+ */
+export interface CommunityGraphResponse {
+  evidenceLabel: 'PROTOTYPE';
+  nodes: CommunityGraphNode[];
+  edges: CommunityGraphEdge[];
+  totals: {
+    organisations: number;
+    people: number;
+    undertakings: number;
+    knowledge: number;
+    returned: number;
+    truncated: boolean;
+  };
+  caps: { perOrganisation: number; maxNodes: number };
+}
+
 /* ==========================================================================
    PRODUCTIVE POWER INFRASTRUCTURE — PPE, PRODUCTION CELLS, JOBS & 3 LEDGERS
    Underlying economic engines powering the 5 Operate modules, Studio & Connect

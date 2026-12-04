@@ -1,5 +1,6 @@
 import type {
   BootstrapPayload,
+  CommunityGraphResponse,
   CommunityResponse,
   CommunityTab,
   IntelligenceResponse,
@@ -239,6 +240,11 @@ export const pilot = {
     return apiFetch<CommunityResponse>(`/api/pilot/community?tab=${encodeURIComponent(tab)}`);
   },
 
+  communityGraph(maxNodes?: number) {
+    const qs = maxNodes ? `?maxNodes=${encodeURIComponent(String(maxNodes))}` : '';
+    return apiFetch<CommunityGraphResponse>(`/api/pilot/community/graph${qs}`);
+  },
+
   knowledge(organisationId?: string) {
     const qs = organisationId ? `?organisationId=${encodeURIComponent(organisationId)}` : '';
     return apiFetch<import('../shared/types').PilotKnowledgeRecord[]>(`/api/pilot/knowledge${qs}`);
@@ -257,6 +263,15 @@ export const api = {
     const result = await apiFetch<LoginResult>('/api/pilot/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
+    });
+    csrfToken = result.csrfToken;
+    return result;
+  },
+
+  async guest(): Promise<LoginResult> {
+    const result = await apiFetch<LoginResult>('/api/pilot/auth/guest', {
+      method: 'POST',
+      body: JSON.stringify({}),
     });
     csrfToken = result.csrfToken;
     return result;

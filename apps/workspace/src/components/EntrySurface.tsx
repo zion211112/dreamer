@@ -6,8 +6,8 @@ import '../styles/auth.css';
  * Demonstration identity. Maps to a real pilot_persons row linked to the kernel
  * actor it appears as, so the shell and this screen agree on identity.
  */
-const DEMO_EMAIL = 'wanjiku@demo.aptlabs.local';
-const DEMO_PASSWORD = 'PilotDemo!2026';
+const DEMO_EMAIL = '';
+const DEMO_PASSWORD = '';
 
 type Props = {
   stage: 'landing' | 'access';
@@ -47,9 +47,20 @@ export function EntrySurface({ onStage, onEnter }: Props) {
     }
   };
 
-  const sessionless = () => {
-    setNote('No keyring on this build — sign in with a seat.');
+  const sessionless = async () => {
+    setBusy(true);
     setError(null);
+    setNote(null);
+    try {
+      const result = await api.guest();
+      if (!result.person.kernelActorId) {
+        throw new Error('Guest account has no workspace identity.');
+      }
+      onEnter(result.person.kernelActorId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Guest sign-in failed.');
+      setBusy(false);
+    }
   };
 
   return (
@@ -132,8 +143,6 @@ export function EntrySurface({ onStage, onEnter }: Props) {
           </button>
 
           {note && <p className="au-note">{note}</p>}
-
-          <p className="au-hint">Demo password · {DEMO_PASSWORD}</p>
         </form>
       </main>
 
