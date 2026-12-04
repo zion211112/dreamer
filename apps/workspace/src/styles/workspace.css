@@ -577,9 +577,12 @@ textarea:focus-visible {
 }
 
 .nav-count {
+  min-width: 8px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
+  text-align: right;
   color: var(--ink-tertiary);
 }
 

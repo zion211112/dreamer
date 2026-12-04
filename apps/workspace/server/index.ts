@@ -3,7 +3,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getDb } from './db.js';
 import { seedIfEmpty } from './seed.js';
-import { createAuthRouter, resolveSession, readCookie, SESSION_COOKIE, type WorkspaceIdentity } from './auth.js';
+import {
+  createAuthRouter,
+  ensureDemoAccounts,
+  readCookie,
+  resolveSession,
+  SESSION_COOKIE,
+  tokensMatch,
+  type WorkspaceIdentity,
+} from './auth.js';
+import { getToday } from './today.js';
 import {
   EngineError,
   executeCommand,
@@ -19,11 +28,34 @@ import {
 
 const db = getDb();
 seedIfEmpty(db);
+ensureDemoAccounts(db);
 
 const app = express();
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '1mb' }));
 // Behind the Vercel edge the client address arrives in a forwarded header.
 app.set('trust proxy', process.env.VERCEL ? 1 : false);
+
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+// A request that establishes a session cannot present one, so these three are
+// public by design. Everything else that changes state must carry the caller's
+// per-session CSRF token as well as the session cookie.
+const PUBLIC_WRITES = new Set(['/api/auth/login', '/api/auth/demo', '/api/auth/logout']);
+
+app.use((req, res, next) => {
+  if (!MUTATING_METHODS.has(req.method)) return next();
+  if (PUBLIC_WRITES.has(req.path)) return next();
+  const identity = resolveIdentity(req);
+  if (!identity) {
+    res.status(401).json({ error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
+    return;
+  }
+  const presented = req.header('x-csrf-token') ?? '';
+  if (!tokensMatch(presented, identity.csrfToken)) {
+    res.status(403).json({ error: 'Missing or invalid CSRF token.', code: 'CSRF_FAILED' });
+    return;
+  }
+  next();
+});
 
 // Session and account endpoints (login, logout, session, password).
 app.use('/api/auth', createAuthRouter(db));
@@ -92,6 +124,17 @@ app.get('/api/bootstrap', (req, res) => {
     // scoped perspective. Writes always use the session identity below.
     const requested = req.query.actorId ? String(req.query.actorId) : '';
     res.json(getBootstrap(db, requested || identity.actorId));
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Today — what needs this actor next, derived at their visibility scope.
+app.get('/api/today', (req, res) => {
+  try {
+    const identity = requireIdentity(req, res);
+    if (!identity) return;
+    res.json(getToday(db, identity.actorId));
   } catch (err) {
     handleError(res, err);
   }
@@ -224,9 +267,10 @@ if (fs.existsSync(distDir)) {
 
 export default app;
 
-// Vercel imports this module as a request handler. Only the local and
-// self-hosted runs bind a port.
-if (!process.env.VERCEL) {
+// Vercel imports this module as a request handler, and the route tests import
+// the app to drive it through fetch. Only a real local or self-hosted run binds
+// a port.
+if (!process.env.VERCEL && !process.env.VITEST) {
   const configuredPort = Number(process.env.PORT);
   const PORT = Number.isInteger(configuredPort) && configuredPort > 0 ? configuredPort : 3000;
   const HOST = process.env.HOST || '127.0.0.1';

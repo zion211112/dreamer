@@ -1,0 +1,53 @@
+import { expect, type Page, test } from '@playwright/test';
+
+async function enterWorkspace(page: Page) {
+  await page.goto('/');
+  // A visitor meets the landing first, then the access step, then the door.
+  await page.getByRole('button', { name: 'Start building', exact: true }).click();
+  await page.getByRole('button', { name: 'Enter the demo workspace' }).click();
+  await expect(page.locator('.op-title')).toBeVisible();
+}
+
+test.describe('operator workspace', () => {
+  test('signs the operator in and lands on today', async ({ page }) => {
+    await enterWorkspace(page);
+    await expect(page.locator('.op-title')).toHaveText('Today');
+    for (const label of ['Today', 'My work', 'Community', 'Records']) {
+      await expect(page.locator('.nav-item', { hasText: label }).first()).toBeVisible();
+    }
+    // The first read after the door pays the cold-start cost of schema + seed.
+    await expect(page.locator('.op-stat').first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('opens an undertaking dossier from my work', async ({ page }) => {
+    await enterWorkspace(page);
+    await page.locator('.nav-item', { hasText: 'My work' }).first().click();
+    await expect(page.locator('.op-title')).toHaveText('My work');
+    await page.locator('.op-und').first().click();
+    await expect(page.locator('.op-detail-title')).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Commitments/ })).toBeVisible();
+    await expect(page.locator('.op-facts')).toContainText('Envelope');
+  });
+
+  test('publishes a lesson into institutional memory', async ({ page }) => {
+    await enterWorkspace(page);
+    await page.locator('.nav-item', { hasText: 'Community' }).first().click();
+    await expect(page.locator('.op-title')).toHaveText('Community');
+    await page.getByRole('button', { name: 'Publish a lesson' }).click();
+    await expect(page.getByRole('heading', { name: 'Publish to institutional memory' })).toBeVisible();
+    const title = `E2E lesson ${Date.now()}`;
+    await page.locator('.op-form input.op-input').first().fill(title);
+    await page.locator('.op-form textarea.op-input').fill('Published by the workspace smoke test to prove the governed write path settles an entry.');
+    await page.getByRole('button', { name: 'Publish as knowledge' }).click();
+    await expect(page.locator('.op-flash, [role="status"]').first()).toContainText('published', { timeout: 20_000 });
+  });
+
+  test('filters the provenance ledger', async ({ page }) => {
+    await enterWorkspace(page);
+    await page.locator('.nav-item', { hasText: 'Records' }).first().click();
+    await expect(page.locator('.op-title')).toHaveText('Records');
+    await expect(page.locator('.op-ledger tbody tr').first()).toBeVisible();
+    await page.getByLabel('Search records').fill('UND-2026-0418');
+    await expect(page.locator('.op-ledger tbody tr').first()).toContainText('UND-2026-0418');
+  });
+});

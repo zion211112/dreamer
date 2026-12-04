@@ -3,11 +3,12 @@ import { api } from '../api';
 import '../styles/auth.css';
 
 /**
- * Demonstration identity. Maps to a real person row in the auth layer,
- * linked to the kernel actor it appears as, so the shell and this screen agree.
+ * Published demo identity. It maps to a real person row in the auth layer and
+ * to the kernel actor it appears as, so the shell and this screen agree. The
+ * password is checked against the stored hash like any other.
  */
-const DEMO_EMAIL = '';
-const DEMO_PASSWORD = '';
+const DEMO_EMAIL = 'nadia@demo.aptlabs.local';
+const DEMO_PASSWORD = 'PilotDemo!2026';
 
 type Props = {
   stage: 'landing' | 'access';
@@ -18,24 +19,22 @@ type Props = {
 /**
  * The inner door.
  *
- * Credentials go to the auth layer, which issues an HttpOnly session;
- * only the kernel actor id leaves this screen. Sign-in is on email today.
+ * Credentials go to the auth layer, which issues an HttpOnly session; only the
+ * kernel actor id leaves this screen. There is no sessionless door: entering
+ * the workspace means holding a session, and the operator account is a real
+ * account with a real password rather than a bypass.
  */
 export function EntrySurface({ onStage, onEnter }: Props) {
   const [email, setEmail] = useState(DEMO_EMAIL);
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState(DEMO_PASSWORD);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
 
-  const enter = async (event: FormEvent) => {
-    event.preventDefault();
+  const enterWith = async (signIn: () => Promise<{ person: { kernelActorId: string | null } }>) => {
     setBusy(true);
     setError(null);
-    setNote(null);
     try {
-      const result = await api.login(email.trim(), password);
+      const result = await signIn();
       if (!result.person.kernelActorId) {
         throw new Error('This account has no workspace identity.');
       }
@@ -46,20 +45,9 @@ export function EntrySurface({ onStage, onEnter }: Props) {
     }
   };
 
-  const sessionless = async () => {
-    setBusy(true);
-    setError(null);
-    setNote(null);
-    try {
-      const result = await api.guest();
-      if (!result.person.kernelActorId) {
-        throw new Error('Guest account has no workspace identity.');
-      }
-      onEnter(result.person.kernelActorId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Guest sign-in failed.');
-      setBusy(false);
-    }
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void enterWith(() => api.login(email.trim(), password));
   };
 
   return (
@@ -77,9 +65,13 @@ export function EntrySurface({ onStage, onEnter }: Props) {
           <h1 className="au-title">
             Sign <em>in</em>.
           </h1>
+          <p className="au-lede">
+            The workspace acts as one named person. The session you open here decides what you can
+            see and what you may sign — there is no guest mode and no shared operator key.
+          </p>
         </section>
 
-        <form className="au-form" onSubmit={enter}>
+        <form className="au-form" onSubmit={submit}>
           <div className="au-field">
             <label className="au-label" htmlFor="au-email">
               Email
@@ -91,23 +83,8 @@ export function EntrySurface({ onStage, onEnter }: Props) {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="username"
-              placeholder="you@example.com"
+              placeholder="you@institution.example"
               required
-            />
-          </div>
-
-          <div className="au-field">
-            <label className="au-label" htmlFor="au-phone">
-              Phone
-            </label>
-            <input
-              id="au-phone"
-              className="au-input"
-              type="tel"
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              autoComplete="tel"
-              placeholder="+254 7XX XXX XXX"
             />
           </div>
 
@@ -126,22 +103,31 @@ export function EntrySurface({ onStage, onEnter }: Props) {
             />
           </div>
 
-          {error && (
+          {error ? (
             <p className="au-error" role="alert">
               {error}
             </p>
-          )}
+          ) : null}
 
           <button className="au-submit" type="submit" disabled={busy}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
 
-          <button className="au-pill" type="button" onClick={sessionless}>
+          <button
+            className="au-pill"
+            type="button"
+            disabled={busy}
+            onClick={() => void enterWith(() => api.demo())}
+          >
             <span className="au-dot" aria-hidden="true" />
-            Continue sessionless
+            Enter the demo workspace
           </button>
 
-          {note && <p className="au-note">{note}</p>}
+          <p className="au-note">
+            Seven demo accounts share the published password <code>PilotDemo!2026</code>. Each is an
+            ordinary member of its institution; only the named operator holds platform authority,
+            and that authority is recorded in the kernel, not assumed from this screen.
+          </p>
         </form>
       </main>
 

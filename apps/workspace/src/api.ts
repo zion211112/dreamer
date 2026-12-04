@@ -1,6 +1,7 @@
 import type {
   BootstrapPayload,
   IntelligenceResponse,
+  TodayPayload,
   UndertakingDossier,
   VerifiableEvidenceBundle,
   VCVerificationResult,
@@ -63,13 +64,23 @@ export const api = {
     return result;
   },
 
-  async guest(): Promise<LoginResult> {
-    const result = await apiFetch<LoginResult>('/api/auth/guest', {
+  /**
+   * One-click entry to the published demo account. It is still a sign-in: the
+   * server verifies the demo password against the stored hash and grants only
+   * what that account already holds.
+   */
+  async demo(): Promise<LoginResult> {
+    const result = await apiFetch<LoginResult>('/api/auth/demo', {
       method: 'POST',
       body: JSON.stringify({}),
     });
     csrfToken = result.csrfToken;
     return result;
+  },
+
+  /** Today, derived server-side at the session actor's visibility scope. */
+  today() {
+    return apiFetch<TodayPayload>('/api/today');
   },
 
   async session(): Promise<WorkspaceSession> {
@@ -92,8 +103,11 @@ export const api = {
     );
   },
 
+  /**
+   * The actor is whoever holds the session cookie — the body carries no actor
+   * id, so a caller cannot write as somebody else by editing the request.
+   */
   executeCommand(
-    actorId: string,
     command: string,
     payload: Record<string, unknown>,
     idempotencyKey?: string
@@ -103,7 +117,6 @@ export const api = {
       {
         method: 'POST',
         body: JSON.stringify({
-          actorId,
           command,
           payload,
           idempotencyKey: idempotencyKey ?? `${command}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,

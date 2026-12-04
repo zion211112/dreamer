@@ -1,0 +1,195 @@
+import { useState } from 'react';
+import type { BootstrapPayload, Claim, ProvenanceEntry } from '../../shared/types';
+import { Chip, Empty, SearchField, Segmented, Section, Stats, Surface, clockTime, shortDate } from './ui';
+
+type Lens = 'ledger' | 'claims' | 'outbox';
+
+function matches(entry: ProvenanceEntry, query: string): boolean {
+  if (!query) return true;
+  const needle = query.toLowerCase();
+  return (
+    entry.entityId.toLowerCase().includes(needle) ||
+    entry.commandName.toLowerCase().includes(needle) ||
+    entry.rationale.toLowerCase().includes(needle) ||
+    entry.actorId.toLowerCase().includes(needle)
+  );
+}
+
+/**
+ * Records is the canon: what was appended, by whom, in what order. It is the
+ * only surface where the answer to "why is this like this?" is literally a list.
+ */
+export function RecordsSurface({ data }: { data: BootstrapPayload }) {
+  const [lens, setLens] = useState<Lens>('ledger');
+  const [query, setQuery] = useState('');
+
+  const entries = data.provenance.filter((entry) => matches(entry, query));
+  const claims = data.claims.filter((claim) =>
+    query ? (claim.code + ' ' + claim.title).toLowerCase().includes(query.toLowerCase()) : true
+  );
+  const outbox = data.outbox.filter((event) =>
+    query ? (event.eventType + ' ' + event.aggregateId).toLowerCase().includes(query.toLowerCase()) : true
+  );
+  const pending = data.outbox.filter((event) => event.deliveryStatus !== 'delivered').length;
+  const settled = data.claims.filter((claim) => claim.assuranceState === 'independently_verified').length;
+
+  return (
+    <Surface
+      eyebrow={<span>{data.currentInstitution.name}</span>}
+      title="Records"
+      lead="Every governed action is appended with a hash that names its predecessor. Nothing here can be edited, only superseded — which is what makes the rest of the workspace arguable."
+      aside={
+        <>
+          <span className="op-aside-line">{data.provenance.length} entries in view</span>
+          <span className="op-aside-line">{data.sovereigntyStats.activeScopeLabel}</span>
+        </>
+      }
+    >
+      <Stats
+        items={[
+          { label: 'Entries', value: data.provenance.length, hint: 'Newest first in this view' },
+          { label: 'Settled claims', value: settled, hint: 'Independently verified' },
+          { label: 'Undelivered', value: pending, hint: 'Outbox events awaiting dispatch' },
+        ]}
+      />
+
+      <div className="op-toolbar">
+        <Segmented
+          label="Records lens"
+          value={lens}
+          onChange={setLens}
+          options={[
+            { value: 'ledger', label: 'Ledger' },
+            { value: 'claims', label: 'Claims' },
+            { value: 'outbox', label: 'Outbox' },
+          ]}
+        />
+        <SearchField
+          label="Search records"
+          value={query}
+          onChange={setQuery}
+          placeholder="Search by code, command or actor"
+        />
+      </div>
+
+      {lens === 'ledger' ? (
+        <Section title="Provenance ledger" meta={entries.length + ' entries'}>
+          {entries.length === 0 ? (
+            <Empty title="No entries match." hint="Try an entity code such as UND-2026-0418, or a command such as verify_claim." />
+          ) : (
+            <div className="op-ledger-wrap">
+              <table className="op-ledger">
+                <colgroup>
+                  <col style={{ width: 52 }} />
+                  <col style={{ width: 142 }} />
+                  <col style={{ width: 176 }} />
+                  <col style={{ width: 124 }} />
+                  <col />
+                  <col style={{ width: 92 }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">Seq</th>
+                    <th scope="col">When</th>
+                    <th scope="col">Command</th>
+                    <th scope="col">Entity</th>
+                    <th scope="col">Rationale</th>
+                    <th scope="col">Hash</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...entries]
+                    .sort((a, b) => b.seq - a.seq)
+                    .map((entry) => (
+                      <tr key={entry.id}>
+                        <td className="op-mono">{String(entry.seq).padStart(4, '0')}</td>
+                        <td className="op-quiet op-nowrap">
+                          {shortDate(entry.createdAt)} · {clockTime(entry.createdAt)}
+                        </td>
+                        <td className="op-mono">{entry.commandName}</td>
+                        <td className="op-mono">{entry.entityId}</td>
+                        <td>{entry.rationale}</td>
+                        <td className="op-hash">{entry.entryHash.slice(0, 10)}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+      ) : null}
+
+      {lens === 'claims' ? (
+        <Section title="Claims register" meta={claims.length + ' claims'}>
+          {claims.length === 0 ? (
+            <Empty title="No claims match." hint="Claims appear here the moment an institution asserts delivery." />
+          ) : (
+            <div className="op-entries">
+              {claims.map((claim: Claim) => (
+                <div className="op-entry" key={claim.id}>
+                  <span className="op-entry-label">{claim.code}</span>
+                  <div className="op-entry-body">
+                    <p className="op-entry-title">{claim.title}</p>
+                    <p className="op-entry-text">{claim.assertionText}</p>
+                    <div className="op-entry-chips">
+                      <Chip state={claim.assuranceState} />
+                      <Chip label={claim.reviewDisposition} tone="neutral" />
+                      <Chip label={claim.evidenceArtifacts.length + ' artifacts'} tone="neutral" />
+                      <Chip label={claim.undertakingId} tone="neutral" />
+                    </div>
+                    <p className="op-entry-meta">
+                      Recorded {shortDate(claim.recordedAt)} · payload {claim.payloadHash.slice(0, 12)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+      ) : null}
+
+      {lens === 'outbox' ? (
+        <Section title="Dispatch outbox" meta={outbox.length + ' events'}>
+          {outbox.length === 0 ? (
+            <Empty title="Nothing queued." hint="Outbound integration events appear here before they leave the institution." />
+          ) : (
+            <div className="op-ledger-wrap">
+              <table className="op-ledger">
+                <thead>
+                  <tr>
+                    <th scope="col">Event</th>
+                    <th scope="col">Aggregate</th>
+                    <th scope="col">Target</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Recorded</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {outbox.map((event) => (
+                    <tr key={event.id}>
+                      <td className="op-mono">{event.eventType}</td>
+                      <td className="op-mono">{event.aggregateId}</td>
+                      <td className="op-quiet">{event.targetSystem}</td>
+                      <td>
+                        <Chip
+                          label={event.deliveryStatus.replace(/_/g, ' ')}
+                          tone={event.deliveryStatus === 'delivered' ? 'verified' : event.deliveryStatus === 'dead_letter' ? 'breach' : 'contested'}
+                        />
+                      </td>
+                      <td className="op-quiet">{shortDate(event.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+      ) : null}
+
+      <p className="op-note">
+        The chain is verified on append, not on display: each entry carries the hash of the entry
+        before it, so a rewritten history would have to be rewritten forwards from the change.
+      </p>
+    </Surface>
+  );
+}

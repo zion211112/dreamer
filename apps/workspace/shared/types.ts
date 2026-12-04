@@ -800,4 +800,49 @@ export interface HumanFlowBootstrapState {
   autopilotLog: AgentAutopilotRun[];
 }
 
+/* ------------------------------------------------------------------------- */
+/* Today — the attention feed. Derived server-side from kernel state at the   */
+/* session actor's visibility scope, so the client never decides what a       */
+/* person is allowed to see.                                                  */
+/* ------------------------------------------------------------------------- */
+
+export type TodaySeverity = 'critical' | 'attention' | 'info';
+
+export type TodayKind =
+  | 'claim_contested'
+  | 'claim_pending_review'
+  | 'commitment_overdue'
+  | 'commitment_due'
+  | 'encumbrance_conflict'
+  | 'sync_conflict'
+  | 'outbox_pending'
+  | 'scope_notice';
+
+export interface TodayItem {
+  id: string;
+  kind: TodayKind;
+  severity: TodaySeverity;
+  title: string;
+  detail: string;
+  meta: string;
+  undertakingId: string | null;
+  undertakingCode: string | null;
+  entityId: string | null;
+  actionLabel: string;
+}
+
+export interface TodayPayload {
+  generatedAt: string;
+  actorId: string;
+  actorName: string;
+  institutionName: string;
+  counts: { critical: number; attention: number; info: number };
+  items: TodayItem[];
+  scope: {
+    visibleUndertakings: number;
+    totalUndertakings: number;
+    redactedPrivate: number;
+  };
+}
+
 

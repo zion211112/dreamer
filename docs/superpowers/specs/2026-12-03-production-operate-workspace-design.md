@@ -1,6 +1,10 @@
 # Production Operate Workspace — Design
 
-**Status:** Draft — awaiting user approval of this document.
+**Status:** Implemented (2026-12-04). The four surfaces ship at
+`/operate/{today,work,community,records}` over `GET /api/bootstrap`, `GET /api/today` and
+`GET /api/undertakings/:id`; writes still go through `POST /api/commands/execute`. The
+`/api/pilot/*` routes named below were the draft plan and are not the shipped read layer. See
+`docs/architecture.md` for what runs today and what remains unverified.
 **Approach chosen:** Productionize the current React/Vite/Express app; do not rewrite. Port the HTML
 reference study's four-module information architecture and interaction patterns into the existing
 surfaces, then harden authentication, persistence, server-side authorization, and tenant isolation.

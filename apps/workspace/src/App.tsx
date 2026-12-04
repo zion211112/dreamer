@@ -40,16 +40,12 @@ import {
   MonogramAvatar,
   toneForState,
 } from './components/EpistemicUI';
-import type { UndertakingStratum } from './components/UndertakingWorkspace';
-import { WorkspaceOverview } from './components/WorkspaceOverview';
 import { LandingSurface } from './components/LandingSurface';
-
-import { CommonsModule } from './components/CommonsModule';
 import { NetworkModule } from './components/NetworkModule';
-import { WorkbenchModule } from './components/WorkbenchModule';
-import { RecordsModule } from './components/RecordsModule';
 import { IntelligenceWorkbench } from './components/IntelligenceWorkbench';
 import { StudioSurface } from './components/StudioSurface';
+import { OperateSurface } from './operate/OperateSurface';
+import './operate/operate.css';
 
 import { ConnectSurface, FieldModeSurface } from './components/ConnectAndField';
 import {
@@ -59,7 +55,7 @@ import {
 import { ProfilePanel } from './components/ProfilePanel';
 
 type ModuleId = 'operate' | 'studio' | 'connect';
-type OperateModule = 'overview' | 'commons' | 'network' | 'workbench' | 'records' | 'intelligence';
+type OperateModule = 'today' | 'work' | 'community' | 'records' | 'network' | 'intelligence';
 type StudioTab = 'workflows' | 'packs' | 'ontology' | 'authority' | 'ai_connectors';
 type ConnectTab = 'flows' | 'capital' | 'portal' | 'outbox' | 'vc_verifier';
 
@@ -76,11 +72,11 @@ const MODULE_META: Record<ModuleId, { title: string; tag: string }> = {
 };
 
 const OPERATE_LABEL: Record<OperateModule, string> = {
-  overview: 'Today',
-  commons: 'Community',
-  network: 'Network',
-  workbench: 'My work',
+  today: 'Today',
+  work: 'My work',
+  community: 'Community',
   records: 'Records',
+  network: 'Network',
   intelligence: 'Intelligence',
 };
 
@@ -100,55 +96,45 @@ const CONNECT_TAB_LABEL: Record<ConnectTab, string> = {
   vc_verifier: 'W3C VC Verifier',
 };
 
-const STRATUM_LABEL: Record<UndertakingStratum, string> = {
-  brief: 'Brief & Intent',
-  mandate: 'Mandate & Decisions',
-  commitments: 'Commitments',
-  work: 'Work & Schedule',
-  resources: 'Resources & Custody',
-  assurance: 'Evidence & Assurance',
-  value: 'Outcomes & Value',
-  memory: 'Memory & Lineage',
-};
-
 function normalizeOperateSlug(slug: string): OperateModule {
   switch (slug) {
     case 'commons':
     case 'explore':
-      return 'commons';
+    case 'community':
+      return 'community';
     case 'network':
       return 'network';
     case 'workbench':
     case 'undertakings':
-      return 'workbench';
+    case 'work':
+      return 'work';
     case 'records':
     case 'assurance':
       return 'records';
     case 'intelligence':
       return 'intelligence';
     default:
-      return 'overview';
+      return 'today';
   }
 }
 
 export function App() {
-  const [actorId, setActorId] = useState<string>('ACT-KEMOLY');
-  // Entry gate: landing → demo access → workspace. Deliberately in-memory only;
-  // there is no session and no persisted auth (see AGENTS.md guardrails).
+  const [actorId, setActorId] = useState<string>('ACT-NADIA');
+  // Entry gate: landing → sign-in → workspace. Entry is only reachable with a
+  // live session; the workspace reads at that session's actor scope.
   const [entryStage, setEntryStage] = useState<'landing' | 'access' | 'workspace'>('landing');
   const [data, setData] = useState<BootstrapPayload | null>(null);
   const [moduleId, setModuleId] = useState<ModuleId>('operate');
-  const [operateModule, setOperateModule] = useState<OperateModule>('overview');
+  const [operateModule, setOperateModule] = useState<OperateModule>('today');
   const [studioTab, setStudioTab] = useState<StudioTab>('workflows');
   const [connectTab, setConnectTab] = useState<ConnectTab>('capital');
   const [fieldMode, setFieldMode] = useState(false);
-  const [deepOverview, setDeepOverview] = useState(false);
   const [selectedAssetId, setSelectedAssetId] = useState<string>('ASSET-BENBENOS');
+  // Set when another surface asks to open a specific dossier; the operate
+  // surface consumes it and then clears it.
+  const [focusUndertakingId, setFocusUndertakingId] = useState<string | null>(null);
 
-  const [selectedUndertakingId, setSelectedUndertakingId] = useState<string>('UND-2026-0418');
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>('WF-FAC-2.2-DRAFT');
-  const [activeStratum, setActiveStratum] = useState<UndertakingStratum>('assurance');
-  const [dossier, setDossier] = useState<UndertakingDossier | null>(null);
   const [inspected, setInspected] = useState<InspectedEntity | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
 
@@ -162,88 +148,14 @@ export function App() {
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
   }, []);
-  const [returnTo, setReturnTo] = useState<{ module: ModuleId; operate: OperateModule; studio: StudioTab; connect: ConnectTab; label: string } | null>(null);
-  const [workbenchAssetView, setWorkbenchAssetView] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
     const [paletteOpen, setPaletteOpen] = useState(false);
   const [personaPopover, setPersonaPopover] = useState<'none' | 'topbar'>('none');
-  const [agentDockOpen, setAgentDockOpen] = useState(true);
   const [profileOpen, setProfileOpen] = useState(false);
   const [theme, setTheme] = useState<'slate' | 'mineral'>('mineral');
       const monotonicActorId = String(actorId?.replace(/\D/g, '').slice(0, 4) ?? '0000');
   const actorName = data?.currentActor?.name ?? '';
 
-    // ---------- Account & Settings panel (profile head from bottom-left rail) ----------
-  // Uses the imported ProfilePanel component from ./components/ProfilePanel
-  interface AgentMsg {
-    id: number;
-    from: 'user' | 'agent';
-    text: string;
-  }
-  const [agentMessages, setAgentMessages] = useState<AgentMsg[]>([
-    {
-      id: 1,
-      from: 'agent',
-      text: `Signed in as ${'you'}. Ask me about your open work, records, or people — or tell me what to do next.`,
-    },
-  ]);
-  const [agentDraft, setAgentDraft] = useState('');
-  const agentMsgSeq = useRef(1);
-
-  const replyFromAgent = useCallback(
-    (input: string, ctx: { actor: string; module: string; openWork: number; records: number; openOpps: number }) => {
-      const t = input.toLowerCase();
-      const nav = (m: OperateModule, steer = '') => {
-        setModuleId('operate');
-        setOperateModule(m);
-        return steer;
-      };
-      if (/\b(work|undertak|task|open|queue|desk|today)\b/.test(t)) {
-        return nav(
-          'workbench',
-          `You have ${ctx.openWork} open item${ctx.openWork === 1 ? '' : 's'} on your desk right now. I've switched to My work — press J/K to step through them, or tell me which one to open.`
-        );
-      }
-      if (/\b(record|note|knowledge|learn|entry|capture)\b/.test(t)) {
-        return nav(
-          'records',
-          `Records holds ${ctx.records} captured item${ctx.records === 1 ? '' : 's'} for you. I've opened Records — you can add a new record there.`
-        );
-      }
-      if (/\b(people|team|member|who|partner|community|opportunity|idea)\b/.test(t)) {
-        return nav(
-          'commons',
-          `Community surfaces ${ctx.openOpps} open opportunit${ctx.openOpps === 1 ? 'y' : 'ies'} across your organisations. I've opened it — switch between People, Opportunities and Knowledge with the tabs.`
-        );
-      }
-      if (/\b(what|who|status|where|how)\b/.test(t)) {
-        return `As ${ctx.actor}, you're in ${ctx.module}. ${ctx.openWork} open item${ctx.openWork === 1 ? '' : 's'} on your desk and ${ctx.records} record${ctx.records === 1 ? '' : 's'} in Records. Tell me where to focus and I'll move there.`;
-      }
-      return `Got it. I can steer you across Today, My work, Community and Records, or open a specific item. Say "my open work" to see your desk, "add a record" to capture something, or "who's in the network" for people.`;
-    },
-    []
-  );
-
-  const sendAgentMessage = useCallback(() => {
-    const text = agentDraft.trim();
-    if (!text) return;
-    const seq = () => {
-      agentMsgSeq.current += 1;
-      return agentMsgSeq.current;
-    };
-    const userMsg: AgentMsg = { id: seq(), from: 'user', text };
-    const ctx = {
-      actor: data?.currentActor?.name ?? 'you',
-      module: MODULE_META[moduleId].title,
-      openWork: data?.undertakings?.length ?? 0,
-      records: data?.human?.ideas?.length ?? 0,
-      openOpps: data?.human?.opportunities?.filter((o) => o.status === 'open').length ?? 0,
-    };
-    const reply = replyFromAgent(text, ctx);
-    const agentMsg: AgentMsg = { id: seq(), from: 'agent', text: reply };
-    setAgentMessages((m) => [...m, userMsg, agentMsg].slice(-24));
-    setAgentDraft('');
-  }, [agentDraft, data, moduleId, replyFromAgent]);
   // Beginner-friendly default: advanced surfaces (Studio + deep Operate modules)
   // are locked. Toggle to unlock. Persisted locally.
   const [advancedMode, setAdvancedMode] = useState<boolean>(() => {
@@ -265,13 +177,13 @@ export function App() {
     if (advancedMode) return;
     if (moduleId === 'studio' || moduleId === 'connect') {
       setModuleId('operate');
-      setOperateModule('overview');
+      setOperateModule('today');
     }
     if (
       moduleId === 'operate' &&
       (operateModule === 'network' || operateModule === 'intelligence')
     ) {
-      setOperateModule('overview');
+      setOperateModule('today');
     }
   }, [advancedMode, moduleId, operateModule]);
   const [exportedVc, setExportedVc] = useState<VerifiableEvidenceBundle | null>(null);
@@ -290,21 +202,12 @@ export function App() {
   }, [theme]);
 
   const refreshAll = useCallback(
-    async (targetActorId = actorId, targetUndId = selectedUndertakingId) => {
+    async (targetActorId = actorId) => {
       const boot = await api.bootstrap(targetActorId);
       setData(boot);
-      const validUnd =
-        boot.undertakings.find((u) => u.id === targetUndId)?.id ?? boot.undertakings[0]?.id;
-      if (validUnd) {
-        setSelectedUndertakingId(validUnd);
-        const d = await api.getUndertaking(validUnd, targetActorId);
-        setDossier(d);
-      } else {
-        setDossier(null);
-      }
       return boot;
     },
-    [actorId, selectedUndertakingId]
+    [actorId]
   );
 
   // Resume a signed-in session on load; the workspace is not shown without one.
@@ -328,24 +231,12 @@ export function App() {
   useEffect(() => {
     if (entryStage !== 'workspace') return;
     setLoadError(null);
-    refreshAll(actorId, selectedUndertakingId).catch((e) => {
+    refreshAll(actorId).catch((e) => {
       setLoadError(e.message || 'Unable to load the workspace.');
     });
   }, [actorId, entryStage]);
 
-  useEffect(() => {
-    if (!selectedUndertakingId || !data) return;
-    if (!data.undertakings.some((u) => u.id === selectedUndertakingId)) return;
-    api
-      .getUndertaking(selectedUndertakingId, actorId)
-      .then((d) => {
-        setDossier(d);
-        setInspected(null);
-      })
-      .catch((e) => pushToast(e.message, 'error'));
-  }, [selectedUndertakingId]);
-
-  // Global Keyboard Grammar: ⌘K / Ctrl+K, [ (nav), I (inspector), J/K (undertaking), 1-5 (Operate modules), Esc
+  // Global keyboard grammar: ⌘K / Ctrl+K opens the palette, [ toggles the navigator, Esc closes.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -365,35 +256,17 @@ export function App() {
 
       if (e.key === '[') {
         setNavOpen((v) => !v);
-      } else if (
-        moduleId === 'operate' &&
-        operateModule === 'workbench' &&
-        data &&
-        (e.key.toLowerCase() === 'j' || e.key.toLowerCase() === 'k')
-      ) {
-        const idx = data.undertakings.findIndex((u) => u.id === selectedUndertakingId);
-        if (idx >= 0) {
-          const nextIdx =
-            e.key.toLowerCase() === 'j'
-              ? Math.min(data.undertakings.length - 1, idx + 1)
-              : Math.max(0, idx - 1);
-          setSelectedUndertakingId(data.undertakings[nextIdx].id);
-        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [data, moduleId, operateModule, paletteOpen, selectedUndertakingId]);
+  }, [paletteOpen]);
 
   const handleExecuteCommand = useCallback(
     async (command: string, payload: Record<string, unknown>) => {
       try {
-        const res = await api.executeCommand(actorId, command, payload);
-        const targetUnd =
-          typeof res.result?.undertakingId === 'string'
-            ? res.result.undertakingId
-            : selectedUndertakingId;
-        await refreshAll(actorId, targetUnd);
+        const res = await api.executeCommand(command, payload);
+        await refreshAll(actorId);
         pushToast(`Committed "${command}" · sealed to provenance chain.`);
         return res;
       } catch (err: any) {
@@ -401,7 +274,7 @@ export function App() {
         throw err;
       }
     },
-    [actorId, pushToast, refreshAll, selectedUndertakingId]
+    [actorId, pushToast, refreshAll]
   );
 
   const handleExportVcToVerifier = useCallback(
@@ -420,22 +293,16 @@ export function App() {
     [actorId, pushToast]
   );
 
-  const handleOpenUndertaking = useCallback(
-    (undertakingId: string, stratum: UndertakingStratum = 'brief') => {
-      setReturnTo({ module: moduleId, operate: operateModule, studio: studioTab, connect: connectTab, label: moduleId === 'operate' ? OPERATE_LABEL[operateModule] : MODULE_META[moduleId].title });
-      setWorkbenchAssetView(false);
-      setFieldMode(false);
-      setModuleId('operate');
-      setOperateModule('workbench');
-      setSelectedUndertakingId(undertakingId);
-      setActiveStratum(stratum);
-    },
-    [moduleId, operateModule, studioTab, connectTab]
-  );
+  const handleOpenUndertaking = useCallback((undertakingId: string) => {
+    setFieldMode(false);
+    setFocusUndertakingId(undertakingId);
+    setModuleId('operate');
+    setOperateModule('work');
+  }, []);
 
   const handleOpenPilotWorkbench = useCallback(() => {
     setModuleId('operate');
-    setOperateModule('workbench');
+    setOperateModule('work');
   }, []);
 
   const handleSwitchPersona = useCallback(
@@ -536,9 +403,6 @@ export function App() {
   const breadcrumbSegments: string[] = [MODULE_META[moduleId].title.toUpperCase()];
   if (moduleId === 'operate') {
     breadcrumbSegments.push(OPERATE_LABEL[operateModule]);
-    if (operateModule === 'workbench' && dossier) {
-      breadcrumbSegments.push(dossier.undertaking.code, STRATUM_LABEL[activeStratum]);
-    }
   } else if (moduleId === 'studio') {
     breadcrumbSegments.push(STUDIO_TAB_LABEL[studioTab]);
     if (studioTab === 'workflows') {
@@ -695,31 +559,43 @@ export function App() {
               <>
                 <div className="nav-group">
                   <button
-                    className={`nav-item ${operateModule === 'overview' ? 'active' : ''}`}
-                    onClick={() => {
-                      setOperateModule('overview');
-                      setDeepOverview(false);
-                    }}
+                    className={`nav-item ${operateModule === 'today' ? 'active' : ''}`}
+                    onClick={() => setOperateModule('today')}
                   >
                     <span className="nav-item-left"><Layers size={13.5} strokeWidth={1.6} /> Today</span>
                   </button>
 
-                  <button className={`nav-item ${operateModule === 'workbench' ? 'active' : ''}`} onClick={() => { setWorkbenchAssetView(false); setReturnTo(null); setOperateModule('workbench'); }}>
+                  <button
+                    className={`nav-item ${operateModule === 'work' ? 'active' : ''}`}
+                    onClick={() => setOperateModule('work')}
+                  >
                     <span className="nav-item-left"><Briefcase size={13.5} strokeWidth={1.6} /> My work</span>
+                    <span className="nav-count">{data.undertakings.length}</span>
                   </button>
                   <button
-                    className={`nav-item ${operateModule === 'commons' ? 'active' : ''}`}
-                    onClick={() => setOperateModule('commons')}
+                    className={`nav-item ${operateModule === 'community' ? 'active' : ''}`}
+                    onClick={() => setOperateModule('community')}
                   >
                     <span className="nav-item-left">
                       <BookOpen size={13.5} strokeWidth={1.6} />
                       <span>Community</span>
                     </span>
-                    <span className="nav-count">{data.human.ideas.length}</span>
+                    <span className="nav-count">
+                      {data.human.opportunities.filter((opportunity) => opportunity.status === 'open').length}
+                    </span>
                   </button>
 
-                  <button className={`nav-item ${operateModule === 'records' ? 'active' : ''}`} onClick={() => setOperateModule('records')}>
+                  <button
+                    className={`nav-item ${operateModule === 'records' ? 'active' : ''}`}
+                    onClick={() => setOperateModule('records')}
+                    title={
+                      pendingOutboxCount > 0
+                        ? `${pendingOutboxCount} outbox events still to dispatch`
+                        : 'Append-only record of every governed action'
+                    }
+                  >
                     <span className="nav-item-left"><Database size={13.5} strokeWidth={1.6} /> Records</span>
+                    {pendingOutboxCount > 0 && <span className="nav-count contested">{pendingOutboxCount}</span>}
                   </button>
                   {advancedMode && (
                     <>
@@ -919,11 +795,6 @@ export function App() {
                 <PanelLeft size={14} />
               </button>
             )}
-            {returnTo && moduleId === 'operate' && operateModule === 'workbench' && (
-              <button className="btn btn-sm btn-ghost" onClick={() => { setModuleId(returnTo.module); setOperateModule(returnTo.operate); setStudioTab(returnTo.studio); setConnectTab(returnTo.connect); setReturnTo(null); }}>
-                ← {returnTo.label}
-              </button>
-            )}
             <nav className="crumb-trail" aria-label="Breadcrumb">
               {breadcrumbSegments.map((seg, i) => (
                 <Fragment key={`${seg}-${i}`}>
@@ -938,137 +809,29 @@ export function App() {
             </nav>
           </div>
 
-          <div className="topbar-right" style={{ gap: 10 }}>
-            <button
-              className="rail-icon-btn"
-              onClick={() => setAgentDockOpen((v) => !v)}
-              title={agentDockOpen ? 'Hide Assistant' : 'Show Assistant'}
-              aria-label={agentDockOpen ? 'Hide Assistant' : 'Show Assistant'}
-            >
-              <Cpu size={15} strokeWidth={1.6} />
-            </button>
-          </div>
+
         </header>
 
-        {/* OPERATE · MY DESK (SUBLIME GOLDEN-RATIO HOME, WITH 1-TAP ONTOLOGY VIEW) */}
-        {moduleId === 'operate' && operateModule === 'overview' && (
-          deepOverview ? (
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-              <div style={{ padding: '10px 26px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="sublime-eyebrow">Homepage</span>
-                <button className="btn-sublime-ghost" style={{ padding: '5px 12px', fontSize: 11.5 }} onClick={() => setDeepOverview(false)}>
-                  ← Back to Today
-                </button>
-              </div>
-              <WorkspaceOverview
+        {/* OPERATE — task-first: Today, My work, Community, Records */}
+        {moduleId === 'operate' &&
+          (operateModule === 'today' ||
+            operateModule === 'work' ||
+            operateModule === 'community' ||
+            operateModule === 'records') && (
+            <div className="operate-scroll">
+              <OperateSurface
                 data={data}
-                onOpenUndertaking={handleOpenUndertaking}
-                onNavigate={(s, tab) => {
-                  setModuleId(s);
-                  if (s === 'operate') setOperateModule(normalizeOperateSlug(tab));
-                  if (s === 'studio') setStudioTab(tab as StudioTab);
-                  if (s === 'connect') setConnectTab(tab as ConnectTab);
+                module={operateModule}
+                onNavigate={(next) => setOperateModule(next)}
+                onRefresh={async () => {
+                  await refreshAll(actorId);
                 }}
-                onExecuteCommand={handleExecuteCommand}
+                notify={pushToast}
+                focusUndertakingId={focusUndertakingId}
+                onFocusConsumed={() => setFocusUndertakingId(null)}
               />
             </div>
-          ) : (
-            <WorkspaceOverview
-              data={data}
-              onOpenUndertaking={handleOpenUndertaking}
-              onNavigate={(s, tab) => {
-                setModuleId(s);
-                if (s === 'operate') setOperateModule(normalizeOperateSlug(tab));
-                if (s === 'studio') setStudioTab(tab as StudioTab);
-                if (s === 'connect') setConnectTab(tab as ConnectTab);
-              }}
-              onExecuteCommand={handleExecuteCommand}
-            />
-          )
-        )}
-
-        {/* OPERATE · 01 COMMONS */}
-        {moduleId === 'operate' && operateModule === 'commons' && (
-          <ErrorBoundary>
-          <CommonsModule
-            data={data}
-            onExecuteCommand={handleExecuteCommand}
-            onOpenUndertaking={handleOpenUndertaking}
-            onOpenWorkbench={handleOpenPilotWorkbench}
-            onOpenIntelligencePpe={() => {
-              setModuleId('operate');
-              setOperateModule('intelligence');
-            }}
-          />
-        </ErrorBoundary>
-        )}
-
-        {/* OPERATE · 02 NETWORK */}
-        {moduleId === 'operate' && operateModule === 'network' && advancedMode && (
-          <ErrorBoundary>
-          <NetworkModule
-            data={data}
-            onOpenUndertaking={handleOpenUndertaking}
-            onSwitchPersona={handleSwitchPersona}
-            onExecuteCommand={handleExecuteCommand}
-            onOpenStudioPacks={() => {
-              setModuleId('studio');
-              setStudioTab('packs');
-            }}
-            onOpenIntelligencePpe={() => {
-              setModuleId('operate');
-              setOperateModule('intelligence');
-            }}
-          />
-        </ErrorBoundary>
-        )}
-
-        {/* OPERATE · 03 WORKBENCH */}
-        {moduleId === 'operate' && operateModule === 'workbench' && (
-          <ErrorBoundary>
-          <WorkbenchModule
-            data={data}
-            dossier={dossier}
-            selectedAssetId={selectedAssetId}
-            showSelectedAsset={workbenchAssetView}
-            onSelectAsset={setSelectedAssetId}
-            selectedUndertakingId={selectedUndertakingId}
-            activeStratum={activeStratum}
-            onSelectUndertaking={setSelectedUndertakingId}
-            onChangeStratum={setActiveStratum}
-            onExecuteCommand={handleExecuteCommand}
-            onSelectInspect={(item) => {
-              setInspected(item);
-              setInspectorOpen(true);
-            }}
-            onExportVcToVerifier={handleExportVcToVerifier}
-            onOpenCommonsBriefs={() => setOperateModule('commons')}
-            onOpenCapitalRail={() => {
-              setModuleId('connect');
-              setConnectTab('capital');
-            }}
-            onOpenStudioPacks={() => {
-              setModuleId('studio');
-              setStudioTab('packs');
-            }}
-            onOpenIntelligencePpe={() => {
-              setModuleId('operate');
-              setOperateModule('intelligence');
-            }}
-          />
-        </ErrorBoundary>
-        )}
-
-        {/* OPERATE · 04 RECORDS */}
-        {moduleId === 'operate' && operateModule === 'records' && (
-          <ErrorBoundary>
-          <RecordsModule
-            data={data}
-            onOpenUndertaking={handleOpenUndertaking}
-            onExportVcToVerifier={handleExportVcToVerifier}
-          />
-        </ErrorBoundary>
-        )}
+          )}
 
         {/* OPERATE · 05 INTELLIGENCE */}
         {moduleId === 'operate' && operateModule === 'intelligence' && advancedMode && (
@@ -1079,7 +842,7 @@ export function App() {
             onExecuteCommand={handleExecuteCommand}
             onOpenProductionCells={() => {
               setModuleId('operate');
-              setOperateModule('workbench');
+              setOperateModule('work');
             }}
             onOpenCapitalRail={() => {
               setModuleId('connect');
@@ -1124,63 +887,6 @@ export function App() {
           />
         )}
       </main>
-
-      {/* AGENT DECK — bottom-center, working assistant over the live session */}
-      {agentDockOpen && (
-        <section className="agent-dock agent-dock-center" aria-label="Assistant">
-          <div className="agent-dock-head">
-            <div className="agent-dock-title-row">
-              <Cpu size={14} strokeWidth={1.6} />
-              <span className="agent-dock-title">Assistant</span>
-              <span className="agent-dock-status">
-                <span className="agent-dock-status-dot agent-dock-status-live" aria-hidden="true" />
-                Live
-              </span>
-            </div>
-            <button
-              className="btn btn-sm btn-ghost"
-              onClick={() => setAgentDockOpen(false)}
-              aria-label="Close Agent Deck"
-              title="Close Agent Deck"
-              style={{ padding: 3 }}
-            >
-              <X size={12} />
-            </button>
-          </div>
-          <div className="agent-dock-thread" aria-live="polite">
-            {agentMessages.map((m) => (
-              <div key={m.id} className={`agent-dock-msg agent-dock-${m.from}`}>
-                {m.text}
-              </div>
-            ))}
-          </div>
-          <div className="agent-dock-composer">
-            <textarea
-              className="agent-dock-input"
-              aria-label="Message assistant"
-              placeholder="Ask about your open work, records, people — or what to do next"
-              rows={1}
-              value={agentDraft}
-              onChange={(e) => setAgentDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  sendAgentMessage();
-                }
-              }}
-            />
-            <button
-              className="agent-dock-send"
-              aria-label="Send message"
-              title="Send"
-              onClick={sendAgentMessage}
-              disabled={!agentDraft.trim()}
-            >
-              <ArrowRight size={14} strokeWidth={2} style={{ transform: 'rotate(-90deg)' }} />
-            </button>
-          </div>
-        </section>
-      )}
 
       {/* FLOATING SOVEREIGNTY & PERSONA POPOVER */}
       {personaPopover !== 'none' && (
@@ -1248,7 +954,7 @@ export function App() {
         open={paletteOpen}
         data={data}
         onClose={() => setPaletteOpen(false)}
-        onOpenUndertaking={(id) => handleOpenUndertaking(id, 'brief')}
+        onOpenUndertaking={(id: string) => handleOpenUndertaking(id)}
         onSwitchPersona={handleSwitchPersona}
         onNavigateSurface={(s, tab) => {
           setModuleId(s);

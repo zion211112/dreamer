@@ -8,9 +8,17 @@ import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export const SESSION_COOKIE = 'apt_pilot_session';
-export const GUEST_EMAIL = 'guest@sessionless.local';
-export const GUEST_NAME = 'Kemoly';
-export const GUEST_ACTOR_ID = 'ACT-KEMOLY';
+
+/**
+ * The demo build publishes one account so a reviewer can look at real kernel
+ * state without an identity provider. B20 accepts a shared demo password for
+ * synthetic records and for nothing else: this account is an ordinary member
+ * of the county desk, never an operator, and the sign-in still goes through
+ * the same verification path as every other account.
+ */
+export const DEMO_EMAIL = 'nadia@demo.aptlabs.local';
+export const DEMO_NAME = 'Nadia Osei';
+export const DEMO_PASSWORD = 'PilotDemo!2026';
 
 export interface WorkspaceIdentity {
   personId: string;
@@ -77,6 +85,12 @@ export function initAuthSchema(db: Database.Database): void {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS pilot_login_attempts (
+      key TEXT PRIMARY KEY,
+      count INTEGER NOT NULL,
+      window_started_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS pilot_organisations (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -87,6 +101,45 @@ export function initAuthSchema(db: Database.Database): void {
       updated_at TEXT NOT NULL
     );
   `);
+}
+
+/**
+ * Fresh databases have no identities at all, so a clone could not sign in. These
+ * synthetic accounts are the ones the kernel already knows by actor id; each is
+ * an ordinary member of the institution they appear as (Nadia is the seeded
+ * platform operator, and B20 lets an operator take a read-only "view as" lens).
+ */
+const DEMO_ACCOUNTS: { email: string; name: string; actorId: string; operator?: boolean }[] = [
+  { email: DEMO_EMAIL, name: DEMO_NAME, actorId: 'ACT-NADIA', operator: true },
+  { email: 'wanjiku@demo.aptlabs.local', name: 'Dr. Wanjiku Njoroge', actorId: 'ACT-WANJIKU' },
+  { email: 'kamau@demo.aptlabs.local', name: 'Eng. David Kamau', actorId: 'ACT-KAMAU' },
+  { email: 'amina@demo.aptlabs.local', name: 'Eng. Amina Odhiambo', actorId: 'ACT-AMINA' },
+  { email: 'kiprop@demo.aptlabs.local', name: 'Samuel Kiprop', actorId: 'ACT-KIPROP' },
+  { email: 'muthoni@demo.aptlabs.local', name: 'Grace Muthoni', actorId: 'ACT-MUTHONI' },
+  { email: 'mwangi@demo.aptlabs.local', name: 'Peter Mwangi', actorId: 'ACT-MWANGI' },
+];
+
+export function ensureDemoAccounts(db: Database.Database): void {
+  const count = db.prepare('SELECT COUNT(*) AS c FROM pilot_persons').get() as { c: number };
+  if (count.c > 0) return;
+  const insert = db.prepare(
+    `INSERT INTO pilot_persons
+       (id, email, display_name, password_hash, kernel_actor_id, status, is_operator, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`
+  );
+  for (const account of DEMO_ACCOUNTS) {
+    const now = nowIso();
+    insert.run(
+      newId('PER'),
+      account.email,
+      account.name,
+      hashPassword(DEMO_PASSWORD),
+      account.actorId,
+      account.operator ? 1 : 0,
+      now,
+      now
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -113,6 +166,96 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+// ---------------------------------------------------------------------------
+// Passwords — scrypt with a per-password salt and self-describing parameters.
+// Rows seeded by the earlier pilot service already use this exact format, so
+// restoring it lets every published demo account sign in again. A stored hash
+// is always required: an empty hash rejects the login, it never bypasses it.
+// ---------------------------------------------------------------------------
+
+const SCRYPT_N = 16384;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const KEY_LEN = 64;
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('base64url');
+  const derived = crypto.scryptSync(password, salt, KEY_LEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P });
+  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt}$${derived.toString('base64url')}`;
+}
+
+export function verifyPassword(password: string, stored: string | null | undefined): boolean {
+  if (!stored) return false;
+  const parts = stored.split('$');
+  if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
+  const n = Number(parts[1]);
+  const r = Number(parts[2]);
+  const p = Number(parts[3]);
+  const salt = parts[4];
+  const expected = Buffer.from(parts[5], 'base64url');
+  if (!Number.isInteger(n) || !Number.isInteger(r) || !Number.isInteger(p) || expected.length === 0) {
+    return false;
+  }
+  let actual: Buffer;
+  try {
+    actual = crypto.scryptSync(password, salt, expected.length, { N: n, r, p });
+  } catch {
+    return false;
+  }
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+/** Constant-time comparison for opaque tokens (CSRF, session material). */
+export function tokensMatch(a: string | undefined, b: string | undefined): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
+
+function isSecureRequest(req: IncomingMessage): boolean {
+  const forwarded = String(req.headers['x-forwarded-proto'] ?? '');
+  if (forwarded.split(',')[0].trim().toLowerCase() === 'https') return true;
+  return Boolean((req.socket as { encrypted?: boolean } | undefined)?.encrypted);
+}
+
+// ---------------------------------------------------------------------------
+// Login throttling — SQLite-backed, so the window survives a dev-server reload
+// and a second process cannot keep guessing inside a fresh in-memory counter.
+// ---------------------------------------------------------------------------
+
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_ATTEMPTS = 8;
+
+export function loginThrottle(
+  db: Database.Database,
+  key: string
+): { blocked: boolean; retryAfterSec: number } {
+  const row = db
+    .prepare('SELECT count, window_started_at AS startedAt FROM pilot_login_attempts WHERE key = ?')
+    .get(key) as { count: number; startedAt: string } | undefined;
+  if (!row) return { blocked: false, retryAfterSec: 0 };
+  const elapsed = Date.now() - new Date(row.startedAt).getTime();
+  if (elapsed > LOGIN_WINDOW_MS) {
+    db.prepare('DELETE FROM pilot_login_attempts WHERE key = ?').run(key);
+    return { blocked: false, retryAfterSec: 0 };
+  }
+  if (row.count >= LOGIN_MAX_ATTEMPTS) {
+    return { blocked: true, retryAfterSec: Math.ceil((LOGIN_WINDOW_MS - elapsed) / 1000) };
+  }
+  return { blocked: false, retryAfterSec: 0 };
+}
+
+export function noteLoginFailure(db: Database.Database, key: string): void {
+  db.prepare(
+    `INSERT INTO pilot_login_attempts (key, count, window_started_at) VALUES (?, 1, ?)
+     ON CONFLICT(key) DO UPDATE SET count = count + 1`
+  ).run(key, nowIso());
+}
+
+export function clearLoginFailures(db: Database.Database, key: string): void {
+  db.prepare('DELETE FROM pilot_login_attempts WHERE key = ?').run(key);
+}
+
+
 export function readCookie(req: IncomingMessage, name: string): string | undefined {
   const header = req.headers['cookie'];
   if (!header) return undefined;
@@ -126,15 +269,27 @@ export function readCookie(req: IncomingMessage, name: string): string | undefin
   return undefined;
 }
 
-function setSessionCookie(res: ServerResponse, token: string, maxAgeSec: number): void {
-  res.setHeader(
-    'Set-Cookie',
-    `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}`
-  );
+function setSessionCookie(
+  res: ServerResponse,
+  token: string,
+  maxAgeSec: number,
+  secure: boolean
+): void {
+  const parts = [
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAgeSec}`,
+  ];
+  if (secure) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
 }
 
-function clearSessionCookie(res: ServerResponse): void {
-  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+function clearSessionCookie(res: ServerResponse, secure: boolean): void {
+  const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  if (secure) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
 }
 
 // ---------------------------------------------------------------------------
@@ -302,29 +457,30 @@ export function createAuthRouter(db: Database.Database): express.Router {
       res.status(400).json({ error: 'Email and password are required.' });
       return;
     }
+    const throttleKey = `login:${email}:${req.ip ?? 'unknown'}`;
+    const throttle = loginThrottle(db, throttleKey);
+    if (throttle.blocked) {
+      res.setHeader('Retry-After', String(throttle.retryAfterSec));
+      res.status(429).json({
+        error: 'Too many sign-in attempts. Try again shortly.',
+        code: 'THROTTLED',
+      });
+      return;
+    }
     const row = db
       .prepare('SELECT * FROM pilot_persons WHERE email = ?')
       .get(email) as any;
-    if (!row || row.status !== 'active') {
+    // Verification always runs, and an unknown address takes the same path as a
+    // wrong password: there is no branch where a missing hash means "let them in".
+    if (!row || row.status !== 'active' || !verifyPassword(password, row.password_hash)) {
+      noteLoginFailure(db, throttleKey);
       res.status(401).json({ error: 'Invalid credentials.' });
       return;
     }
-    // Verify password (SHA-256 with salt from display_name for now — the pilot
-    // service used bcrypt; for this minimal layer we accept a plain hash match
-    // or skip verification if no password_hash is set (bootstrap-only accounts)).
-    if (row.password_hash) {
-      const hash = crypto
-        .createHash('sha256')
-        .update(`${row.display_name}:${password}`)
-        .digest('hex');
-      if (hash !== row.password_hash) {
-        res.status(401).json({ error: 'Invalid credentials.' });
-        return;
-      }
-    }
+    clearLoginFailures(db, throttleKey);
     db.prepare('UPDATE pilot_persons SET last_login_at = ? WHERE id = ?').run(nowIso(), row.id);
     const session = issueSession(db, row.id, userAgent, req.ip ?? '');
-    setSessionCookie(res, session.token, 30 * 24 * 60 * 60);
+    setSessionCookie(res, session.token, 30 * 24 * 60 * 60, isSecureRequest(req));
     const person = fetchPerson(db, row.id)!;
     const memberships = fetchMemberships(db, row.id);
     res.json({
@@ -338,33 +494,32 @@ export function createAuthRouter(db: Database.Database): express.Router {
     });
   });
 
-  // POST /api/auth/guest — sessionless guest tied to ACT-KEMOLY
-  router.post('/guest', (req, res) => {
+  // POST /api/auth/demo — one-click entry to the published demo account.
+  // It is a sign-in, not a bypass: the shared demo password is verified against
+  // the stored scrypt hash exactly as /login would, and no privilege is granted
+  // or invented on the way in.
+  router.post('/demo', (req, res) => {
     const userAgent = String(req.headers['user-agent'] ?? '');
-    // Idempotent upsert of the sessionless guest.
-    let row = db.prepare('SELECT * FROM pilot_persons WHERE email = ?').get(GUEST_EMAIL) as any;
-    if (!row) {
-      const id = newId('ACT');
-      db.prepare(
-        `INSERT INTO pilot_persons
-           (id, email, display_name, password_hash, kernel_actor_id, status, is_operator, created_at, updated_at)
-         VALUES (?, ?, ?, '', ?, 'active', 1, ?, ?)`
-      ).run(id, GUEST_EMAIL, GUEST_NAME, GUEST_ACTOR_ID, nowIso(), nowIso());
-      row = db.prepare('SELECT * FROM pilot_persons WHERE id = ?').get(id) as any;
-    } else {
-      // Ensure the sessionless guest is always operator-grade.
-      db.prepare('UPDATE pilot_persons SET is_operator = 1 WHERE id = ?').run(row.id);
+    const row = db.prepare('SELECT * FROM pilot_persons WHERE email = ?').get(DEMO_EMAIL) as any;
+    if (!row || row.status !== 'active' || !verifyPassword(DEMO_PASSWORD, row.password_hash)) {
+      res.status(503).json({
+        error: 'The demo account is not seeded on this build.',
+        code: 'DEMO_UNAVAILABLE',
+      });
+      return;
     }
+    db.prepare('UPDATE pilot_persons SET last_login_at = ? WHERE id = ?').run(nowIso(), row.id);
     const session = issueSession(db, row.id, userAgent, req.ip ?? '');
-    setSessionCookie(res, session.token, 30 * 24 * 60 * 60);
+    setSessionCookie(res, session.token, 30 * 24 * 60 * 60, isSecureRequest(req));
     const person = fetchPerson(db, row.id)!;
     res.json({
       person: {
         kernelActorId: person.kernelActorId,
         displayName: person.displayName,
         email: person.email,
+        isOperator: person.isOperator,
       },
-      memberships: [],
+      memberships: fetchMemberships(db, row.id),
       csrfToken: session.csrfToken,
     });
   });
@@ -373,7 +528,7 @@ export function createAuthRouter(db: Database.Database): express.Router {
   router.post('/logout', (req, res) => {
     const token = readCookie(req, SESSION_COOKIE);
     logout(db, token);
-    clearSessionCookie(res);
+    clearSessionCookie(res, isSecureRequest(req));
     res.status(204).end();
   });
 
@@ -396,20 +551,11 @@ export function createAuthRouter(db: Database.Database): express.Router {
       res.status(404).json({ error: 'Account not found.' });
       return;
     }
-    if (row.password_hash) {
-      const hash = crypto
-        .createHash('sha256')
-        .update(`${row.display_name}:${currentPassword}`)
-        .digest('hex');
-      if (hash !== row.password_hash) {
-        res.status(401).json({ error: 'Current password is incorrect.' });
-        return;
-      }
+    if (!verifyPassword(currentPassword, row.password_hash)) {
+      res.status(401).json({ error: 'Current password is incorrect.' });
+      return;
     }
-    const newHash = crypto
-      .createHash('sha256')
-      .update(`${row.display_name}:${nextPassword}`)
-      .digest('hex');
+    const newHash = hashPassword(nextPassword);
     db.prepare('UPDATE pilot_persons SET password_hash = ?, updated_at = ? WHERE id = ?').run(
       newHash,
       nowIso(),

@@ -14,6 +14,12 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     allowedHosts: true,
+    watch: {
+      // Atomic-save editors on Windows stage the new file in a sibling temp
+      // directory. Watching that directory throws EBUSY and kills the watcher,
+      // so the dev server dies mid-edit; ignore the staging paths.
+      ignored: ['**/*.tmpdir/**', '**/.*.tmpdir/**'],
+    },
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:3000',

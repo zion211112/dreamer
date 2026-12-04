@@ -1,0 +1,219 @@
+import type Database from 'better-sqlite3';
+import { getBootstrap } from './engine.js';
+import type { TodayItem, TodayPayload, TodaySeverity } from '../shared/types.js';
+
+const DAY_MS = 86_400_000;
+
+function rank(severity: TodaySeverity): number {
+  if (severity === 'critical') return 0;
+  if (severity === 'attention') return 1;
+  return 2;
+}
+
+function daysBetween(from: Date, to: Date): number {
+  return Math.round((to.getTime() - from.getTime()) / DAY_MS);
+}
+
+/**
+ * Today is the only surface that decides what needs a person next. It is
+ * computed here rather than in the browser for one reason: the attention set
+ * must be derived at the session actor's visibility scope, with the same
+ * redaction rules the rest of the kernel applies. Anything the actor cannot
+ * read must never appear in their queue, not even as a count of one.
+ */
+export function getToday(
+  db: Database.Database,
+  actorId: string,
+  now: Date = new Date()
+): TodayPayload {
+  const boot = getBootstrap(db, actorId);
+  const actor = boot.currentActor;
+  const institution = boot.currentInstitution;
+  const institutions = new Map(boot.institutions.map((i) => [i.id, i]));
+  const undertakings = new Map(boot.undertakings.map((u) => [u.id, u]));
+  const items: TodayItem[] = [];
+
+  // ---- Assurance: contested accounts first, then work waiting on a reviewer.
+  for (const claim of boot.claims) {
+    const undertaking = undertakings.get(claim.undertakingId);
+    const mine = claim.submittedBy === actor.id;
+    const contested =
+      claim.assuranceState === 'contested' ||
+      claim.assuranceState === 'rejected' ||
+      claim.assuranceState === 'revoked' ||
+      claim.reviewDisposition === 'challenged';
+
+    if (contested) {
+      items.push({
+        id: `claim-contested:${claim.id}`,
+        kind: 'claim_contested',
+        severity: 'critical',
+        title: claim.title,
+        detail:
+          claim.reviewNotes ??
+          claim.assertionText,
+        meta: `${claim.code} · ${undertaking?.code ?? claim.undertakingId}`,
+        undertakingId: claim.undertakingId,
+        undertakingCode: undertaking?.code ?? null,
+        entityId: claim.id,
+        actionLabel: mine ? 'Open your evidence' : 'Adjudicate account',
+      });
+      continue;
+    }
+
+    if (claim.reviewDisposition === 'pending' && !mine) {
+      items.push({
+        id: `claim-review:${claim.id}`,
+        kind: 'claim_pending_review',
+        severity: 'attention',
+        title: claim.title,
+        detail: claim.assertionText,
+        meta: `${claim.code} · ${undertaking?.code ?? claim.undertakingId} · awaiting verification`,
+        undertakingId: claim.undertakingId,
+        undertakingCode: undertaking?.code ?? null,
+        entityId: claim.id,
+        actionLabel: 'Review evidence',
+      });
+    }
+  }
+
+  // ---- Commitments: an obligation that has slipped is the most expensive kind
+  // of silence in this system, so it outranks ordinary queued work.
+  for (const commitment of boot.commitments) {
+    if (commitment.obligationState === 'fulfilled' || commitment.obligationState === 'breached') {
+      continue;
+    }
+    const undertaking = undertakings.get(commitment.undertakingId);
+    const due = new Date(commitment.dueDate);
+    if (Number.isNaN(due.getTime())) continue;
+    const days = daysBetween(now, due);
+    const promisor = institutions.get(commitment.promisorInstitutionId)?.code ?? commitment.promisorInstitutionId;
+    const promisee = institutions.get(commitment.promiseeInstitutionId)?.code ?? commitment.promiseeInstitutionId;
+
+    if (days < 0) {
+      items.push({
+        id: `commitment-overdue:${commitment.id}`,
+        kind: 'commitment_overdue',
+        severity: 'critical',
+        title: commitment.title,
+        detail: `Due ${commitment.dueDate}, ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} ago and still bound. ${commitment.deliverableSummary}`,
+        meta: `${commitment.code} · ${promisor} → ${promisee}`,
+        undertakingId: commitment.undertakingId,
+        undertakingCode: undertaking?.code ?? null,
+        entityId: commitment.id,
+        actionLabel: 'Resolve obligation',
+      });
+    } else if (days <= 14) {
+      items.push({
+        id: `commitment-due:${commitment.id}`,
+        kind: 'commitment_due',
+        severity: 'attention',
+        title: commitment.title,
+        detail: `Due ${commitment.dueDate} — ${days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}. ${commitment.deliverableSummary}`,
+        meta: `${commitment.code} · ${promisor} → ${promisee}`,
+        undertakingId: commitment.undertakingId,
+        undertakingCode: undertaking?.code ?? null,
+        entityId: commitment.id,
+        actionLabel: 'Confirm progress',
+      });
+    }
+  }
+
+  // ---- Resource collisions: the same capacity promised twice.
+  for (const encumbrance of boot.encumbrances) {
+    if (encumbrance.status !== 'conflict') continue;
+    const undertaking = undertakings.get(encumbrance.undertakingId);
+    const resource = boot.resources.find((r) => r.id === encumbrance.resourceId);
+    items.push({
+      id: `encumbrance:${encumbrance.id}`,
+      kind: 'encumbrance_conflict',
+      severity: 'attention',
+      title: resource ? `${resource.name} is committed twice` : 'Resource committed twice',
+      detail:
+        encumbrance.notes ??
+        `Reserved ${encumbrance.qty} units from ${encumbrance.startDate} to ${encumbrance.endDate}.`,
+      meta: `${encumbrance.id} · ${undertaking?.code ?? encumbrance.undertakingId} · ${encumbrance.reservedBy}`,
+      undertakingId: encumbrance.undertakingId,
+      undertakingCode: undertaking?.code ?? null,
+      entityId: encumbrance.id,
+      actionLabel: 'Resolve collision',
+    });
+  }
+
+  // ---- Field sync conflicts still open.
+  for (const activity of boot.activities) {
+    if (!activity.syncConflict || activity.syncConflict.resolved) continue;
+    const undertaking = undertakings.get(activity.undertakingId);
+    items.push({
+      id: `sync:${activity.syncConflict.conflictId}`,
+      kind: 'sync_conflict',
+      severity: 'critical',
+      title: activity.syncConflict.field,
+      detail: `Field device reported “${activity.syncConflict.fieldValue}”; server holds “${activity.syncConflict.serverValue}”.`,
+      meta: `${activity.code} · ${undertaking?.code ?? activity.undertakingId} · ${activity.syncConflict.deviceId}`,
+      undertakingId: activity.undertakingId,
+      undertakingCode: undertaking?.code ?? null,
+      entityId: activity.id,
+      actionLabel: 'Reconcile record',
+    });
+  }
+
+  // ---- Outbound events that never left the building.
+  const undelivered = boot.outbox.filter((o) => o.deliveryStatus !== 'delivered');
+  if (undelivered.length > 0) {
+    items.push({
+      id: 'outbox:undelivered',
+      kind: 'outbox_pending',
+      severity: 'attention',
+      title: `${undelivered.length} outbound event${undelivered.length === 1 ? '' : 's'} not yet delivered`,
+      detail: undelivered
+        .slice(0, 3)
+        .map((o) => `${o.eventType} → ${o.targetSystem}`)
+        .join('; '),
+      meta: 'Connect · dispatch outbox',
+      undertakingId: null,
+      undertakingCode: null,
+      entityId: null,
+      actionLabel: 'Open outbox',
+    });
+  }
+
+  // ---- Honest scope note: withheld is stated, never hidden.
+  if (boot.sovereigntyStats.redactedPrivateCount > 0) {
+    items.push({
+      id: 'scope:redacted',
+      kind: 'scope_notice',
+      severity: 'info',
+      title: `${boot.sovereigntyStats.redactedPrivateCount} private record${boot.sovereigntyStats.redactedPrivateCount === 1 ? '' : 's'} withheld`,
+      detail:
+        'Institutional-private and bilateral material stays outside your scope. The count is disclosed so the absence of a record is never mistaken for its absence in reality.',
+      meta: boot.sovereigntyStats.activeScopeLabel,
+      undertakingId: null,
+      undertakingCode: null,
+      entityId: null,
+      actionLabel: 'Understand scope',
+    });
+  }
+
+  items.sort((a, b) => rank(a.severity) - rank(b.severity) || a.title.localeCompare(b.title));
+
+  const counts = {
+    critical: items.filter((i) => i.severity === 'critical').length,
+    attention: items.filter((i) => i.severity === 'attention').length,
+    info: items.filter((i) => i.severity === 'info').length,
+  };
+
+  return {
+    generatedAt: now.toISOString(),
+    actorId: actor.id,
+    actorName: actor.name,
+    institutionName: institution.name,
+    counts,
+    items,
+    scope: {
+      visibleUndertakings: boot.undertakings.length,
+      totalUndertakings: boot.sovereigntyStats.totalNetworkUndertakings,
+      redactedPrivate: boot.sovereigntyStats.redactedPrivateCount,
+    },
+  };
+}

@@ -1,0 +1,353 @@
+import { useState } from 'react';
+import type {
+  Actor,
+  CommandGate,
+  Commitment,
+  Claim,
+  UndertakingDossier,
+} from '../../shared/types';
+import { ArrowRight, ChevronRight, Clock, ShieldCheck } from '../components/icons';
+import {
+  Chip,
+  Empty,
+  ErrorNote,
+  Loading,
+  money,
+  shortDate,
+  distanceTo,
+  Tabs,
+} from './ui';
+
+type Strata = 'commitments' | 'claims' | 'work' | 'evidence' | 'authority' | 'ledger';
+
+/**
+ * The undertaking dossier reads like a case file: what was authorised, who
+ * promised what, what was claimed, what can be checked, and who may act next.
+ */
+
+function Gate({ gate }: { gate: CommandGate }) {
+  return (
+    <div className="op-entry" data-allowed={gate.allowed ? 'true' : 'false'}>
+      <span className="op-entry-label">{gate.allowed ? 'Available' : 'Blocked'}</span>
+      <div className="op-entry-body">
+        <p className="op-entry-title">
+          {gate.label}
+          {gate.sodStatus === 'blocked_conflict' ? ' · separation of duties' : ''}
+        </p>
+        <p className="op-entry-text">
+          {gate.allowed ? gate.consequence : gate.reasonIfBlocked ?? 'Not available to you.'}
+        </p>
+        <p className="op-entry-meta">
+          Requires {gate.requiredAuthority}
+          {gate.targetId ? ' · ' + gate.targetId : ''}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ClaimEntry({ claim, actor }: { claim: Claim; actor: Actor }) {
+  const own = claim.submittedBy === actor.id || claim.institutionId === actor.institutionId;
+  return (
+    <div className="op-entry">
+      <span className="op-entry-label">{claim.code}</span>
+      <div className="op-entry-body">
+        <p className="op-entry-title">{claim.title}</p>
+        <p className="op-entry-text">{claim.assertionText}</p>
+        <div className="op-entry-chips">
+          <Chip state={claim.assuranceState} />
+          <Chip label={claim.claimType.replace(/_/g, ' ')} tone="neutral" />
+          <Chip label={claim.reviewDisposition.replace(/_/g, ' ')} tone="neutral" />
+          {own ? <Chip label="your institution" tone="federated" /> : null}
+        </div>
+        {claim.evidenceArtifacts.length > 0 ? (
+          <ul className="op-artifacts">
+            {claim.evidenceArtifacts.map((artifact) => (
+              <li key={artifact.id}>
+                <span className="op-mono">{artifact.kind.replace(/_/g, ' ')}</span>
+                <span>{artifact.label}</span>
+                <span className="op-mono op-hash">{artifact.sha256.slice(0, 12)}</span>
+                {artifact.challenged ? <Chip label="challenged" tone="breach" /> : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="op-entry-meta">No artifacts attached. A claim without evidence does not settle.</p>
+        )}
+        {claim.reviewNotes ? <p className="op-entry-meta">Review: {claim.reviewNotes}</p> : null}
+        <p className="op-entry-meta">
+          Observed {shortDate(claim.observedAt)} · recorded {shortDate(claim.recordedAt)} ·{' '}
+          <span className="op-hash">payload {claim.payloadHash.slice(0, 16)}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function UndertakingDetail({
+  dossier,
+  loading,
+  error,
+  onBack,
+  onRetry,
+  actor,
+}: {
+  dossier: UndertakingDossier | null;
+  loading: boolean;
+  error: string | null;
+  onBack: () => void;
+  onRetry: () => void;
+  actor: Actor;
+}) {
+  const [strata, setStrata] = useState<Strata>('commitments');
+  const undertaking = dossier?.undertaking ?? null;
+
+  return (
+    <div className="op">
+      <button className="op-back" type="button" onClick={onBack}>
+        <ChevronRight size={11} style={{ transform: 'rotate(180deg)' }} aria-hidden="true" />
+        My work
+      </button>
+
+      {loading && !dossier ? <Loading rows={6} /> : null}
+      {error ? <ErrorNote message={error} onRetry={onRetry} /> : null}
+
+      {undertaking && dossier ? (
+        <>
+          <header className="op-detail-head">
+            <p className="op-eyebrow">
+              <span>{undertaking.code}</span>
+              <span className="op-eyebrow-sep" aria-hidden="true">/</span>
+              <span>{undertaking.currentStage.replace(/_/g, ' ')}</span>
+            </p>
+            <h1 className="op-detail-title">{undertaking.title}</h1>
+            <p className="op-detail-purpose">{undertaking.purpose}</p>
+            <div className="op-und-chips">
+              <Chip state={undertaking.lifecycleState} />
+              <Chip state={undertaking.obligationState} />
+              <Chip state={undertaking.executionState} />
+              <Chip state={undertaking.assuranceState} />
+              {dossier.redactedCount > 0 ? (
+                <Chip
+                  label={dossier.redactedCount + (dossier.redactedCount === 1 ? ' record withheld' : ' records withheld')}
+                  tone="neutral"
+                />
+              ) : null}
+            </div>
+          </header>
+
+          <dl className="op-facts">
+            <div className="op-fact">
+              <dt>Lead</dt>
+              <dd>{undertaking.leadInstitutionId}</dd>
+            </div>
+            <div className="op-fact">
+              <dt>Accountable</dt>
+              <dd>{dossier.undertaking.accountableActorId}</dd>
+            </div>
+            <div className="op-fact">
+              <dt>Envelope</dt>
+              <dd>{money(undertaking.budgetEnvelopeKes, undertaking.budgetRedacted)}</dd>
+            </div>
+            <div className="op-fact">
+              <dt>ERP reference</dt>
+              <dd>{undertaking.externalErpRef ?? 'Not linked'}</dd>
+            </div>
+          </dl>
+
+          <blockquote className="op-quote" style={{ marginTop: 22 }}>
+            {undertaking.mandateText}
+          </blockquote>
+
+          {undertaking.acceptanceCriteria.length > 0 ? (
+            <ul className="op-criteria">
+              {undertaking.acceptanceCriteria.map((criterion) => (
+                <li key={criterion.id} data-met={criterion.satisfied ? 'true' : 'false'}>
+                  <span className="op-criteria-mark" aria-hidden="true">{criterion.satisfied ? '✓' : '·'}</span>
+                  <span>
+                    {criterion.label}
+                    {criterion.standardRef ? <span className="op-meta"> {criterion.standardRef}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          <Tabs
+            label="Undertaking strata"
+            value={strata}
+            onChange={setStrata}
+            tabs={[
+              { value: 'commitments', label: 'Commitments', count: dossier.commitments.length },
+              { value: 'claims', label: 'Claims', count: dossier.claims.length },
+              { value: 'work', label: 'Work log', count: dossier.activities.length },
+              {
+                value: 'evidence',
+                label: 'Evidence',
+                count: dossier.claims.reduce((total, claim) => total + claim.evidenceArtifacts.length, 0),
+              },
+              { value: 'authority', label: 'Authority', count: dossier.availableCommands.length },
+              { value: 'ledger', label: 'Ledger', count: dossier.provenance.length },
+            ]}
+          />
+
+          {strata === 'commitments' ? (
+            dossier.commitments.length === 0 ? (
+              <Empty title="No commitments bound yet." hint="An undertaking without a promise is only an intention." />
+            ) : (
+              <div className="op-entries">
+                {dossier.commitments.map((commitment: Commitment) => (
+                  <div className="op-entry" key={commitment.id}>
+                    <span className="op-entry-label">{commitment.code}</span>
+                    <div className="op-entry-body">
+                      <p className="op-entry-title">{commitment.title}</p>
+                      <p className="op-entry-text">{commitment.deliverableSummary}</p>
+                      <div className="op-entry-chips">
+                        <Chip state={commitment.obligationState} />
+                        <Chip label={money(commitment.amountKes)} tone="neutral" />
+                      </div>
+                      <p className="op-entry-meta">
+                        {commitment.promisorInstitutionId} → {commitment.promiseeInstitutionId} · due{' '}
+                        {shortDate(commitment.dueDate)} ({distanceTo(commitment.dueDate)})
+                      </p>
+                      {commitment.terms.length > 0 ? (
+                        <ul className="op-terms">
+                          {commitment.terms.map((term) => (
+                            <li key={term}>{term}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : null}
+
+          {strata === 'claims' ? (
+            dossier.claims.length === 0 ? (
+              <Empty title="Nothing has been claimed here." hint="The work is still in progress, or nobody has asserted completion." />
+            ) : (
+              <div className="op-entries">
+                {dossier.claims.map((claim) => (
+                  <ClaimEntry claim={claim} actor={actor} key={claim.id} />
+                ))}
+              </div>
+            )
+          ) : null}
+
+          {strata === 'work' ? (
+            dossier.activities.length === 0 ? (
+              <Empty title="No field activity recorded." hint="Field logs, inspections and handovers appear here as they are synced." />
+            ) : (
+              <div className="op-entries">
+                {dossier.activities.map((activity) => (
+                  <div className="op-entry" key={activity.id}>
+                    <span className="op-entry-label">{activity.code}</span>
+                    <div className="op-entry-body">
+                      <p className="op-entry-title">{activity.workPackageTitle}</p>
+                      <p className="op-entry-text">{activity.summary}</p>
+                      <div className="op-entry-chips">
+                        <Chip state={activity.executionState} />
+                        <Chip label={activity.activityType.replace(/_/g, ' ')} tone="neutral" />
+                        {activity.syncConflict && !activity.syncConflict.resolved ? (
+                          <Chip label="sync conflict" tone="contested" />
+                        ) : null}
+                      </div>
+                      <p className="op-entry-meta">
+                        <Clock size={10} aria-hidden="true" /> {shortDate(activity.observedAt)} ·{' '}
+                        {activity.locationCoords || 'location not recorded'}
+                        {activity.attachments.length > 0
+                          ? ' · ' + activity.attachments.length + ' attachments'
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : null}
+
+          {strata === 'evidence' ? (
+            <div className="op-entries">
+              {dossier.claims.flatMap((claim) =>
+                claim.evidenceArtifacts.map((artifact) => (
+                  <div className="op-entry" key={artifact.id}>
+                    <span className="op-entry-label">{artifact.kind.replace(/_/g, ' ')}</span>
+                    <div className="op-entry-body">
+                      <p className="op-entry-title">{artifact.label}</p>
+                      {artifact.summary && artifact.summary !== artifact.label ? (
+                        <p className="op-entry-text">{artifact.summary}</p>
+                      ) : null}
+                      <p className="op-entry-meta op-hash" title={artifact.sha256}>
+                        sha256 {artifact.sha256.slice(0, 16)}…
+                      </p>
+                      <div className="op-entry-chips">
+                        <Chip label={claim.code} tone="neutral" />
+                        <Chip state={claim.assuranceState} />
+                        {artifact.challenged ? <Chip label="challenged" tone="breach" /> : null}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+              {dossier.claims.every((claim) => claim.evidenceArtifacts.length === 0) ? (
+                <Empty title="No evidence attached to any claim." hint="That is not a bug in the view: it means nothing here can settle yet." />
+              ) : null}
+            </div>
+          ) : null}
+
+          {strata === 'authority' ? (
+            <>
+              <div className="op-entries">
+                {dossier.availableCommands.map((gate) => (
+                  <Gate gate={gate} key={gate.command + (gate.targetId ?? '')} />
+                ))}
+              </div>
+              {dossier.availableCommands.length === 0 ? (
+                <Empty
+                  title="Nothing for you to sign here."
+                  hint="Authority is recorded per actor, not per role title. When the stage turns, the gates you hold appear here."
+                />
+              ) : null}
+              <p className="op-note">
+                <ShieldCheck size={12} aria-hidden="true" /> Blocked gates are shown on purpose. A
+                workspace that hides what you cannot do invites people to look for a way around it.
+              </p>
+            </>
+          ) : null}
+
+          {strata === 'ledger' ? (
+            <div className="op-entries">
+              {dossier.provenance.map((entry) => (
+                <div className="op-entry" key={entry.id}>
+                  <span className="op-entry-label">
+                    {String(entry.seq).padStart(4, '0')} · {shortDate(entry.createdAt)}
+                  </span>
+                  <div className="op-entry-body">
+                    <p className="op-entry-title">{entry.rationale}</p>
+                    <p className="op-entry-meta op-hash">
+                      {entry.commandName} · {entry.actorId} · {entry.entryHash.slice(0, 16)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+              {dossier.provenance.length === 0 ? (
+                <Empty title="No entries yet." hint="Every governed action appends here, in sequence." />
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+export function DossierLink({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button className="op-btn" data-variant="quiet" type="button" onClick={onClick}>
+      {label}
+      <ArrowRight size={12} aria-hidden="true" />
+    </button>
+  );
+}

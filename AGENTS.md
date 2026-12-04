@@ -42,6 +42,8 @@ older client trees must be assessed from the actual routes/scripts before being 
 - `npm test` — workspace Vitest suite
 - `npm run build:api` — TypeScript API check
 - `npm run test:server` — SQLite prototype kernel contracts
+- `npm run test:e2e` — Playwright smoke of the landing door, the demo sign-in, and the four
+  task surfaces; it boots its own servers against a throwaway database
 
 Check root `package.json` and `apps/workspace/package.json` for current scripts. The root
 `npm run test:server` executes the kernel contract suite; do not call prototype SQLite tests evidence
@@ -122,12 +124,14 @@ if the reasoning stops holding.
 
 ## Auth
 
-Better Auth provides the current prototype sign-in/session path; PostgreSQL/Drizzle are the
-canonical infrastructure decision (B12). Do not present localStorage or legacy Supabase behavior as
-a real fallback. Database-backed registration/session behavior, two-account tenant isolation,
-recovery, email delivery, backups, and production operations are not yet verified. Platform and
-actor role/type vocabulary is governed by the identity contract and current code; do not assume a
-client role or actor label confers authority.
+The current prototype sign-in is the SQLite identity layer in `apps/workspace/server/auth.ts`:
+scrypt password hashes, hashed session tokens in an HttpOnly SameSite=Lax cookie, per-session CSRF,
+and a SQLite sign-in throttle (ADR B20). Better Auth + PostgreSQL/Drizzle remain the production
+target (B12). Do not present localStorage, a client-supplied actor id, or a legacy Supabase path as
+authorization. Registration, two-account tenant isolation, recovery, email delivery, backups, and
+production operations are not yet verified. Platform and actor role/type vocabulary is governed by
+the identity contract and current code; do not assume a client role or actor label confers
+authority.
 
 No universal reputation score (charter A8). No blockchain prerequisite for participation (charter A8).
 
@@ -139,8 +143,8 @@ No universal reputation score (charter A8). No blockchain prerequisite for parti
 
 ## Build & test
 
-Before shipping, run `npm run build` and `npm test` from the repository root (or whatever
-`package.json` scripts name them today). This is a check to run before you call something done —
+Before shipping, run `npm run build`, `npm run build:api`, `npm test`, `npm run test:server` and
+`npm run test:e2e` from the repository root (or whatever `package.json` scripts name them today). This is a check to run before you call something done —
 not a gate that blocks every edit.
 
 ## Agent workforce
