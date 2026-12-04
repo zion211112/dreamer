@@ -91,4 +91,19 @@ test.describe('operator workspace', () => {
     await expect(page.getByText('Your session ended. Sign in again.')).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.au-form')).toBeVisible();
   });
+
+  test('closes the account panel from its trigger and from Escape', async ({ page }) => {
+    await enterWorkspace(page);
+    const trigger = page.getByRole('button', { name: 'Account and settings' });
+    await trigger.click();
+    await expect(page.locator('.profile-panel')).toBeVisible();
+    // Focus lands inside the panel, not on the canvas behind it.
+    await expect(page.getByRole('tab', { name: 'Account' })).toBeFocused();
+    await trigger.click();
+    await expect(page.locator('.profile-panel')).toHaveCount(0);
+    await trigger.click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.profile-panel')).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
 });

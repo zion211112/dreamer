@@ -32,17 +32,15 @@ export function ProfilePanel({
 }: ProfilePanelProps) {
   const [tab, setTab] = useState<Tab>('account');
   const panelRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
 
-  // Close on outside click
+  // Close on outside click. The rail trigger is ignored here because it toggles
+  // the panel itself: closing on mousedown and letting the click reopen it
+  // would make the avatar impossible to close the panel with.
   useEffect(() => {
     function handler(e: MouseEvent) {
-      if (
-        panelRef.current &&
-        !panelRef.current.contains(e.target as Node) &&
-        triggerRef.current &&
-        !triggerRef.current.contains(e.target as Node)
-      ) {
+      const target = e.target as Element | null;
+      if (target?.closest?.('.profile-trigger')) return;
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
         onClose();
       }
     }
@@ -50,13 +48,38 @@ export function ProfilePanel({
     return () => document.removeEventListener('mousedown', handler);
   }, [onClose]);
 
-  // Close on Escape
+  // Move focus into the panel on open, so Tab continues through its rows
+  // instead of walking into the canvas behind it.
   useEffect(() => {
-    function handler(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
+    const selected = panelRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    selected?.focus({ preventScroll: true });
+  }, []);
+
+  // Close on Escape, and keep Tab inside the panel while it is open.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        onClose();
+        document.querySelector<HTMLElement>('.profile-trigger')?.focus();
+        return;
+      }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled])'
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
   const initials = name
