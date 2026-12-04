@@ -428,10 +428,9 @@ export function App() {
           <AptLabsMark size={24} />
         </button>
 
-        <div className="rail-modules" role="tablist" aria-orientation="vertical">
+        <nav className="rail-modules" aria-label="Workspace modules">
           <button
-            role="tab"
-            aria-selected={moduleId === 'operate'}
+            aria-current={moduleId === 'operate' ? 'page' : undefined}
             data-module="operate"
             className={`rail-module-btn ${moduleId === 'operate' ? 'active' : ''}`}
             onClick={() => {
@@ -449,8 +448,7 @@ export function App() {
 
           {advancedMode && (
             <button
-              role="tab"
-              aria-selected={moduleId === 'studio'}
+              aria-current={moduleId === 'studio' ? 'page' : undefined}
               data-module="studio"
               className={`rail-module-btn ${moduleId === 'studio' ? 'active' : ''}`}
               onClick={() => {
@@ -467,8 +465,7 @@ export function App() {
 
           {advancedMode && (
             <button
-              role="tab"
-              aria-selected={moduleId === 'connect'}
+              aria-current={moduleId === 'connect' ? 'page' : undefined}
               data-module="connect"
               className={`rail-module-btn ${moduleId === 'connect' ? 'active' : ''}`}
               onClick={() => {
@@ -482,7 +479,7 @@ export function App() {
               {pendingOutboxCount > 0 && <span className="rail-pip" />}
             </button>
           )}
-        </div>
+        </nav>
 
         <div className="rail-spacer" />
 

@@ -42,6 +42,18 @@ test.describe('operator workspace', () => {
     await expect(page.locator('.op-flash, [role="status"]').first()).toContainText('published', { timeout: 20_000 });
   });
 
+  test('dispatches a queued outbox event and appends the proof', async ({ page }) => {
+    await enterWorkspace(page);
+    await page.locator('.nav-item', { hasText: 'Records' }).first().click();
+    await page.getByRole('button', { name: 'Outbox' }).click();
+    const dispatch = page.getByRole('button', { name: 'Dispatch' }).first();
+    await expect(dispatch).toBeVisible({ timeout: 20_000 });
+    await dispatch.click();
+    await expect(page.getByText('Dispatched. Delivery is appended to the ledger.')).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Ledger' }).click();
+    await expect(page.locator('.op-ledger tbody tr').first()).toContainText('connect_dispatch_webhook');
+  });
+
   test('filters the provenance ledger', async ({ page }) => {
     await enterWorkspace(page);
     await page.locator('.nav-item', { hasText: 'Records' }).first().click();

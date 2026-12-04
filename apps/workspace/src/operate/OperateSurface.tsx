@@ -9,7 +9,8 @@ import type {
 import { api } from '../api';
 import { CommunitySurface } from './Community';
 import { MyWorkSurface } from './MyWork';
-import { RecordsSurface } from './Records';
+import type { Strata } from './Undertaking';
+import { RecordsSurface, type RecordsLens } from './Records';
 import { TodaySurface } from './Today';
 
 export type OperateModule = 'today' | 'work' | 'community' | 'records';
@@ -43,9 +44,14 @@ export function OperateSurface({
   const [todayError, setTodayError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focusStrata, setFocusStrata] = useState<Strata | undefined>(undefined);
+  const [dossierOrigin, setDossierOrigin] = useState<'today' | 'work'>('work');
   const [dossier, setDossier] = useState<UndertakingDossier | null>(null);
   const [dossierLoading, setDossierLoading] = useState(false);
   const [dossierError, setDossierError] = useState<string | null>(null);
+
+  const [recordsLens, setRecordsLens] = useState<RecordsLens | undefined>(undefined);
+  const [dispatchingId, setDispatchingId] = useState<string | null>(null);
 
   const [publishing, setPublishing] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
@@ -86,18 +92,45 @@ export function OperateSurface({
   // Another surface can ask to open a dossier by id; consume it once.
   useEffect(() => {
     if (!focusUndertakingId) return;
+    setFocusStrata(undefined);
+    setDossierOrigin('work');
     setSelectedId(focusUndertakingId);
     onFocusConsumed?.();
   }, [focusUndertakingId, onFocusConsumed]);
 
+  function strataFor(item: TodayItem): Strata | undefined {
+    if (item.kind.startsWith('claim_')) return 'claims';
+    if (item.kind.startsWith('commitment_')) return 'commitments';
+    if (item.kind === 'encumbrance_conflict') return 'commitments';
+    if (item.kind === 'scope_notice') return 'authority';
+    return undefined;
+  }
+
   function openItem(item: TodayItem) {
     if (item.kind === 'outbox_pending' || item.kind === 'sync_conflict') {
+      setRecordsLens(item.kind === 'outbox_pending' ? 'outbox' : 'ledger');
       onNavigate('records');
       return;
     }
     if (item.undertakingId) {
+      setFocusStrata(strataFor(item));
+      setDossierOrigin('today');
       setSelectedId(item.undertakingId);
       onNavigate('work');
+    }
+  }
+
+  async function dispatchOutbox(outboxId: string) {
+    setDispatchingId(outboxId);
+    try {
+      await api.executeCommand('connect_dispatch_webhook', { outboxId });
+      notify('Dispatched. Delivery is appended to the ledger.', 'ok');
+      await onRefresh();
+      await loadToday();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'The kernel refused the dispatch.', 'error');
+    } finally {
+      setDispatchingId(null);
     }
   }
 
@@ -138,11 +171,20 @@ export function OperateSurface({
       <MyWorkSurface
         data={data}
         selectedId={selectedId}
-        onSelect={setSelectedId}
-        onClear={() => {
-          setSelectedId(null);
-          setDossier(null);
+        onSelect={(id) => {
+          setFocusStrata(undefined);
+          setDossierOrigin('work');
+          setSelectedId(id);
         }}
+        onClear={() => {
+          const returningTo = dossierOrigin;
+          setDossierOrigin('work');
+          setSelectedId(null);
+          setFocusStrata(undefined);
+          setDossier(null);
+          if (returningTo === 'today') onNavigate('today');
+        }}
+        backLabel={dossierOrigin === 'today' ? 'Today' : 'My work'}
         dossier={dossier}
         dossierLoading={dossierLoading}
         dossierError={dossierError}
@@ -150,6 +192,7 @@ export function OperateSurface({
           if (selectedId) void loadDossier(selectedId);
         }}
         actor={actor}
+        initialStrata={focusStrata}
       />
     );
   }
@@ -166,5 +209,13 @@ export function OperateSurface({
     );
   }
 
-  return <RecordsSurface data={data} />;
+  return (
+    <RecordsSurface
+      data={data}
+      initialLens={recordsLens}
+      onLensConsumed={() => setRecordsLens(undefined)}
+      onDispatch={(outboxId) => void dispatchOutbox(outboxId)}
+      dispatchingId={dispatchingId}
+    />
+  );
 }

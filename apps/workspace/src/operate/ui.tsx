@@ -243,27 +243,52 @@ export function Tabs<T extends string>({
   value,
   tabs,
   onChange,
+  panelId,
 }: {
   label: string;
   value: T;
   tabs: { value: T; label: string; count?: number }[];
   onChange: (next: T) => void;
+  panelId?: string;
 }) {
+  const base = useId();
+
+  function step(delta: number) {
+    const index = tabs.findIndex((tab) => tab.value === value);
+    const next = tabs[(index + delta + tabs.length) % tabs.length];
+    if (next) onChange(next.value);
+  }
+
   return (
     <div className="op-tabs" role="tablist" aria-label={label}>
-      {tabs.map((tab) => (
-        <button
-          key={tab.value}
-          className="op-tab"
-          type="button"
-          role="tab"
-          aria-selected={tab.value === value}
-          onClick={() => onChange(tab.value)}
-        >
-          {tab.label}
-          {typeof tab.count === 'number' ? <span className="op-tab-count">{tab.count}</span> : null}
-        </button>
-      ))}
+      {tabs.map((tab) => {
+        const selected = tab.value === value;
+        return (
+          <button
+            key={tab.value}
+            id={base + '-tab-' + tab.value}
+            className="op-tab"
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={panelId}
+            tabIndex={selected ? 0 : -1}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                step(1);
+              } else if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                step(-1);
+              }
+            }}
+            onClick={() => onChange(tab.value)}
+          >
+            {tab.label}
+            {typeof tab.count === 'number' ? <span className="op-tab-count">{tab.count}</span> : null}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -310,6 +335,18 @@ export function distanceTo(iso: string, now: Date = new Date()): string {
   if (days === -1) return 'yesterday';
   if (days > 0) return 'in ' + days + ' days';
   return Math.abs(days) + ' days ago';
+}
+
+/** "Due in 13 days" / "Overdue 6 days" — a due date should not be phrased forward when it has passed. */
+export function dueLabel(iso: string, now: Date = new Date()): string {
+  const target = new Date(iso);
+  if (Number.isNaN(target.getTime())) return 'No due date';
+  const days = Math.round((target.getTime() - now.getTime()) / 86_400_000);
+  if (days === 0) return 'Due today';
+  if (days === 1) return 'Due tomorrow';
+  if (days === -1) return 'Overdue 1 day';
+  if (days > 0) return 'Due in ' + days + ' days';
+  return 'Overdue ' + Math.abs(days) + ' days';
 }
 
 export function initials(name: string): string {

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { BootstrapPayload, Claim, ProvenanceEntry } from '../../shared/types';
 import { Chip, Empty, SearchField, Segmented, Section, Stats, Surface, clockTime, shortDate } from './ui';
 
-type Lens = 'ledger' | 'claims' | 'outbox';
+export type RecordsLens = 'ledger' | 'claims' | 'outbox';
+type Lens = RecordsLens;
 
 function matches(entry: ProvenanceEntry, query: string): boolean {
   if (!query) return true;
@@ -19,9 +20,28 @@ function matches(entry: ProvenanceEntry, query: string): boolean {
  * Records is the canon: what was appended, by whom, in what order. It is the
  * only surface where the answer to "why is this like this?" is literally a list.
  */
-export function RecordsSurface({ data }: { data: BootstrapPayload }) {
-  const [lens, setLens] = useState<Lens>('ledger');
+export function RecordsSurface({
+  data,
+  initialLens,
+  onLensConsumed,
+  onDispatch,
+  dispatchingId,
+}: {
+  data: BootstrapPayload;
+  initialLens?: Lens;
+  onLensConsumed?: () => void;
+  onDispatch?: (outboxId: string) => void;
+  dispatchingId?: string | null;
+}) {
+  const [lens, setLens] = useState<Lens>(initialLens ?? 'ledger');
   const [query, setQuery] = useState('');
+  const canDispatch = data.currentActor.permissions.includes('connect_dispatch');
+
+  useEffect(() => {
+    onLensConsumed?.();
+    // The lens is a one-shot request from Today, not a binding.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const entries = data.provenance.filter((entry) => matches(entry, query));
   const claims = data.claims.filter((claim) =>
@@ -82,7 +102,7 @@ export function RecordsSurface({ data }: { data: BootstrapPayload }) {
                 <colgroup>
                   <col style={{ width: 52 }} />
                   <col style={{ width: 142 }} />
-                  <col style={{ width: 176 }} />
+                  <col style={{ width: 196 }} />
                   <col style={{ width: 124 }} />
                   <col />
                   <col style={{ width: 92 }} />
@@ -155,6 +175,14 @@ export function RecordsSurface({ data }: { data: BootstrapPayload }) {
           ) : (
             <div className="op-ledger-wrap">
               <table className="op-ledger">
+                <colgroup>
+                  <col />
+                  <col style={{ width: 132 }} />
+                  <col style={{ width: 150 }} />
+                  <col style={{ width: 124 }} />
+                  <col style={{ width: 108 }} />
+                  <col style={{ width: 104 }} />
+                </colgroup>
                 <thead>
                   <tr>
                     <th scope="col">Event</th>
@@ -162,23 +190,39 @@ export function RecordsSurface({ data }: { data: BootstrapPayload }) {
                     <th scope="col">Target</th>
                     <th scope="col">Status</th>
                     <th scope="col">Recorded</th>
+                    <th scope="col">Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {outbox.map((event) => (
-                    <tr key={event.id}>
-                      <td className="op-mono">{event.eventType}</td>
-                      <td className="op-mono">{event.aggregateId}</td>
-                      <td className="op-quiet">{event.targetSystem}</td>
-                      <td>
-                        <Chip
-                          label={event.deliveryStatus.replace(/_/g, ' ')}
-                          tone={event.deliveryStatus === 'delivered' ? 'verified' : event.deliveryStatus === 'dead_letter' ? 'breach' : 'contested'}
-                        />
-                      </td>
-                      <td className="op-quiet">{shortDate(event.createdAt)}</td>
-                    </tr>
-                  ))}
+                  {outbox.map((event) => {
+                    const delivered = event.deliveryStatus === 'delivered';
+                    return (
+                      <tr key={event.id}>
+                        <td className="op-mono">{event.eventType}</td>
+                        <td className="op-mono">{event.aggregateId}</td>
+                        <td className="op-quiet">{event.targetSystem}</td>
+                        <td>
+                          <Chip
+                            label={event.deliveryStatus.replace(/_/g, ' ')}
+                            tone={delivered ? 'verified' : event.deliveryStatus === 'dead_letter' ? 'breach' : 'contested'}
+                          />
+                        </td>
+                        <td className="op-quiet">{shortDate(event.createdAt)}</td>
+                        <td>
+                          {delivered || !onDispatch || !canDispatch ? null : (
+                            <button
+                              className="op-dispatch"
+                              type="button"
+                              disabled={dispatchingId === event.id}
+                              onClick={() => onDispatch(event.id)}
+                            >
+                              {dispatchingId === event.id ? 'Sending…' : 'Dispatch'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

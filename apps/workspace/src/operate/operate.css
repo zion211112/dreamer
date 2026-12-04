@@ -270,6 +270,23 @@
 
 .op-row:hover .op-row-action { color: var(--ink-primary); }
 
+.op-dispatch {
+  padding: 1px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.op-dispatch:hover { color: var(--ink-primary); border-bottom-color: var(--ink-primary); }
+.op-dispatch:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+.op-dispatch:disabled { opacity: 0.5; cursor: progress; }
+
 /* ---------- Standing chips ---------- */
 
 .op-chip {
@@ -577,7 +594,7 @@
 .op-ledger tr:hover td { background: var(--bg-hover); }
 .op-ledger td:last-child, .op-ledger th:last-child { padding-right: 0; }
 
-.op-ledger .op-mono { color: var(--ink-primary); }
+.op-ledger .op-mono { color: var(--ink-primary); white-space: nowrap; }
 .op-ledger .op-quiet { color: var(--ink-tertiary); }
 
 /* ---------- Controls ---------- */
@@ -892,7 +909,8 @@
 
 @media (max-width: 860px) {
   .op-head { flex-direction: column; align-items: flex-start; gap: 14px; }
-  .op-head-aside { align-items: flex-start; text-align: left; }
+  /* The aside repeats counts the page already states; on a phone it only overflows. */
+  .op-head-aside { display: none; }
   .op-title { font-size: 38px; }
   .op-row { grid-template-columns: 1fr; gap: 8px; padding-left: 4px; padding-right: 4px; }
   .op-row-action { justify-self: start; }
@@ -904,8 +922,20 @@
 @media (max-width: 620px) {
   .op-title { font-size: 32px; }
   .op-stats { flex-direction: column; }
-  .op-stat { border-left: 0; border-top: 1px solid var(--border-hairline); padding-left: 0; }
+  /* Stacked counts should read as one line each, not three centred blocks. */
+  .op-stat {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 12px;
+    border-left: 0;
+    border-top: 1px solid var(--border-hairline);
+    padding-left: 0;
+  }
   .op-stat:first-child { border-top: 0; }
+  .op-stat-value { grid-column: 1; grid-row: 1 / span 2; font-size: 26px; }
+  .op-stat-label { grid-column: 2; grid-row: 1; margin-top: 0; }
+  .op-stat-hint { grid-column: 2; grid-row: 2; margin-top: 2px; }
   .op-search { min-width: 0; width: 100%; }
   .op-toolbar { align-items: stretch; }
 }

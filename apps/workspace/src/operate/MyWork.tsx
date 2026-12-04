@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { Actor, BootstrapPayload, Undertaking, UndertakingDossier } from '../../shared/types';
 import { ChevronRight } from '../components/icons';
-import { UndertakingDetail } from './Undertaking';
-import { Chip, Empty, ErrorNote, Loading, Segmented, Surface, distanceTo, money, shortDate } from './ui';
+import { UndertakingDetail, type Strata } from './Undertaking';
+import { Chip, Empty, ErrorNote, Loading, Segmented, Surface, dueLabel, money, shortDate } from './ui';
 
 type Filter = 'all' | 'attention';
 
@@ -35,21 +35,25 @@ export function MyWorkSurface({
   selectedId,
   onSelect,
   onClear,
+  backLabel,
   dossier,
   dossierLoading,
   dossierError,
   onRetryDossier,
   actor,
+  initialStrata,
 }: {
   data: BootstrapPayload;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onClear: () => void;
+  backLabel?: string;
   dossier: UndertakingDossier | null;
   dossierLoading: boolean;
   dossierError: string | null;
   onRetryDossier: () => void;
   actor: Actor;
+  initialStrata?: Strata;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
 
@@ -60,8 +64,10 @@ export function MyWorkSurface({
         loading={dossierLoading}
         error={dossierError}
         onBack={onClear}
+        backLabel={backLabel}
         onRetry={onRetryDossier}
         actor={actor}
+        initialStrata={initialStrata}
       />
     );
   }
@@ -151,7 +157,7 @@ export function MyWorkSurface({
                   {money(undertaking.budgetEnvelopeKes, undertaking.budgetRedacted)}
                 </span>
                 <span className="op-meta">
-                  {condition.due ? 'Next due ' + distanceTo(condition.due.dueDate) : 'No open due date'}
+                  {condition.due ? dueLabel(condition.due.dueDate) : 'No open due date'}
                 </span>
                 <span className="op-meta">Updated {shortDate(undertaking.updatedAt)}</span>
                 <span className="op-row-action">

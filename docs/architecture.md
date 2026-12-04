@@ -72,7 +72,7 @@ lifecycle are separate axes rather than one status field.
 | My work | `/operate/work` | `GET /api/bootstrap` | — |
 | Dossier | `/operate/work/:id` | `GET /api/undertakings/:id` | `executeCommand` (gated per permission) |
 | Community | `/operate/community` | `GET /api/bootstrap` | `publish_knowledge_record` |
-| Records | `/operate/records` | `GET /api/bootstrap` | — |
+| Records | `/operate/records` | `GET /api/bootstrap` | `connect_dispatch_webhook` (gated by `connect_dispatch`) |
 
 Today is derived, not stored: `server/today.ts` turns the redacted bootstrap payload into
 critical, attention, and context items, so the surface inherits every visibility rule the read
@@ -102,8 +102,9 @@ client routes.
   throwaway SQLite file (anonymous refusal, CSRF, throttle, wrong password, lens scope) plus
   unit suites.
 - `npm run test:e2e` — Playwright: the landing door, the demo sign-in, Today, My work into a
-  dossier, Community's governed publish, and the Records ledger filter. It boots its own server
-  against a temporary database.
+  dossier, Community's governed publish, Records' ledger filter, and dispatching a queued outbox
+  event into a ledger entry. It boots its own server against a per-run temporary database, so a
+  run cannot inherit the previous run's writes.
 
 ## Boundaries (not verified)
 

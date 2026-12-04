@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   Actor,
   CommandGate,
@@ -18,7 +18,7 @@ import {
   Tabs,
 } from './ui';
 
-type Strata = 'commitments' | 'claims' | 'work' | 'evidence' | 'authority' | 'ledger';
+export type Strata = 'commitments' | 'claims' | 'work' | 'evidence' | 'authority' | 'ledger';
 
 /**
  * The undertaking dossier reads like a case file: what was authorised, who
@@ -89,24 +89,39 @@ export function UndertakingDetail({
   loading,
   error,
   onBack,
+  backLabel = 'My work',
   onRetry,
   actor,
+  initialStrata,
 }: {
   dossier: UndertakingDossier | null;
   loading: boolean;
   error: string | null;
   onBack: () => void;
+  backLabel?: string;
   onRetry: () => void;
   actor: Actor;
+  initialStrata?: Strata;
 }) {
-  const [strata, setStrata] = useState<Strata>('commitments');
+  const [strata, setStrata] = useState<Strata>(initialStrata ?? 'commitments');
   const undertaking = dossier?.undertaking ?? null;
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  // A reader arriving from Today should land on the stratum that needs them.
+  useEffect(() => {
+    setStrata(initialStrata ?? 'commitments');
+    if (!initialStrata || !dossier) return;
+    const timer = window.setTimeout(() => {
+      rootRef.current?.querySelector<HTMLElement>('.op-tabs')?.scrollIntoView({ block: 'start' });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [initialStrata, dossier?.undertaking.id]);
 
   return (
-    <div className="op">
+    <div className="op" ref={rootRef}>
       <button className="op-back" type="button" onClick={onBack}>
         <ChevronRight size={11} style={{ transform: 'rotate(180deg)' }} aria-hidden="true" />
-        My work
+        {backLabel}
       </button>
 
       {loading && !dossier ? <Loading rows={6} /> : null}
@@ -177,6 +192,7 @@ export function UndertakingDetail({
             label="Undertaking strata"
             value={strata}
             onChange={setStrata}
+            panelId="strata-panel"
             tabs={[
               { value: 'commitments', label: 'Commitments', count: dossier.commitments.length },
               { value: 'claims', label: 'Claims', count: dossier.claims.length },
@@ -190,6 +206,8 @@ export function UndertakingDetail({
               { value: 'ledger', label: 'Ledger', count: dossier.provenance.length },
             ]}
           />
+
+          <div id="strata-panel" role="tabpanel" aria-label="Undertaking strata">
 
           {strata === 'commitments' ? (
             dossier.commitments.length === 0 ? (
@@ -337,6 +355,7 @@ export function UndertakingDetail({
               ) : null}
             </div>
           ) : null}
+          </div>
         </>
       ) : null}
     </div>

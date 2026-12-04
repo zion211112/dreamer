@@ -11,6 +11,10 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const workspaceUrl = process.env.WORKSPACE_URL ?? 'http://127.0.0.1:5173';
 
+// A per-run database. Reusing one file meant a run inherited the previous run's
+// writes — a suite that passes because of leftover state is not a test.
+const e2eDbPath = process.env.APT_DB_PATH ?? path.join(os.tmpdir(), `apt-workspace-e2e-${process.pid}.db`);
+
 export default defineConfig({
   testDir: './tests',
   timeout: 60_000,
@@ -32,7 +36,7 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       ...process.env,
-      APT_DB_PATH: process.env.APT_DB_PATH ?? path.join(os.tmpdir(), 'apt-workspace-e2e.db'),
+      APT_DB_PATH: e2eDbPath,
     } as Record<string, string>,
   },
 });

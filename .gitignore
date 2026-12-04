@@ -59,10 +59,12 @@ cookies.txt
 
 # local build temp (Windows esbuild needs a writable TEMP)
 /.tmp-build/
+/.esbuild-tmp/
 /apps/workspace/.tmp-build/
 
 # local verification screenshots
 /workspace-*.png
+/apt-operate-*.png
 
 # Bundled function output (built by scripts/build-api.mjs)
 api/_server.mjs
