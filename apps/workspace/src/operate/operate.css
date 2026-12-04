@@ -172,6 +172,21 @@
   color: var(--ink-tertiary);
 }
 
+/* A chain check is a receipt, not a control: one line under the section head. */
+.op-chain {
+  margin: 0;
+  padding: 8px 0 9px;
+  border-bottom: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-secondary);
+}
+
+.op-chain[data-state='broken'] {
+  color: var(--ep-breach);
+}
+
 .op-section-tail {
   display: flex;
   align-items: baseline;

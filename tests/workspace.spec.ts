@@ -66,6 +66,9 @@ test.describe('operator workspace', () => {
     await expect(page.getByText('No entries match.')).toBeVisible();
     await page.getByRole('button', { name: 'Clear search' }).click();
     await expect(page.locator('.op-ledger tbody tr').first()).toBeVisible();
+    // The chain's claim is checkable from the surface that makes it.
+    await page.getByRole('button', { name: 'Verify chain' }).click();
+    await expect(page.locator('.op-chain')).toContainText('Chain intact');
     // The canon can leave the building: the filtered view downloads as CSV.
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export CSV' }).click();

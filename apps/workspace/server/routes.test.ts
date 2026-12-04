@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
+import Database from 'better-sqlite3';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -221,6 +222,57 @@ describe('read scope', () => {
     expect(payload.counts.critical + payload.counts.attention + payload.counts.info).toBe(
       payload.items.length
     );
+  });
+
+  it('verifies the chain links it serves', async () => {
+    const { cookie } = await signIn(DEMO_EMAIL, DEMO_PASSWORD);
+    const response = await fetch(base + '/api/provenance/verify', { headers: { cookie } });
+    expect(response.status).toBe(200);
+    const result = (await response.json()) as {
+      verified: boolean;
+      checked: number;
+      fromSeq: number | null;
+      toSeq: number | null;
+      brokenLinkAt: number | null;
+    };
+    expect(result.brokenLinkAt).toBeNull();
+    expect(result.verified).toBe(true);
+    expect(result.checked).toBeGreaterThan(0);
+    expect(result.checked).toBeLessThanOrEqual(60);
+    // The window is contiguous, so its endpoints span exactly what it checked.
+    expect((result.toSeq ?? 0) - (result.fromSeq ?? 0) + 1).toBe(result.checked);
+  });
+
+  it('names the seq where a link stops matching its predecessor', async () => {
+    const { cookie } = await signIn(DEMO_EMAIL, DEMO_PASSWORD);
+    const file = process.env.APT_DB_PATH as string;
+    const db = new Database(file);
+    const newest = db
+      .prepare('SELECT seq, prev_log_hash FROM provenance_log ORDER BY seq DESC LIMIT 1')
+      .get() as { seq: number; prev_log_hash: string };
+    db.prepare('UPDATE provenance_log SET prev_log_hash = ? WHERE seq = ?').run(
+      'f'.repeat(64),
+      newest.seq
+    );
+    db.close();
+
+    try {
+      const response = await fetch(base + '/api/provenance/verify', { headers: { cookie } });
+      const result = (await response.json()) as {
+        verified: boolean;
+        checked: number;
+        brokenLinkAt: number | null;
+      };
+      expect(result.verified).toBe(false);
+      expect(result.brokenLinkAt).toBe(newest.seq);
+      expect(result.checked).toBeGreaterThan(1);
+    } finally {
+      const restore = new Database(file);
+      restore
+        .prepare('UPDATE provenance_log SET prev_log_hash = ? WHERE seq = ?')
+        .run(newest.prev_log_hash, newest.seq);
+      restore.close();
+    }
   });
 
   it('pages the ledger by seq and reports the whole total', async () => {

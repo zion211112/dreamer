@@ -2107,8 +2107,17 @@ export function seedIfEmpty(db: Database.Database): void {
     let prevHash = '0'.repeat(64);
     provItems.forEach((p, idx) => {
       const seq = idx + 1;
+      // Same shape the kernel appends with, so a seeded row is indistinguishable
+      // from an appended one when the chain is verified.
       const pHash = sha256Hex({ entityId: p[2], command: p[3], rationale: p[7], at: p[8] });
-      const entryHash = sha256Hex({ seq, prevHash, pHash, actor: p[4] });
+      const entryHash = sha256Hex({
+        seq,
+        prevLogHash: prevHash,
+        payloadHash: pHash,
+        actorId: p[4],
+        commandName: p[3],
+        createdAt: p[8],
+      });
       insertProv.run(p[0], seq, p[1], p[2], p[3], p[4], p[5], p[6], p[7], pHash, prevHash, entryHash, p[8]);
       prevHash = entryHash;
     });

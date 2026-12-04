@@ -1,5 +1,6 @@
 import type {
   BootstrapPayload,
+  ChainVerification,
   IntelligenceResponse,
   ProvenanceEntry,
   TodayPayload,
@@ -109,6 +110,13 @@ export const api = {
   provenance(before: number) {
     return apiFetch<{ entries: ProvenanceEntry[]; total: number }>(
       `/api/provenance?before=${before}`
+    );
+  },
+
+  /** Re-verify the predecessor links over the window the reader holds. */
+  verifyProvenance(fromSeq: number, toSeq: number) {
+    return apiFetch<ChainVerification>(
+      `/api/provenance/verify?from=${fromSeq}&to=${toSeq}`
     );
   },
 

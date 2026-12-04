@@ -775,6 +775,71 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
 }
 
 /**
+ * The ledger claims tamper-evidence, so it should be possible to check that the
+ * chain the surface describes actually holds. Two things are verified for a
+ * window: sequence numbers are consecutive, and every row's prevLogHash names
+ * the entry hash of the row before it (genesis is sixty-four zeroes).
+ *
+ * What is deliberately *not* claimed: that the payload was what the payload hash
+ * says. Payloads are not stored, only their hashes, so this check proves order
+ * and continuity — deletion, reordering, and substituted entry hashes — not the
+ * content of the action itself.
+ */
+export function verifyProvenanceChain(
+  db: Database.Database,
+  options: { fromSeq?: number; toSeq?: number } = {}
+): {
+  verified: boolean;
+  checked: number;
+  total: number;
+  fromSeq: number | null;
+  toSeq: number | null;
+  brokenLinkAt: number | null;
+} {
+  const from = Number.isFinite(options.fromSeq) ? Number(options.fromSeq) : null;
+  const to = Number.isFinite(options.toSeq) ? Number(options.toSeq) : null;
+  const total =
+    (db.prepare('SELECT COUNT(*) AS n FROM provenance_log').get() as { n: number } | undefined)?.n ?? 0;
+  const entries =
+    from !== null && to !== null
+      ? db
+          .prepare('SELECT * FROM provenance_log WHERE seq >= ? AND seq <= ? ORDER BY seq DESC LIMIT 400')
+          .all(from, to)
+          .map(mapProvenance)
+      : getProvenancePage(db, {}).entries;
+  let brokenLinkAt: number | null = null;
+
+  for (let i = 0; i < entries.length - 1; i += 1) {
+    const newer = entries[i];
+    const older = entries[i + 1];
+    if (newer.seq !== older.seq + 1 || newer.prevLogHash !== older.entryHash) {
+      brokenLinkAt = newer.seq;
+      break;
+    }
+  }
+
+  const oldest = entries[entries.length - 1];
+  if (brokenLinkAt === null && oldest && oldest.seq > 1) {
+    const predecessor = db
+      .prepare('SELECT entry_hash FROM provenance_log WHERE seq = ?')
+      .get(oldest.seq - 1) as { entry_hash: string } | undefined;
+    const expected = predecessor?.entry_hash ?? '0'.repeat(64);
+    if (oldest.prevLogHash !== expected) brokenLinkAt = oldest.seq;
+  } else if (brokenLinkAt === null && oldest && oldest.seq === 1 && oldest.prevLogHash !== '0'.repeat(64)) {
+    brokenLinkAt = 1;
+  }
+
+  return {
+    verified: brokenLinkAt === null && entries.length > 0,
+    checked: entries.length,
+    total,
+    fromSeq: oldest?.seq ?? null,
+    toSeq: entries[0]?.seq ?? null,
+    brokenLinkAt,
+  };
+}
+
+/**
  * The ledger reads in pages, newest first. The bootstrap carries the newest
  * window so first paint is one request; older pages come from here, keyed by the
  * seq of the last entry the reader already has.

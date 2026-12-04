@@ -88,6 +88,12 @@ rows on screen, including the payload, predecessor, and entry hashes; and a prin
 any surface into paper — chrome and controls leave, ink stays dark in either theme, and the ledger
 keeps its column map at A4 width.
 
+**Verify chain** rechecks the entries in view: sequence numbers must be consecutive and each entry's
+`prev_log_hash` must equal the entry hash of the one before it, back to genesis. The answer is a
+receipt on the surface — "Chain intact · 60 entries checked · seq 0133–0192 of 192" — or the seq where
+the link breaks. It proves order and continuity; payloads are stored only as hashes, so the check
+cannot re-prove what an action said, and the surface says so.
+
 The bootstrap carries the newest window of the ledger (60 entries) plus the ledger's total, and
 **Older entries** reads the page before the last seq the reader holds. The section states what is
 loaded ("120 of 192 entries") rather than implying the window is the canon; search and export act on
@@ -103,6 +109,8 @@ actor, which is why paging needs no scope filter.
 - `GET /api/today` — the derived decision queue.
 - `GET /api/provenance?before=<seq>&limit=<n>` — one older page of the ledger, newest first, with the
   ledger total.
+- `GET /api/provenance/verify?from=<seq>&to=<seq>` — recompute the predecessor links over a window (or
+  the newest page when unspecified) and name the seq where the chain stops matching.
 - `GET /api/undertakings/:id` — one dossier, redacted by scope.
 - `POST /api/commands/execute` — `{ command, payload, idempotencyKey? }` into the kernel.
 - `GET /api/network/readiness`, `GET /api/claims/:id/vc-bundle`, `POST /api/vc/verify`,

@@ -20,6 +20,7 @@ import {
   getBootstrap,
   getProvenancePage,
   getUndertakingDossier,
+  verifyProvenanceChain,
   queryNetworkReadiness,
   runIntelligenceQuery,
   simulateWorkflow,
@@ -142,6 +143,24 @@ app.get('/api/provenance', (req, res) => {
       getProvenancePage(db, {
         before: Number.isFinite(rawBefore) ? rawBefore : undefined,
         limit: Number.isFinite(rawLimit) ? rawLimit : undefined,
+      })
+    );
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Recompute the chain over the same window the reader is looking at.
+app.get('/api/provenance/verify', (req, res) => {
+  try {
+    const identity = requireIdentity(req, res);
+    if (!identity) return;
+    const rawFrom = req.query.from ? Number(req.query.from) : NaN;
+    const rawTo = req.query.to ? Number(req.query.to) : NaN;
+    res.json(
+      verifyProvenanceChain(db, {
+        fromSeq: Number.isFinite(rawFrom) ? rawFrom : undefined,
+        toSeq: Number.isFinite(rawTo) ? rawTo : undefined,
       })
     );
   } catch (err) {

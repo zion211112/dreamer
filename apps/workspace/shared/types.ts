@@ -454,6 +454,16 @@ export interface UndertakingDossier {
   redactedCount: number;
 }
 
+/** What a chain check covered and whether the links held. */
+export interface ChainVerification {
+  verified: boolean;
+  checked: number;
+  total: number;
+  fromSeq: number | null;
+  toSeq: number | null;
+  brokenLinkAt: number | null;
+}
+
 export interface BootstrapPayload {
   currentActor: Actor;
   currentInstitution: Institution;

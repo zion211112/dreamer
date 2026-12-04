@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { BootstrapPayload, Claim, ProvenanceEntry } from '../../shared/types';
+import type { BootstrapPayload, ChainVerification, Claim, ProvenanceEntry } from '../../shared/types';
 import { api } from '../api';
 import { Chip, Empty, SearchField, Segmented, Section, Stats, Surface, clockTime, shortDate } from './ui';
 
@@ -86,6 +86,8 @@ export function RecordsSurface({
   const [older, setOlder] = useState<ProvenanceEntry[]>([]);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState<string | null>(null);
+  const [chain, setChain] = useState<ChainVerification | null>(null);
+  const [checkingChain, setCheckingChain] = useState(false);
   const canDispatch = data.currentActor.permissions.includes('connect_dispatch');
 
   useEffect(() => {
@@ -121,12 +123,31 @@ export function RecordsSurface({
     try {
       const page = await api.provenance(last.seq);
       setOlder((prev) => [...prev, ...page.entries]);
+      // A wider window is a new claim; the old answer no longer covers it.
+      setChain(null);
     } catch (err) {
       setOlderError(err instanceof Error ? err.message : 'Older entries could not be read.');
     } finally {
       setLoadingOlder(false);
     }
   }
+
+  async function verifyChain() {
+    const newest = ledger[0];
+    const oldest = ledger[ledger.length - 1];
+    if (!newest || !oldest || checkingChain) return;
+    setCheckingChain(true);
+    setOlderError(null);
+    try {
+      setChain(await api.verifyProvenance(oldest.seq, newest.seq));
+    } catch (err) {
+      setOlderError(err instanceof Error ? err.message : 'The chain could not be verified.');
+    } finally {
+      setCheckingChain(false);
+    }
+  }
+
+  const padSeq = (seq: number) => String(seq).padStart(4, '0');
 
   return (
     <Surface
@@ -185,6 +206,17 @@ export function RecordsSurface({
           }
           action={
             <>
+              {ledger.length > 0 && !query ? (
+                <button
+                  className="op-inline-action"
+                  type="button"
+                  onClick={verifyChain}
+                  disabled={checkingChain}
+                  title={'Recheck the predecessor links across the ' + ledger.length + ' entries loaded'}
+                >
+                  {checkingChain ? 'Checking…' : 'Verify chain'}
+                </button>
+              ) : null}
               {canPage ? (
                 <button
                   className="op-inline-action"
@@ -212,6 +244,15 @@ export function RecordsSurface({
           {olderError ? (
             <p className="op-flash" data-tone="error" role="alert">
               {olderError}
+            </p>
+          ) : null}
+          {chain ? (
+            <p className="op-chain" data-state={chain.verified ? 'intact' : 'broken'} role="status">
+              {chain.verified
+                ? `Chain intact · ${chain.checked} entries checked · seq ${padSeq(chain.fromSeq ?? 0)}–${padSeq(chain.toSeq ?? 0)} of ${chain.total.toLocaleString('en-KE')}`
+                : chain.brokenLinkAt !== null
+                  ? `Break at seq ${padSeq(chain.brokenLinkAt)} — this entry does not name its predecessor.`
+                  : 'The chain could not be checked.'}
             </p>
           ) : null}
           {entries.length === 0 ? (
@@ -402,8 +443,9 @@ export function RecordsSurface({
       ) : null}
 
       <p className="op-note">
-        The chain is verified on append, not on display: each entry carries the hash of the entry
-        before it, so a rewritten history would have to be rewritten forwards from the change.
+        <strong>Verify chain</strong> rechecks the entries in view: each one carries the hash of the
+        entry before it, so a rewritten history would have to be rewritten forwards from the change.
+        Order and continuity are what this proves — not the payload, which is stored only as a hash.
       </p>
     </Surface>
   );
