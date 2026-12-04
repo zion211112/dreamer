@@ -51,14 +51,15 @@ export function initAuthSchema(db: Database.Database): void {
     );
 
     CREATE TABLE IF NOT EXISTS pilot_sessions (
-      token TEXT PRIMARY KEY,
+      id TEXT PRIMARY KEY,
       person_id TEXT NOT NULL REFERENCES pilot_persons(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
       csrf_token TEXT NOT NULL,
-      user_agent TEXT,
-      ip TEXT,
+      created_at TEXT NOT NULL,
       expires_at TEXT NOT NULL,
+      absolute_expires_at TEXT NOT NULL,
       revoked_at TEXT,
-      created_at TEXT NOT NULL
+      user_agent TEXT
     );
 
     CREATE INDEX IF NOT EXISTS pilot_sessions_person_idx ON pilot_sessions(person_id);
@@ -98,6 +99,10 @@ function newId(prefix: string): string {
 
 function newToken(): string {
   return crypto.randomBytes(48).toString('hex');
+}
+
+function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
 }
 
 function sha256(input: string): string {
@@ -204,14 +209,14 @@ export function resolveSession(
   if (!token || token.length < 32) return null;
   const session = db
     .prepare(
-      `SELECT token, person_id AS personId, csrf_token AS csrfToken,
+      `SELECT id, person_id AS personId, csrf_token AS csrfToken,
               expires_at AS expiresAt, revoked_at AS revokedAt
          FROM pilot_sessions
-        WHERE token = ?`
+        WHERE token_hash = ?`
     )
-    .get(token) as
+    .get(hashToken(token)) as
     | {
-        token: string;
+        id: string;
         personId: string;
         csrfToken: string;
         expiresAt: string;
@@ -229,7 +234,7 @@ export function resolveSession(
     csrfToken: session.csrfToken,
     expiresAt: session.expiresAt,
     isOperator: person.isOperator,
-    sessionId: session.token,
+    sessionId: session.id,
   };
 }
 
@@ -239,20 +244,23 @@ function issueSession(
   userAgent: string,
   ip: string
 ): { token: string; csrfToken: string; expiresAt: string } {
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const absoluteExpiry = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  const expiresAt = new Date(absoluteExpiry).toISOString();
+  const absoluteExpiryIso = new Date(absoluteExpiry).toISOString();
   const token = newToken();
   const csrfToken = newToken();
+  const id = newId('SESS');
   db.prepare(
-    `INSERT INTO pilot_sessions (token, person_id, csrf_token, user_agent, ip, expires_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(token, personId, csrfToken, userAgent, ip, expiresAt, nowIso());
+    `INSERT INTO pilot_sessions (id, person_id, token_hash, csrf_token, created_at, expires_at, absolute_expires_at, user_agent)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(id, personId, hashToken(token), csrfToken, nowIso(), expiresAt, absoluteExpiryIso, userAgent);
   return { token, csrfToken, expiresAt };
 }
 
 function logout(db: Database.Database, token: string | undefined, personId?: string): void {
   if (!token && !personId) return;
   if (token) {
-    db.prepare(`UPDATE pilot_sessions SET revoked_at = ? WHERE token = ?`).run(nowIso(), token);
+    db.prepare(`UPDATE pilot_sessions SET revoked_at = ? WHERE token_hash = ?`).run(nowIso(), hashToken(token));
   }
 }
 
@@ -339,8 +347,8 @@ export function createAuthRouter(db: Database.Database): express.Router {
       const id = newId('ACT');
       db.prepare(
         `INSERT INTO pilot_persons
-           (id, email, display_name, kernel_actor_id, status, is_operator, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'active', 1, ?, ?)`
+           (id, email, display_name, password_hash, kernel_actor_id, status, is_operator, created_at, updated_at)
+         VALUES (?, ?, ?, '', ?, 'active', 1, ?, ?)`
       ).run(id, GUEST_EMAIL, GUEST_NAME, GUEST_ACTOR_ID, nowIso(), nowIso());
       row = db.prepare('SELECT * FROM pilot_persons WHERE id = ?').get(id) as any;
     } else {
