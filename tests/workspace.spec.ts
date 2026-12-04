@@ -116,4 +116,22 @@ test.describe('operator workspace', () => {
     await expect(page.locator('.profile-panel')).toHaveCount(0);
     await expect(trigger).toBeFocused();
   });
+
+  test('closes the phone navigator with Escape but keeps the desktop pane', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enterWorkspace(page);
+    const toggle = page.getByRole('button', { name: 'Open navigation' });
+    await toggle.click();
+    await expect(page.locator('.context-nav')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.context-nav')).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+
+    // A wide screen has a navigator pane, not a drawer: Escape leaves it alone.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.waitForTimeout(300);
+    await expect(page.locator('.context-nav')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.context-nav')).toBeVisible();
+  });
 });

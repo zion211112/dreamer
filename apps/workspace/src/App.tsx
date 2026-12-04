@@ -141,6 +141,7 @@ export function App() {
   const [inspectorOpen, setInspectorOpen] = useState(false);
 
   const [navOpen, setNavOpen] = useState(() => !window.matchMedia('(max-width: 880px)').matches);
+  const navToggleRef = useRef<HTMLButtonElement | null>(null);
 
   // The navigator's initial state is read once at mount; without this it stays open
   // when the window narrows, and its 220px column covers the canvas entirely.
@@ -264,6 +265,13 @@ export function App() {
       if (e.key === 'Escape') {
         setPaletteOpen(false);
         setPersonaPopover('none');
+        // On a phone the navigator is a drawer over the canvas, so Escape closes
+        // it and hands focus back to the toggle that opened it; on a wide screen
+        // it is a pane and there is nothing to dismiss.
+        if (window.matchMedia('(max-width: 880px)').matches) {
+          setNavOpen(false);
+          window.setTimeout(() => navToggleRef.current?.focus(), 0);
+        }
         return;
       }
       if (inInput || paletteOpen) return;
@@ -805,6 +813,7 @@ export function App() {
           <div className="topbar-left">
             {(!navOpen || window.matchMedia('(max-width: 880px)').matches) && (
               <button
+                ref={navToggleRef}
                 className="btn btn-sm btn-ghost"
                 onClick={() => setNavOpen((open) => !open)}
                 aria-label={navOpen ? 'Close navigation' : 'Open navigation'}
