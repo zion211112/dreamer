@@ -4628,10 +4628,12 @@ progress {
 /* ---------- Elite profile panel: locked to the bottom-left rail icon ---------- */
 .profile-panel {
   position: fixed;
-  left: 52px;
+  left: calc(var(--rail-w) + 8px);
   bottom: 8px;
   z-index: 90;
-  width: 296px;
+  /* Wide enough for the rail plus a readable content column; the old 296px
+     squeezed values into three-line stubs. */
+  width: 412px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
@@ -4640,8 +4642,8 @@ progress {
   display: flex;
   flex-direction: row;
   align-items: stretch;
-  min-height: 220px;
-  max-height: 340px;
+  min-height: 240px;
+  max-height: 430px;
   animation: profile-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes profile-in {
@@ -4696,6 +4698,36 @@ progress {
   padding: 14px;
   overflow-y: auto;
   min-width: 0;
+}
+
+.profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Below the rail-plus-panel width, the popover becomes a sheet. */
+@media (max-width: 520px) {
+  .profile-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: calc(100dvh - 76px);
+    flex-direction: column;
+  }
+  /* A two-row tab strip beats a 132px rail that squeezes every value. */
+  .profile-tab-rail {
+    width: auto;
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 4px;
+  }
+  .profile-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 10px 8px;
+  }
 }
 
 /* Identity block */
@@ -4778,6 +4810,12 @@ progress {
   font-size: 11px;
   color: var(--ink-tertiary);
   margin-left: auto;
+  min-width: 0;
+  max-width: 65%;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Action buttons */

@@ -1,20 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import type { BootstrapPayload } from '../../shared/types';
-import {
-  User,
-  Gear,
-  Bell,
-  BellSlash,
-  Moon,
-  Sun,
-  Lock,
-  LockOpen,
-  SignOut,
-  Globe,
-  Sliders,
-} from '@phosphor-icons/react';
+import { User, Gear, Moon, Sun, Lock, LockOpen, SignOut, Globe } from '@phosphor-icons/react';
 
-type Tab = 'account' | 'settings' | 'notifications';
+type Tab = 'account' | 'settings';
 
 interface ProfilePanelProps {
   data: BootstrapPayload | null;
@@ -30,7 +18,6 @@ interface ProfilePanelProps {
 const TABS: { id: Tab; label: string; Icon: typeof User }[] = [
   { id: 'account', label: 'Account', Icon: User },
   { id: 'settings', label: 'Settings', Icon: Gear },
-  { id: 'notifications', label: 'Notifications', Icon: Bell },
 ];
 
 export function ProfilePanel({
@@ -109,7 +96,9 @@ export function ProfilePanel({
               <div className="profile-row">
                 <span className="profile-row-icon"><Globe size={13} /></span>
                 <span className="profile-row-label">Jurisdiction</span>
-                <span className="profile-row-val mono">{data?.currentInstitution?.jurisdiction ?? 'Demo'}</span>
+                <span className="profile-row-val mono" title={data?.currentInstitution?.jurisdiction ?? 'Demo'}>
+                  {data?.currentInstitution?.jurisdiction ?? 'Demo'}
+                </span>
               </div>
               <div className="profile-row">
                 <span className="profile-row-icon"><Lock size={13} /></span>
@@ -117,10 +106,6 @@ export function ProfilePanel({
                 <span className="profile-row-val">{advancedMode ? 'Unlocked' : 'Operate user'}</span>
               </div>
             </div>
-            <button className="profile-action" onClick={onClose}>
-              <Globe size={14} />
-              <span>Sovereign jurisdictions</span>
-            </button>
           </div>
         )}
 
@@ -144,32 +129,6 @@ export function ProfilePanel({
                 <span className="profile-row-label">Advanced mode</span>
                 <span className="profile-row-val">{advancedMode ? 'On' : 'Off'}</span>
               </button>
-              <button className="profile-row clickable">
-                <span className="profile-row-icon"><Sliders size={13} /></span>
-                <span className="profile-row-label">Preferences</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {tab === 'notifications' && (
-          <div className="profile-section">
-            <div className="profile-rows">
-              <div className="profile-row">
-                <span className="profile-row-icon"><Bell size={13} /></span>
-                <span className="profile-row-label">Mentions</span>
-                <span className="profile-row-val">On</span>
-              </div>
-              <div className="profile-row">
-                <span className="profile-row-icon"><Bell size={13} /></span>
-                <span className="profile-row-label">Activity digests</span>
-                <span className="profile-row-val">Daily</span>
-              </div>
-              <div className="profile-row">
-                <span className="profile-row-icon"><BellSlash size={13} /></span>
-                <span className="profile-row-label">Sound</span>
-                <span className="profile-row-val">Off</span>
-              </div>
             </div>
           </div>
         )}
@@ -182,7 +141,7 @@ export function ProfilePanel({
             window.location.href = '/';
           }}
         >
-                      <SignOut size={14} />
+          <SignOut size={14} />
           <span>Sign out</span>
         </button>
       </div>
