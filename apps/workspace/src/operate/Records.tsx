@@ -26,12 +26,14 @@ export function RecordsSurface({
   onLensConsumed,
   onDispatch,
   dispatchingId,
+  onOpenClaim,
 }: {
   data: BootstrapPayload;
   initialLens?: Lens;
   onLensConsumed?: () => void;
   onDispatch?: (outboxId: string) => void;
   dispatchingId?: string | null;
+  onOpenClaim?: (undertakingId: string) => void;
 }) {
   const [lens, setLens] = useState<Lens>(initialLens ?? 'ledger');
   const [query, setQuery] = useState('');
@@ -160,6 +162,15 @@ export function RecordsSurface({
                     <p className="op-entry-meta">
                       Recorded {shortDate(claim.recordedAt)} · payload {claim.payloadHash.slice(0, 12)}
                     </p>
+                    {onOpenClaim ? (
+                      <button
+                        className="op-inline-action"
+                        type="button"
+                        onClick={() => onOpenClaim(claim.undertakingId)}
+                      >
+                        Open dossier
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               ))}
@@ -211,7 +222,7 @@ export function RecordsSurface({
                         <td>
                           {delivered || !onDispatch || !canDispatch ? null : (
                             <button
-                              className="op-dispatch"
+                              className="op-inline-action"
                               type="button"
                               disabled={dispatchingId === event.id}
                               onClick={() => onDispatch(event.id)}

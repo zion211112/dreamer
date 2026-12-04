@@ -270,7 +270,7 @@
 
 .op-row:hover .op-row-action { color: var(--ink-primary); }
 
-.op-dispatch {
+.op-inline-action {
   padding: 1px 0;
   border: 0;
   border-bottom: 1px solid var(--border-strong);
@@ -283,9 +283,10 @@
   cursor: pointer;
 }
 
-.op-dispatch:hover { color: var(--ink-primary); border-bottom-color: var(--ink-primary); }
-.op-dispatch:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
-.op-dispatch:disabled { opacity: 0.5; cursor: progress; }
+.op-inline-action:hover { color: var(--ink-primary); border-bottom-color: var(--ink-primary); }
+.op-inline-action:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+.op-inline-action:disabled { opacity: 0.5; cursor: progress; }
+.op-entry-body > .op-inline-action { margin-top: 8px; }
 
 /* ---------- Standing chips ---------- */
 

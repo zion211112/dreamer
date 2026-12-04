@@ -4,11 +4,10 @@ import { BenbenSystemsLogo, KemetCommonsLogo } from './PartnerLogos';
 /**
  * The outer door of the workspace.
  *
- * One screen, no explanation: the claim, the paint, the mark, the door. Every
- * navigation element leads to the only destination that exists today — the
- * session-bound access step — so nothing here is a dead link.
+ * One screen, no explanation: the claim, the paint, the mark, the door. The page
+ * offers exactly one destination because exactly one exists — the session-bound
+ * access step. A nav of rooms we have not built would be a set of dead links.
  */
-const SECTIONS = ['Store', 'Teams', 'Developers', 'Blog'] as const;
 
 export function LandingSurface({ onEnter }: { onEnter: () => void }) {
   return (
@@ -26,14 +25,6 @@ export function LandingSurface({ onEnter }: { onEnter: () => void }) {
           </span>
         </button>
 
-        <nav className="links" aria-label="Primary">
-          {SECTIONS.map((section) => (
-            <button key={section} type="button" onClick={onEnter}>
-              {section}
-            </button>
-          ))}
-        </nav>
-
         <button className="enter" type="button" onClick={onEnter}>
           Start building
         </button>
@@ -48,6 +39,7 @@ export function LandingSurface({ onEnter }: { onEnter: () => void }) {
           <p className="lede">
             <strong>Keep the proof.</strong>
           </p>
+          <p className="hero-note">Claims without evidence do not settle</p>
           <div className="actions">
             <button className="pill pill-solid" type="button" onClick={onEnter}>
               Build
@@ -59,9 +51,6 @@ export function LandingSurface({ onEnter }: { onEnter: () => void }) {
                   strokeLinecap="square"
                 />
               </svg>
-            </button>
-            <button className="pill pill-ghost" type="button" onClick={onEnter}>
-              Verify a record
             </button>
           </div>
         </div>

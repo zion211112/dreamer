@@ -83,6 +83,33 @@ textarea:focus-visible {
   background: var(--bg-canvas);
 }
 
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 9px 14px;
+  background: var(--ink-primary);
+  color: var(--bg-canvas);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  border-radius: var(--radius-xs);
+}
+
+.skip-link:focus {
+  left: 8px;
+  outline: 1.5px solid var(--ep-authority);
+  outline-offset: 2px;
+}
+
+/* The canvas is a focus target so the skip link lands here, not in the rail. */
+.canvas-pane:focus {
+  outline: none;
+}
+
 /* ---------- Plane 0: Leftmost Module Rail ---------- */
 
 .module-rail {

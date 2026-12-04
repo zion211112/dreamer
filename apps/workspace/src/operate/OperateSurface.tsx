@@ -45,7 +45,7 @@ export function OperateSurface({
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusStrata, setFocusStrata] = useState<Strata | undefined>(undefined);
-  const [dossierOrigin, setDossierOrigin] = useState<'today' | 'work'>('work');
+  const [dossierOrigin, setDossierOrigin] = useState<'today' | 'work' | 'records'>('work');
   const [dossier, setDossier] = useState<UndertakingDossier | null>(null);
   const [dossierLoading, setDossierLoading] = useState(false);
   const [dossierError, setDossierError] = useState<string | null>(null);
@@ -183,8 +183,12 @@ export function OperateSurface({
           setFocusStrata(undefined);
           setDossier(null);
           if (returningTo === 'today') onNavigate('today');
+          else if (returningTo === 'records') {
+            setRecordsLens('claims');
+            onNavigate('records');
+          }
         }}
-        backLabel={dossierOrigin === 'today' ? 'Today' : 'My work'}
+        backLabel={dossierOrigin === 'today' ? 'Today' : dossierOrigin === 'records' ? 'Records' : 'My work'}
         dossier={dossier}
         dossierLoading={dossierLoading}
         dossierError={dossierError}
@@ -216,6 +220,12 @@ export function OperateSurface({
       onLensConsumed={() => setRecordsLens(undefined)}
       onDispatch={(outboxId) => void dispatchOutbox(outboxId)}
       dispatchingId={dispatchingId}
+      onOpenClaim={(undertakingId) => {
+        setFocusStrata('claims');
+        setDossierOrigin('records');
+        setSelectedId(undertakingId);
+        onNavigate('work');
+      }}
     />
   );
 }

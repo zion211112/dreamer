@@ -415,6 +415,10 @@ export function App() {
 
   return (
     <div className="shell">
+      {/* Keyboard travellers should not have to tab the rail every time. */}
+      <a className="skip-link" href="#canvas">
+        Skip to workspace
+      </a>
       {/* ====================================================================
           PLANE 0: LEFTMOST MODULE RAIL (OPERATE · STUDIO · CONNECT)
           ==================================================================== */}
@@ -777,7 +781,7 @@ export function App() {
       {/* ====================================================================
           PLANE 2: PRIMARY CANVAS (FIVE CONNECTED MODULES OVER ONE KERNEL)
           ==================================================================== */}
-      <main className="canvas-pane">
+      <main className="canvas-pane" id="canvas" tabIndex={-1}>
         <header className="topbar">
           <div className="topbar-left">
             {(!navOpen || window.matchMedia('(max-width: 880px)').matches) && (
