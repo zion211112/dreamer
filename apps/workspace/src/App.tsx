@@ -832,6 +832,9 @@ export function App() {
 
         </header>
 
+        {/* One boundary below the chrome: a surface that fails to render leaves the
+            rail, navigation and breadcrumb usable, and leaving the view resets it. */}
+        <ErrorBoundary resetKey={moduleId + ':' + operateModule + ':' + connectTab + ':' + studioTab}>
         {/* OPERATE — task-first: Today, My work, Community, Records */}
         {moduleId === 'operate' &&
           (operateModule === 'today' ||
@@ -906,6 +909,7 @@ export function App() {
             onSwitchPersona={handleSwitchPersona}
           />
         )}
+          </ErrorBoundary>
       </main>
 
       {/* FLOATING SOVEREIGNTY & PERSONA POPOVER */}
