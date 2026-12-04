@@ -595,7 +595,12 @@
 .op-ledger tr:hover td { background: var(--bg-hover); }
 .op-ledger td:last-child, .op-ledger th:last-child { padding-right: 0; }
 
-.op-ledger .op-mono { color: var(--ink-primary); white-space: nowrap; }
+.op-ledger .op-mono {
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .op-ledger .op-quiet { color: var(--ink-tertiary); }
 
 /* ---------- Controls ---------- */
@@ -937,6 +942,27 @@
   .op-stat-value { grid-column: 1; grid-row: 1 / span 2; font-size: 26px; }
   .op-stat-label { grid-column: 2; grid-row: 1; margin-top: 0; }
   .op-stat-hint { grid-column: 2; grid-row: 2; margin-top: 2px; }
+  /* A six-column ledger cannot be read in 350px; each entry becomes a block. */
+  .op-ledger-wrap { overflow-x: visible; }
+  .op-ledger--proof, .op-ledger--outbox { display: block; min-width: 0; table-layout: auto; }
+  .op-ledger--proof thead, .op-ledger--outbox thead { display: none; }
+  .op-ledger--proof tbody, .op-ledger--proof tr, .op-ledger--proof td,
+  .op-ledger--outbox tbody, .op-ledger--outbox tr, .op-ledger--outbox td { display: block; }
+  .op-ledger--proof tr, .op-ledger--outbox tr { padding: 12px 0 13px; border-bottom: 1px solid var(--border-hairline); }
+  .op-ledger--proof tr:hover td, .op-ledger--outbox tr:hover td { background: none; }
+  .op-ledger--proof td, .op-ledger--outbox td { padding: 0; border-bottom: 0; }
+  .op-ledger--proof td:nth-child(2), .op-ledger--proof td:nth-child(6) { display: none; }
+  .op-ledger--proof td:nth-child(1) { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-tertiary); }
+  .op-ledger--proof td:nth-child(3) { margin-top: 3px; font-size: 11.5px; }
+  .op-ledger--proof td:nth-child(4) { margin-top: 1px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-tertiary); }
+  .op-ledger--proof td:nth-child(5) { margin-top: 6px; }
+  /* Outbox keeps the event, its status and the action; the rest is detail. */
+  .op-ledger--outbox td:nth-child(3), .op-ledger--outbox td:nth-child(5) { display: none; }
+  .op-ledger--outbox td:nth-child(1) { font-size: 11.5px; }
+  .op-ledger--outbox td:nth-child(2) { margin-top: 3px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-tertiary); }
+  .op-ledger--outbox td:nth-child(4) { margin-top: 7px; }
+  .op-ledger--outbox td:nth-child(6) { margin-top: 9px; }
+  .op-ledger--proof .op-mono, .op-ledger--outbox .op-mono { white-space: normal; overflow: visible; text-overflow: clip; }
   .op-search { min-width: 0; width: 100%; }
   .op-toolbar { align-items: stretch; }
 }

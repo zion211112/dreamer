@@ -100,12 +100,12 @@ export function RecordsSurface({
             <Empty title="No entries match." hint="Try an entity code such as UND-2026-0418, or a command such as verify_claim." />
           ) : (
             <div className="op-ledger-wrap">
-              <table className="op-ledger">
+              <table className="op-ledger op-ledger--proof">
                 <colgroup>
                   <col style={{ width: 52 }} />
                   <col style={{ width: 142 }} />
-                  <col style={{ width: 196 }} />
-                  <col style={{ width: 124 }} />
+                  <col style={{ width: 228 }} />
+                  <col style={{ width: 142 }} />
                   <col />
                   <col style={{ width: 92 }} />
                 </colgroup>
@@ -128,8 +128,12 @@ export function RecordsSurface({
                         <td className="op-quiet op-nowrap">
                           {shortDate(entry.createdAt)} · {clockTime(entry.createdAt)}
                         </td>
-                        <td className="op-mono">{entry.commandName}</td>
-                        <td className="op-mono">{entry.entityId}</td>
+                        <td className="op-mono" title={entry.commandName}>
+                          {entry.commandName}
+                        </td>
+                        <td className="op-mono" title={entry.entityId}>
+                          {entry.entityId}
+                        </td>
                         <td>{entry.rationale}</td>
                         <td className="op-hash">{entry.entryHash.slice(0, 10)}</td>
                       </tr>
@@ -185,7 +189,7 @@ export function RecordsSurface({
             <Empty title="Nothing queued." hint="Outbound integration events appear here before they leave the institution." />
           ) : (
             <div className="op-ledger-wrap">
-              <table className="op-ledger">
+              <table className="op-ledger op-ledger--outbox">
                 <colgroup>
                   <col />
                   <col style={{ width: 132 }} />
