@@ -9,7 +9,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export const SESSION_COOKIE = 'apt_pilot_session';
 export const GUEST_EMAIL = 'guest@sessionless.local';
-export const GUEST_NAME = 'Guest';
+export const GUEST_NAME = 'Kemoly';
 export const GUEST_ACTOR_ID = 'ACT-KEMOLY';
 
 export interface WorkspaceIdentity {
@@ -340,9 +340,12 @@ export function createAuthRouter(db: Database.Database): express.Router {
       db.prepare(
         `INSERT INTO pilot_persons
            (id, email, display_name, kernel_actor_id, status, is_operator, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'active', 0, ?, ?)`
+         VALUES (?, ?, ?, ?, 'active', 1, ?, ?)`
       ).run(id, GUEST_EMAIL, GUEST_NAME, GUEST_ACTOR_ID, nowIso(), nowIso());
       row = db.prepare('SELECT * FROM pilot_persons WHERE id = ?').get(id) as any;
+    } else {
+      // Ensure the sessionless guest is always operator-grade.
+      db.prepare('UPDATE pilot_persons SET is_operator = 1 WHERE id = ?').run(row.id);
     }
     const session = issueSession(db, row.id, userAgent, req.ip ?? '');
     setSessionCookie(res, session.token, 30 * 24 * 60 * 60);
