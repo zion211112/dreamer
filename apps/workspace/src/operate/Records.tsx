@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { BootstrapPayload, Claim, ProvenanceEntry } from '../../shared/types';
+import { api } from '../api';
 import { Chip, Empty, SearchField, Segmented, Section, Stats, Surface, clockTime, shortDate } from './ui';
 
 export type RecordsLens = 'ledger' | 'claims' | 'outbox';
@@ -82,6 +83,9 @@ export function RecordsSurface({
 }) {
   const [lens, setLens] = useState<Lens>(initialLens ?? 'ledger');
   const [query, setQuery] = useState('');
+  const [older, setOlder] = useState<ProvenanceEntry[]>([]);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
   const canDispatch = data.currentActor.permissions.includes('connect_dispatch');
 
   useEffect(() => {
@@ -90,7 +94,12 @@ export function RecordsSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const entries = data.provenance.filter((entry) => matches(entry, query));
+  // The bootstrap window plus whatever older pages the reader has asked for.
+  const ledger = (() => {
+    const seen = new Set(data.provenance.map((entry) => entry.seq));
+    return [...data.provenance, ...older.filter((entry) => !seen.has(entry.seq))];
+  })();
+  const entries = ledger.filter((entry) => matches(entry, query));
   const claims = data.claims.filter((claim) =>
     query ? (claim.code + ' ' + claim.title).toLowerCase().includes(query.toLowerCase()) : true
   );
@@ -99,6 +108,25 @@ export function RecordsSurface({
   );
   const pending = data.outbox.filter((event) => event.deliveryStatus !== 'delivered').length;
   const settled = data.claims.filter((claim) => claim.assuranceState === 'independently_verified').length;
+  // The payload carries the newest window; the total is what the window hides.
+  const ledgerTotal = data.provenanceTotal ?? ledger.length;
+  const windowed = ledgerTotal > data.provenance.length;
+  const canPage = !query && ledger.length < ledgerTotal;
+
+  async function loadOlder() {
+    const last = ledger[ledger.length - 1];
+    if (!last || loadingOlder) return;
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const page = await api.provenance(last.seq);
+      setOlder((prev) => [...prev, ...page.entries]);
+    } catch (err) {
+      setOlderError(err instanceof Error ? err.message : 'Older entries could not be read.');
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   return (
     <Surface
@@ -107,14 +135,22 @@ export function RecordsSurface({
       lead="Every governed action is appended with a hash that names its predecessor. Nothing here can be edited, only superseded — which is what makes the rest of the workspace arguable."
       aside={
         <>
-          <span className="op-aside-line">{data.provenance.length} entries in view</span>
+          <span className="op-aside-line">
+            {`${ledgerTotal.toLocaleString('en-KE')} entries in the ledger`}
+          </span>
           <span className="op-aside-line">{data.sovereigntyStats.activeScopeLabel}</span>
         </>
       }
     >
       <Stats
         items={[
-          { label: 'Entries', value: data.provenance.length, hint: 'Newest first in this view' },
+          {
+            label: 'Entries',
+            value: ledger.length,
+            hint: windowed
+              ? `${ledgerTotal.toLocaleString('en-KE')} in the ledger`
+              : 'Newest first in this view',
+          },
           { label: 'Settled claims', value: settled, hint: 'Independently verified' },
           { label: 'Undelivered', value: pending, hint: 'Outbox events awaiting dispatch' },
         ]}
@@ -142,24 +178,52 @@ export function RecordsSurface({
       {lens === 'ledger' ? (
         <Section
           title="Provenance ledger"
-          meta={entries.length + ' entries'}
+          meta={
+            query || !windowed
+              ? entries.length + ' entries'
+              : ledger.length + ' of ' + ledgerTotal.toLocaleString('en-KE') + ' entries'
+          }
           action={
-            entries.length > 0 ? (
-              <button
-                className="op-inline-action"
-                type="button"
-                onClick={() => exportLedger(entries)}
-                title={'Download these ' + entries.length + ' entries as CSV'}
-              >
-                Export CSV
-              </button>
-            ) : undefined
+            <>
+              {canPage ? (
+                <button
+                  className="op-inline-action"
+                  type="button"
+                  onClick={loadOlder}
+                  disabled={loadingOlder}
+                  title={'Read the entries before seq ' + (ledger[ledger.length - 1]?.seq ?? '')}
+                >
+                  {loadingOlder ? 'Reading…' : 'Older entries'}
+                </button>
+              ) : null}
+              {entries.length > 0 ? (
+                <button
+                  className="op-inline-action"
+                  type="button"
+                  onClick={() => exportLedger(entries)}
+                  title={'Download these ' + entries.length + ' entries as CSV'}
+                >
+                  Export CSV
+                </button>
+              ) : null}
+            </>
           }
         >
+          {olderError ? (
+            <p className="op-flash" data-tone="error" role="alert">
+              {olderError}
+            </p>
+          ) : null}
           {entries.length === 0 ? (
             <Empty
               title="No entries match."
-              hint="Try a command such as verify_claim, an entity code, or an actor id."
+              hint={
+                windowed
+                  ? 'Search covers the ' +
+                    ledger.length +
+                    ' entries loaded so far. Try a command such as verify_claim, an entity code, or an actor id.'
+                  : 'Try a command such as verify_claim, an entity code, or an actor id.'
+              }
               action={
                 query ? (
                   <button className="op-btn" type="button" onClick={() => setQuery('')}>
@@ -171,6 +235,7 @@ export function RecordsSurface({
           ) : (
             <div className="op-ledger-wrap">
               <table className="op-ledger op-ledger--proof">
+                <caption className="sr-only">Provenance ledger, newest first</caption>
                 <colgroup>
                   <col style={{ width: 52 }} />
                   <col style={{ width: 142 }} />
@@ -280,6 +345,7 @@ export function RecordsSurface({
           ) : (
             <div className="op-ledger-wrap">
               <table className="op-ledger op-ledger--outbox">
+              <caption className="sr-only">Outbox events and their delivery state</caption>
                 <colgroup>
                   <col />
                   <col style={{ width: 132 }} />

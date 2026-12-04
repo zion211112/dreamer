@@ -471,6 +471,8 @@ export interface BootstrapPayload {
   studioExtensions: StudioExtension[];
   outbox: OutboxEvent[];
   provenance: ProvenanceEntry[];
+  /** Count of the whole ledger, not just the newest window the payload carries. */
+  provenanceTotal: number;
   sovereigntyStats: {
     activeScopeLabel: string;
     redactedPrivateCount: number;

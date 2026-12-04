@@ -721,6 +721,11 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
     .prepare('SELECT * FROM provenance_log ORDER BY seq DESC LIMIT 60')
     .all()
     .map(mapProvenance);
+  // The window is the newest 60; the total says how much ledger the window hides,
+  // so "60 entries in view" is never mistaken for "60 entries exist".
+  const provenanceTotal =
+    (db.prepare('SELECT COUNT(*) AS n FROM provenance_log').get() as { n: number } | undefined)?.n ??
+    provenance.length;
 
   const openSyncConflicts = activities.filter(
     (a) => a.syncConflict && !a.syncConflict.resolved
@@ -755,6 +760,7 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
     studioExtensions,
     outbox,
     provenance,
+    provenanceTotal,
     sovereigntyStats: {
       activeScopeLabel,
       redactedPrivateCount,
@@ -766,6 +772,27 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
     ppe: getPpeBootstrapState(db),
     human: getHumanFlowBootstrapState(db, currentActor.id),
   };
+}
+
+/**
+ * The ledger reads in pages, newest first. The bootstrap carries the newest
+ * window so first paint is one request; older pages come from here, keyed by the
+ * seq of the last entry the reader already has.
+ */
+export function getProvenancePage(
+  db: Database.Database,
+  options: { before?: number; limit?: number } = {}
+): { entries: ProvenanceEntry[]; total: number } {
+  const limit = Math.min(Math.max(Number.isFinite(options.limit) ? Number(options.limit) : 60, 1), 200);
+  const before = Number.isFinite(options.before) ? Number(options.before) : null;
+  const rows =
+    before === null
+      ? db.prepare('SELECT * FROM provenance_log ORDER BY seq DESC LIMIT ?').all(limit)
+      : db.prepare('SELECT * FROM provenance_log WHERE seq < ? ORDER BY seq DESC LIMIT ?').all(before, limit);
+  const total =
+    (db.prepare('SELECT COUNT(*) AS n FROM provenance_log').get() as { n: number } | undefined)?.n ??
+    rows.length;
+  return { entries: rows.map(mapProvenance), total };
 }
 
 export function getUndertakingDossier(

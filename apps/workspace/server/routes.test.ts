@@ -69,7 +69,12 @@ afterAll(async () => {
 
 describe('unauthenticated access', () => {
   it('refuses workspace reads without a session', async () => {
-    for (const route of ['/api/bootstrap', '/api/today', '/api/undertakings/UND-2026-0418']) {
+    for (const route of [
+      '/api/bootstrap',
+      '/api/today',
+      '/api/undertakings/UND-2026-0418',
+      '/api/provenance',
+    ]) {
       const response = await fetch(base + route);
       expect(response.status, route).toBe(401);
     }
@@ -216,5 +221,29 @@ describe('read scope', () => {
     expect(payload.counts.critical + payload.counts.attention + payload.counts.info).toBe(
       payload.items.length
     );
+  });
+
+  it('pages the ledger by seq and reports the whole total', async () => {
+    const { cookie } = await signIn(DEMO_EMAIL, DEMO_PASSWORD);
+    const firstResponse = await fetch(base + '/api/provenance?limit=5', { headers: { cookie } });
+    expect(firstResponse.status).toBe(200);
+    const first = (await firstResponse.json()) as {
+      entries: Array<{ seq: number }>;
+      total: number;
+    };
+    expect(first.entries).toHaveLength(5);
+    expect(first.total).toBeGreaterThan(5);
+
+    const oldest = first.entries[first.entries.length - 1].seq;
+    const nextResponse = await fetch(base + `/api/provenance?limit=5&before=${oldest}`, {
+      headers: { cookie },
+    });
+    const next = (await nextResponse.json()) as { entries: Array<{ seq: number }> };
+    expect(next.entries.length).toBeGreaterThan(0);
+    expect(next.entries.length).toBeLessThanOrEqual(5);
+    expect(next.entries.every((entry) => entry.seq < oldest)).toBe(true);
+    // Pages tile the ledger: nothing appears twice.
+    const seen = new Set(first.entries.map((entry) => entry.seq));
+    expect(next.entries.some((entry) => seen.has(entry.seq))).toBe(false);
   });
 });

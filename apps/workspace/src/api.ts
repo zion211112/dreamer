@@ -1,6 +1,7 @@
 import type {
   BootstrapPayload,
   IntelligenceResponse,
+  ProvenanceEntry,
   TodayPayload,
   UndertakingDossier,
   VerifiableEvidenceBundle,
@@ -102,6 +103,13 @@ export const api = {
 
   bootstrap(actorId: string) {
     return apiFetch<BootstrapPayload>(`/api/bootstrap?actorId=${encodeURIComponent(actorId)}`);
+  },
+
+  /** One older page of the ledger, newest first, keyed by the last seq held. */
+  provenance(before: number) {
+    return apiFetch<{ entries: ProvenanceEntry[]; total: number }>(
+      `/api/provenance?before=${before}`
+    );
   },
 
   getUndertaking(undertakingId: string, actorId: string) {

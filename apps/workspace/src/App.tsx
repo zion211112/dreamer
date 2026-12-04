@@ -155,7 +155,14 @@ export function App() {
     const [paletteOpen, setPaletteOpen] = useState(false);
   const [personaPopover, setPersonaPopover] = useState<'none' | 'topbar'>('none');
   const [profileOpen, setProfileOpen] = useState(false);
-  const [theme, setTheme] = useState<'slate' | 'mineral'>('mineral');
+  // The instrument's light is a preference, so it outlives the tab.
+  const [theme, setTheme] = useState<'slate' | 'mineral'>(() => {
+    try {
+      return localStorage.getItem('aptlabs.theme') === 'slate' ? 'slate' : 'mineral';
+    } catch {
+      return 'mineral';
+    }
+  });
       const monotonicActorId = String(actorId?.replace(/\D/g, '').slice(0, 4) ?? '0000');
   const actorName = data?.currentActor?.name ?? '';
 
@@ -202,6 +209,11 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('aptlabs.theme', theme);
+    } catch {
+      /* a private window may refuse storage; the theme still applies */
+    }
   }, [theme]);
 
   const refreshAll = useCallback(

@@ -18,6 +18,7 @@ import {
   executeCommand,
   exportClaimVcBundle,
   getBootstrap,
+  getProvenancePage,
   getUndertakingDossier,
   queryNetworkReadiness,
   runIntelligenceQuery,
@@ -124,6 +125,25 @@ app.get('/api/bootstrap', (req, res) => {
     // scoped perspective. Writes always use the session identity below.
     const requested = req.query.actorId ? String(req.query.actorId) : '';
     res.json(getBootstrap(db, requested || identity.actorId));
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// The ledger's older pages. Same window as bootstrap, keyed by the seq the
+// reader already holds, so a long ledger is reachable without a fat first read.
+app.get('/api/provenance', (req, res) => {
+  try {
+    const identity = requireIdentity(req, res);
+    if (!identity) return;
+    const rawBefore = req.query.before ? Number(req.query.before) : NaN;
+    const rawLimit = req.query.limit ? Number(req.query.limit) : NaN;
+    res.json(
+      getProvenancePage(db, {
+        before: Number.isFinite(rawBefore) ? rawBefore : undefined,
+        limit: Number.isFinite(rawLimit) ? rawLimit : undefined,
+      })
+    );
   } catch (err) {
     handleError(res, err);
   }

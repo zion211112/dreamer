@@ -88,12 +88,21 @@ rows on screen, including the payload, predecessor, and entry hashes; and a prin
 any surface into paper — chrome and controls leave, ink stays dark in either theme, and the ledger
 keeps its column map at A4 width.
 
+The bootstrap carries the newest window of the ledger (60 entries) plus the ledger's total, and
+**Older entries** reads the page before the last seq the reader holds. The section states what is
+loaded ("120 of 192 entries") rather than implying the window is the canon; search and export act on
+what is loaded, so the CSV is a page, not a claim of completeness. The same window is a deliberate
+first-paint budget, not a visibility boundary: the ledger is network-wide and identical for every
+actor, which is why paging needs no scope filter.
+
 ## API surface
 
 - `GET /api/health` — liveness.
 - `GET /api/auth/session`, `POST /api/auth/demo`, `POST /api/auth/logout` — the identity door.
 - `GET /api/bootstrap` — the authorized workspace payload for the session actor (or the lens).
 - `GET /api/today` — the derived decision queue.
+- `GET /api/provenance?before=<seq>&limit=<n>` — one older page of the ledger, newest first, with the
+  ledger total.
 - `GET /api/undertakings/:id` — one dossier, redacted by scope.
 - `POST /api/commands/execute` — `{ command, payload, idempotencyKey? }` into the kernel.
 - `GET /api/network/readiness`, `GET /api/claims/:id/vc-bundle`, `POST /api/vc/verify`,
