@@ -33,6 +33,12 @@ export function getToday(
   const undertakings = new Map(boot.undertakings.map((u) => [u.id, u]));
   const items: TodayItem[] = [];
 
+  // The queue names the action the reader could take, not the one the system
+  // would like taken: an adjudicator sees "Adjudicate account", everyone else
+  // sees the dossier, where the gate explains the mandate they are missing.
+  const canAdjudicate = actor.permissions.includes('adjudicate_dispute');
+  const canVerify = actor.permissions.includes('verify_claim');
+
   // ---- Assurance: contested accounts first, then work waiting on a reviewer.
   for (const claim of boot.claims) {
     const undertaking = undertakings.get(claim.undertakingId);
@@ -56,7 +62,11 @@ export function getToday(
         undertakingId: claim.undertakingId,
         undertakingCode: undertaking?.code ?? null,
         entityId: claim.id,
-        actionLabel: mine ? 'Open your evidence' : 'Adjudicate account',
+        actionLabel: mine
+          ? 'Open your evidence'
+          : canAdjudicate
+            ? 'Adjudicate account'
+            : 'Open the account',
       });
       continue;
     }
@@ -72,7 +82,7 @@ export function getToday(
         undertakingId: claim.undertakingId,
         undertakingCode: undertaking?.code ?? null,
         entityId: claim.id,
-        actionLabel: 'Review evidence',
+        actionLabel: canVerify ? 'Review evidence' : 'Open the account',
       });
     }
   }
@@ -101,7 +111,7 @@ export function getToday(
         undertakingId: commitment.undertakingId,
         undertakingCode: undertaking?.code ?? null,
         entityId: commitment.id,
-        actionLabel: 'Resolve obligation',
+        actionLabel: canVerify ? 'Resolve obligation' : 'Open the obligation',
       });
     } else if (days <= 14) {
       items.push({
@@ -114,7 +124,9 @@ export function getToday(
         undertakingId: commitment.undertakingId,
         undertakingCode: undertaking?.code ?? null,
         entityId: commitment.id,
-        actionLabel: 'Confirm progress',
+        actionLabel: canVerify || actor.permissions.includes('log_field_activity')
+          ? 'Confirm progress'
+          : 'Open the commitment',
       });
     }
   }
@@ -136,7 +148,9 @@ export function getToday(
       undertakingId: encumbrance.undertakingId,
       undertakingCode: undertaking?.code ?? null,
       entityId: encumbrance.id,
-      actionLabel: 'Resolve collision',
+      actionLabel: actor.permissions.includes('resolve_encumbrance')
+        ? 'Resolve collision'
+        : 'Open the collision',
     });
   }
 
@@ -154,7 +168,9 @@ export function getToday(
       undertakingId: activity.undertakingId,
       undertakingCode: undertaking?.code ?? null,
       entityId: activity.id,
-      actionLabel: 'Reconcile record',
+      actionLabel: actor.permissions.includes('resolve_sync_conflict')
+        ? 'Reconcile record'
+        : 'Open the conflict',
     });
   }
 
@@ -174,7 +190,7 @@ export function getToday(
       undertakingId: null,
       undertakingCode: null,
       entityId: null,
-      actionLabel: 'Open outbox',
+      actionLabel: actor.permissions.includes('connect_dispatch') ? 'Open outbox' : 'Open records',
     });
   }
 

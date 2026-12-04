@@ -78,7 +78,9 @@ lifecycle are separate axes rather than one status field.
 
 Today is derived, not stored: `server/today.ts` turns the redacted bootstrap payload into
 critical, attention, and context items, so the surface inherits every visibility rule the read
-layer applies. The four surfaces live in `apps/workspace/src/operate/` and share one stylesheet
+layer applies. Each item names the action the session actor can actually take — "Adjudicate
+account" only for an actor holding `adjudicate_dispute`, "Open the account" otherwise, because the
+queue should not offer authority the reader does not have. The four surfaces live in `apps/workspace/src/operate/` and share one stylesheet
 and one set of primitives (`ui.tsx`), which is what keeps them looking like one workspace.
 
 Records can leave the workspace two ways: the ledger's **Export CSV** writes exactly the filtered
