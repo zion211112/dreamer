@@ -97,7 +97,17 @@ export function RecordsSurface({
       {lens === 'ledger' ? (
         <Section title="Provenance ledger" meta={entries.length + ' entries'}>
           {entries.length === 0 ? (
-            <Empty title="No entries match." hint="Try an entity code such as UND-2026-0418, or a command such as verify_claim." />
+            <Empty
+              title="No entries match."
+              hint="Try an entity code such as UND-2026-0418, or a command such as verify_claim."
+              action={
+                query ? (
+                  <button className="op-btn" type="button" onClick={() => setQuery('')}>
+                    Clear search
+                  </button>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="op-ledger-wrap">
               <table className="op-ledger op-ledger--proof">
@@ -148,7 +158,17 @@ export function RecordsSurface({
       {lens === 'claims' ? (
         <Section title="Claims register" meta={claims.length + ' claims'}>
           {claims.length === 0 ? (
-            <Empty title="No claims match." hint="Claims appear here the moment an institution asserts delivery." />
+            <Empty
+              title="No claims match."
+              hint="Claims appear here the moment an institution asserts delivery."
+              action={
+                query ? (
+                  <button className="op-btn" type="button" onClick={() => setQuery('')}>
+                    Clear search
+                  </button>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="op-entries">
               {claims.map((claim: Claim) => (
@@ -186,7 +206,17 @@ export function RecordsSurface({
       {lens === 'outbox' ? (
         <Section title="Dispatch outbox" meta={outbox.length + ' events'}>
           {outbox.length === 0 ? (
-            <Empty title="Nothing queued." hint="Outbound integration events appear here before they leave the institution." />
+            <Empty
+              title="Nothing queued."
+              hint="Outbound integration events appear here before they leave the institution."
+              action={
+                query ? (
+                  <button className="op-btn" type="button" onClick={() => setQuery('')}>
+                    Clear search
+                  </button>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="op-ledger-wrap">
               <table className="op-ledger op-ledger--outbox">

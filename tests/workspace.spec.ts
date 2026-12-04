@@ -61,6 +61,11 @@ test.describe('operator workspace', () => {
     await expect(page.locator('.op-ledger tbody tr').first()).toBeVisible();
     await page.getByLabel('Search records').fill('UND-2026-0418');
     await expect(page.locator('.op-ledger tbody tr').first()).toContainText('UND-2026-0418');
+    // A search that finds nothing offers the way back, not just a hint.
+    await page.getByLabel('Search records').fill('zzzz-nothing');
+    await expect(page.getByText('No entries match.')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(page.locator('.op-ledger tbody tr').first()).toBeVisible();
   });
 
   test('opens a claim dossier from records and returns to the claims lens', async ({ page }) => {

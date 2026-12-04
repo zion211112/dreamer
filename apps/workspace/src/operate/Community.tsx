@@ -201,6 +201,13 @@ export function CommunitySurface({
           <Empty
             title="No open work matches."
             hint="Opportunities appear when an institution posts a scoped task with a stated reward."
+            action={
+              needle ? (
+                <button className="op-btn" type="button" onClick={() => setQuery('')}>
+                  Clear search
+                </button>
+              ) : undefined
+            }
           />
         ) : (
           <div className="op-entries">
@@ -231,7 +238,17 @@ export function CommunitySurface({
 
       {lens === 'people' ? (
         people.length === 0 ? (
-          <Empty title="Nobody matches." hint="Search by name, role, or capability." />
+          <Empty
+            title="Nobody matches."
+            hint="Search by name, role, or capability."
+            action={
+              needle ? (
+                <button className="op-btn" type="button" onClick={() => setQuery('')}>
+                  Clear search
+                </button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="op-entries">
             {people.map((person) => (
@@ -264,6 +281,13 @@ export function CommunitySurface({
           <Empty
             title="No published lessons yet."
             hint="A lesson is written by the people who did the work, and stays readable after the undertaking closes."
+            action={
+              needle ? (
+                <button className="op-btn" type="button" onClick={() => setQuery('')}>
+                  Clear search
+                </button>
+              ) : undefined
+            }
           />
         ) : (
           <div className="op-entries">
