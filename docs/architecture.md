@@ -81,6 +81,11 @@ critical, attention, and context items, so the surface inherits every visibility
 layer applies. The four surfaces live in `apps/workspace/src/operate/` and share one stylesheet
 and one set of primitives (`ui.tsx`), which is what keeps them looking like one workspace.
 
+Records can leave the workspace two ways: the ledger's **Export CSV** writes exactly the filtered
+rows on screen, including the payload, predecessor, and entry hashes; and a print stylesheet turns
+any surface into paper — chrome and controls leave, ink stays dark in either theme, and the ledger
+keeps its column map at A4 width.
+
 ## API surface
 
 - `GET /api/health` — liveness.

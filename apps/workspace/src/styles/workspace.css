@@ -4263,6 +4263,140 @@ progress {
   border-left: 2px solid var(--border-strong);
 }
 
+/* ==========================================================================
+   Print: the record on paper.
+   An institutional record gets printed. Chrome and controls leave, the
+   surface becomes a page, and the ink is dark even in the dark theme — a
+   ledger printed grey-on-white is not evidence.
+   ========================================================================== */
+
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .shell {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .module-rail,
+  .context-nav,
+  .topbar,
+  .skip-link,
+  .profile-panel,
+  .op-search,
+  .op-inline-action,
+  .op-btn,
+  .op-toolbar > .op-segmented {
+    display: none !important;
+  }
+
+  .canvas-pane,
+  .operate-scroll {
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .op {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .op-ledger {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 8.5pt;
+  }
+
+  .op-ledger thead {
+    display: table-header-group;
+  }
+
+  .op-ledger tbody tr,
+  .op-row,
+  .op-entry,
+  .op-stat,
+  .op-section {
+    break-inside: avoid;
+  }
+
+  .op-ledger th,
+  .op-ledger td {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+
+  /* On paper the ledger keeps its column map, narrowed to A4: the rationale
+     takes the room, the hash keeps its twelve-character prefix as a reference,
+     and the full chain travels in the CSV export. */
+  .op-ledger {
+    table-layout: fixed !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 7.5pt;
+  }
+
+  .op-ledger col:nth-child(1) {
+    width: 6% !important;
+  }
+
+  .op-ledger col:nth-child(2) {
+    width: 12% !important;
+  }
+
+  .op-ledger col:nth-child(3) {
+    width: 25% !important;
+  }
+
+  .op-ledger col:nth-child(4) {
+    width: 12% !important;
+  }
+
+  .op-ledger col:nth-child(6) {
+    width: 9% !important;
+  }
+
+  .op-ledger td:nth-child(1) {
+    white-space: nowrap;
+  }
+
+  /* Long commands and entity codes break rather than run over their neighbours. */
+  .op-ledger td,
+  .op-ledger th {
+    overflow-wrap: anywhere !important;
+    padding-right: 9px !important;
+  }
+
+  .op-ledger td:first-child,
+  .op-ledger th:first-child {
+    padding-left: 0 !important;
+  }
+
+  /* The aside repeats what the sections say; paper keeps the eyebrow and title. */
+  .op-head-aside {
+    display: none !important;
+  }
+
+  /* Ink on paper, whatever theme the reader works in. */
+  .op,
+  .op * {
+    color: #111 !important;
+    background: transparent !important;
+    border-color: #cfcfcf !important;
+    box-shadow: none !important;
+  }
+}
+
+
 @media (max-width: 1000px) {
   .entry-chain { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 22px; }
 }
