@@ -94,9 +94,31 @@ export function ProfilePanel({
           <button
             key={id}
             role="tab"
+            data-tab={id}
             aria-selected={tab === id}
+            tabIndex={tab === id ? 0 : -1}
             className={`profile-tab ${tab === id ? 'active' : ''}`}
             onClick={() => setTab(id)}
+            onKeyDown={(e) => {
+              const index = TABS.findIndex((t) => t.id === tab);
+              const last = TABS.length - 1;
+              const next =
+                e.key === 'ArrowDown' || e.key === 'ArrowRight'
+                  ? TABS[(index + 1) % TABS.length]
+                  : e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+                    ? TABS[(index - 1 + TABS.length) % TABS.length]
+                    : e.key === 'Home'
+                      ? TABS[0]
+                      : e.key === 'End'
+                        ? TABS[last]
+                        : undefined;
+              if (!next) return;
+              e.preventDefault();
+              setTab(next.id);
+              panelRef.current
+                ?.querySelector<HTMLElement>(`[role="tab"][data-tab="${next.id}"]`)
+                ?.focus();
+            }}
           >
             <Icon size={16} weight={tab === id ? 'fill' : 'regular'} />
             <span>{label}</span>

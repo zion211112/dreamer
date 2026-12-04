@@ -102,12 +102,55 @@ test.describe('operator workspace', () => {
     await expect(page.locator('.au-form')).toBeVisible();
   });
 
+  test('moves dossier strata with the arrow keys and keeps focus with them', async ({ page }) => {
+    await enterWorkspace(page);
+    await page.locator('.op-row').first().click();
+    await expect(page.locator('.op-detail-title')).toBeVisible();
+    const selected = page.locator('.op-tab[aria-selected="true"]');
+    const before = await selected.textContent();
+    await selected.focus();
+    await page.keyboard.press('ArrowRight');
+    const after = page.locator('.op-tab[aria-selected="true"]');
+    await expect(after).toBeFocused();
+    expect(await after.textContent()).not.toBe(before);
+    // Home returns to the first stratum, End to the last.
+    await page.keyboard.press('End');
+    await expect(page.locator('.op-tab').last()).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(page.locator('.op-tab').first()).toBeFocused();
+  });
+
+  test('opens the palette by keyboard, tracks the selection, and gives focus back', async ({ page }) => {
+    await enterWorkspace(page);
+    const records = page.locator('.nav-item', { hasText: 'Records' }).first();
+    await records.focus();
+    await page.keyboard.press('Control+k');
+    const input = page.locator('.palette-input');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAttribute('role', 'combobox');
+    await expect(page.locator('#palette-list')).toHaveAttribute('role', 'listbox');
+    await input.fill('dorm');
+    await page.keyboard.press('ArrowDown');
+    const selected = page.locator('.palette-item[aria-selected="true"]');
+    await expect(selected).toHaveCount(1);
+    await expect(input).toHaveAttribute('aria-activedescendant', await selected.getAttribute('id') ?? '');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.palette-box')).toHaveCount(0);
+    await expect(records).toBeFocused();
+  });
+
   test('closes the account panel from its trigger and from Escape', async ({ page }) => {
     await enterWorkspace(page);
     const trigger = page.getByRole('button', { name: 'Account and settings' });
     await trigger.click();
     await expect(page.locator('.profile-panel')).toBeVisible();
     // Focus lands inside the panel, not on the canvas behind it.
+    await expect(page.getByRole('tab', { name: 'Account' })).toBeFocused();
+    // Arrow keys move selection and focus together, and only one tab is a stop.
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('tab', { name: 'Settings' })).toBeFocused();
+    await expect(page.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Home');
     await expect(page.getByRole('tab', { name: 'Account' })).toBeFocused();
     await trigger.click();
     await expect(page.locator('.profile-panel')).toHaveCount(0);

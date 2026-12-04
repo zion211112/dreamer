@@ -1459,6 +1459,10 @@ textarea:focus-visible {
   outline: none;
 }
 
+.palette-input-row:focus-within {
+  border-bottom-color: var(--ink-primary);
+}
+
 .palette-list {
   max-height: 380px;
   overflow-y: auto;
@@ -4292,6 +4296,7 @@ progress {
   .skip-link,
   .profile-panel,
   .op-search,
+  .op-back,
   .op-inline-action,
   .op-btn,
   .op-toolbar > .op-segmented {
@@ -4394,6 +4399,21 @@ progress {
     border-color: #cfcfcf !important;
     box-shadow: none !important;
   }
+}
+
+/* ==========================================================================
+   Palette focus, outside the layer.
+   The global input ring lives unlayered, so a layered override cannot quiet it.
+   The palette opens already focused; a box inside a box is noise, and the row's
+   own rule darkening is the same cue in the sheet's grammar.
+   ========================================================================== */
+
+.palette-input:focus-visible {
+  outline: none;
+}
+
+.palette-input-row:focus-within {
+  border-bottom-color: var(--ink-primary);
 }
 
 

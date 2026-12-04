@@ -261,10 +261,17 @@ export function Tabs<T extends string>({
 }) {
   const base = useId();
 
+  // Selection and focus travel together: a roving tab stop that stays behind on
+  // the tab the reader just left strands them two presses from where they are.
+  function select(next: { value: T } | undefined) {
+    if (!next) return;
+    onChange(next.value);
+    document.getElementById(base + '-tab-' + next.value)?.focus();
+  }
+
   function step(delta: number) {
     const index = tabs.findIndex((tab) => tab.value === value);
-    const next = tabs[(index + delta + tabs.length) % tabs.length];
-    if (next) onChange(next.value);
+    select(tabs[(index + delta + tabs.length) % tabs.length]);
   }
 
   return (
@@ -288,6 +295,12 @@ export function Tabs<T extends string>({
               } else if (event.key === 'ArrowLeft') {
                 event.preventDefault();
                 step(-1);
+              } else if (event.key === 'Home') {
+                event.preventDefault();
+                select(tabs[0]);
+              } else if (event.key === 'End') {
+                event.preventDefault();
+                select(tabs[tabs.length - 1]);
               }
             }}
             onClick={() => onChange(tab.value)}

@@ -230,13 +230,19 @@ export function CommandPalette({
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (open) {
-      setQuery('');
-      setSelectedIdx(0);
-      setTimeout(() => inputRef.current?.focus(), 20);
-    }
+    if (!open) return;
+    // The palette borrows the reader's place; closing it gives that place back.
+    returnFocusRef.current = document.activeElement as HTMLElement | null;
+    setQuery('');
+    setSelectedIdx(0);
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
+    return () => {
+      window.clearTimeout(timer);
+      returnFocusRef.current?.focus?.();
+    };
   }, [open]);
 
   const items = useMemo(() => {
@@ -306,16 +312,39 @@ export function CommandPalette({
       .slice(0, 14);
   }, [data, query, onOpenUndertaking, onSwitchPersona, onNavigateSurface, onEnterFieldMode]);
 
+  useEffect(() => {
+    if (!open) return;
+    const active = items[selectedIdx];
+    if (active) document.getElementById('palette-opt-' + active.id)?.scrollIntoView({ block: 'nearest' });
+  }, [open, items, selectedIdx]);
+
   if (!open) return null;
+
+  const selectedId = items[selectedIdx] ? 'palette-opt-' + items[selectedIdx].id : undefined;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="palette-box" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="palette-box"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          // The input is the palette; Tab has nowhere else to go inside it.
+          if (e.key === 'Tab') e.preventDefault();
+        }}
+      >
         <div className="palette-input-row">
           <Search size={15} style={{ color: 'var(--ink-tertiary)' }} />
           <input
             ref={inputRef}
             className="palette-input"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="palette-list"
+            aria-autocomplete="list"
+            aria-activedescendant={selectedId}
             value={query}
             onChange={(e) => {
               setQuery(e.currentTarget.value);
@@ -340,10 +369,14 @@ export function CommandPalette({
           />
           <span className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>ESC</span>
         </div>
-        <div className="palette-list">
+        <div className="palette-list" id="palette-list" role="listbox" aria-label="Palette results">
           {items.map((it, idx) => (
             <button
               key={it.id}
+              id={'palette-opt-' + it.id}
+              role="option"
+              aria-selected={idx === selectedIdx}
+              tabIndex={-1}
               className={`palette-item ${idx === selectedIdx ? 'selected' : ''}`}
               onMouseEnter={() => setSelectedIdx(idx)}
               onClick={() => {
