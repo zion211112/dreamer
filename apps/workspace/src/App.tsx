@@ -123,6 +123,8 @@ export function App() {
   // Entry gate: landing → sign-in → workspace. Entry is only reachable with a
   // live session; the workspace reads at that session's actor scope.
   const [entryStage, setEntryStage] = useState<'landing' | 'access' | 'workspace'>('landing');
+  // Set when the server says the session is gone, so the door can explain itself.
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [data, setData] = useState<BootstrapPayload | null>(null);
   const [moduleId, setModuleId] = useState<ModuleId>('operate');
   const [operateModule, setOperateModule] = useState<OperateModule>('today');
@@ -228,6 +230,18 @@ export function App() {
     };
   }, []);
 
+  // A 401 mid-session means the cookie is gone: send the reader back to the
+  // door with the reason, rather than leaving a dead error note in a surface
+  // that can no longer load anything.
+  useEffect(() => {
+    const onExpired = () => {
+      setSessionNotice('Your session ended. Sign in again.');
+      setEntryStage('access');
+    };
+    window.addEventListener('apt:session-expired', onExpired);
+    return () => window.removeEventListener('apt:session-expired', onExpired);
+  }, []);
+
   useEffect(() => {
     if (entryStage !== 'workspace') return;
     setLoadError(null);
@@ -328,8 +342,13 @@ export function App() {
     return (
       <EntrySurface
         stage={entryStage}
-        onStage={(next) => setEntryStage(next)}
+        notice={sessionNotice}
+        onStage={(next) => {
+          setSessionNotice(null);
+          setEntryStage(next);
+        }}
         onEnter={(nextActorId) => {
+          setSessionNotice(null);
           setActorId(nextActorId);
           setEntryStage('workspace');
         }}

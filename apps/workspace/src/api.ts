@@ -21,6 +21,13 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   }
   const res = await fetch(url, { ...init, headers });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !url.startsWith('/api/auth/')) {
+    // The session cookie is gone or expired. What that means for the shell is
+    // not the client's call, so the answer is announced and the shell decides.
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('apt:session-expired'));
+    }
+  }
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`) as Error & {
       code?: string;

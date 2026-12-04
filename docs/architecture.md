@@ -54,7 +54,9 @@ api/                    the Vercel function entry and its bundled server
 - `POST /api/auth/demo` opens the published demo identity (`nadia@demo.aptlabs.local`,
   `PilotDemo!2026`) and returns 503 `DEMO_UNAVAILABLE` when the demo people are not seeded.
   Seven demo people share that published password; the gate says so plainly.
-- Anonymous requests to protected routes receive 401 `UNAUTHENTICATED`.
+- Anonymous requests to protected routes receive 401 `UNAUTHENTICATED`. When a session ends
+  mid-use, the client sends the reader back to the access door with that reason instead of
+  leaving a surface whose every read now fails.
 
 ## The kernel
 

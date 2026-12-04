@@ -14,6 +14,8 @@ type Props = {
   stage: 'landing' | 'access';
   onStage: (stage: 'landing' | 'access') => void;
   onEnter: (actorId: string) => void;
+  /** Why the visitor was sent back here, when it was not their own choice. */
+  notice?: string | null;
 };
 
 /**
@@ -24,7 +26,7 @@ type Props = {
  * the workspace means holding a session, and the operator account is a real
  * account with a real password rather than a bypass.
  */
-export function EntrySurface({ onStage, onEnter }: Props) {
+export function EntrySurface({ onStage, onEnter, notice }: Props) {
   const [email, setEmail] = useState(DEMO_EMAIL);
   const [password, setPassword] = useState(DEMO_PASSWORD);
   const [busy, setBusy] = useState(false);
@@ -102,6 +104,12 @@ export function EntrySurface({ onStage, onEnter }: Props) {
               required
             />
           </div>
+
+          {notice ? (
+            <p className="au-notice" role="status">
+              {notice}
+            </p>
+          ) : null}
 
           {error ? (
             <p className="au-error" role="alert">

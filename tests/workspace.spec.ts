@@ -77,4 +77,18 @@ test.describe('operator workspace', () => {
     await expect(page.locator('.op-title')).toHaveText('Records');
     await expect(page.getByRole('button', { name: 'Claims' })).toHaveAttribute('aria-pressed', 'true');
   });
+
+  test('returns to the door when the session ends mid-write', async ({ page, context }) => {
+    await enterWorkspace(page);
+    await page.locator('.nav-item', { hasText: 'Community' }).first().click();
+    await page.getByRole('button', { name: 'Publish a lesson' }).click();
+    await page.locator('.op-form input.op-input').first().fill('A lesson the door refused');
+    await page.locator('.op-form textarea.op-input').fill('Written after the session cookie was cleared, so the kernel should answer 401.');
+    await context.clearCookies();
+    await page.getByRole('button', { name: 'Publish as knowledge' }).click();
+    // The write is refused by the session, and the shell returns the reader to
+    // the published door with the reason rather than a dead error in the form.
+    await expect(page.getByText('Your session ended. Sign in again.')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.au-form')).toBeVisible();
+  });
 });

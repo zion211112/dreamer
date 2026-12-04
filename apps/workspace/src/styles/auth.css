@@ -175,6 +175,15 @@
   color: #9f2f2d;
 }
 
+.au .au-notice {
+  margin: -2px 0 16px;
+  padding-left: 10px;
+  border-left: 2px solid var(--au-accent);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--au-muted);
+}
+
 .au .au-submit {
   height: 46px;
   margin-top: 4px;
