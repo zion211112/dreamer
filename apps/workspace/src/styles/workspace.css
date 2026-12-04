@@ -4632,8 +4632,9 @@ progress {
   bottom: 8px;
   z-index: 90;
   /* Wide enough for the rail plus a readable content column; the old 296px
-     squeezed values into three-line stubs. */
-  width: 412px;
+     squeezed values into three-line stubs, and 412px still clipped a county
+     name at 11px mono. */
+  width: 440px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
