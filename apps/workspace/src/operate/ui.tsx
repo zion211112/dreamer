@@ -57,17 +57,25 @@ export function Stats({
 export function Section({
   title,
   meta,
+  action,
   children,
 }: {
   title: string;
   meta?: ReactNode;
+  /** A small action that belongs to the section as a whole, e.g. Export. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="op-section">
       <div className="op-section-head">
         <h2 className="op-section-title">{title}</h2>
-        {meta ? <span className="op-section-meta">{meta}</span> : null}
+        {meta || action ? (
+          <div className="op-section-tail">
+            {meta ? <span className="op-section-meta">{meta}</span> : null}
+            {action}
+          </div>
+        ) : null}
       </div>
       {children}
     </section>

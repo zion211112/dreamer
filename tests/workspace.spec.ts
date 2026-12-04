@@ -66,6 +66,11 @@ test.describe('operator workspace', () => {
     await expect(page.getByText('No entries match.')).toBeVisible();
     await page.getByRole('button', { name: 'Clear search' }).click();
     await expect(page.locator('.op-ledger tbody tr').first()).toBeVisible();
+    // The canon can leave the building: the filtered view downloads as CSV.
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export CSV' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(/^aptlabs-ledger-\d{4}-\d{2}-\d{2}\.csv$/);
   });
 
   test('opens a claim dossier from records and returns to the claims lens', async ({ page }) => {

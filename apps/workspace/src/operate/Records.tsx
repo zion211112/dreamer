@@ -16,6 +16,51 @@ function matches(entry: ProvenanceEntry, query: string): boolean {
   );
 }
 
+/** The ledger as an auditor would take it away: one row per appended entry. */
+function ledgerCsv(entries: ProvenanceEntry[]): string {
+  const head = [
+    'seq',
+    'recorded_at',
+    'command',
+    'entity_type',
+    'entity_id',
+    'actor',
+    'institution',
+    'rationale',
+    'payload_hash',
+    'prev_log_hash',
+    'entry_hash',
+  ];
+  const cell = (value: unknown) => {
+    const text = String(value ?? '');
+    return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  };
+  const rows = entries.map((entry) => [
+    entry.seq,
+    entry.createdAt,
+    entry.commandName,
+    entry.entityType,
+    entry.entityId,
+    entry.actorId,
+    entry.institutionId,
+    entry.rationale,
+    entry.payloadHash,
+    entry.prevLogHash,
+    entry.entryHash,
+  ]);
+  return [head, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
+}
+
+function exportLedger(entries: ProvenanceEntry[]): void {
+  const blob = new Blob([ledgerCsv(entries)], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'aptlabs-ledger-' + new Date().toISOString().slice(0, 10) + '.csv';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 /**
  * Records is the canon: what was appended, by whom, in what order. It is the
  * only surface where the answer to "why is this like this?" is literally a list.
@@ -95,11 +140,26 @@ export function RecordsSurface({
       </div>
 
       {lens === 'ledger' ? (
-        <Section title="Provenance ledger" meta={entries.length + ' entries'}>
+        <Section
+          title="Provenance ledger"
+          meta={entries.length + ' entries'}
+          action={
+            entries.length > 0 ? (
+              <button
+                className="op-inline-action"
+                type="button"
+                onClick={() => exportLedger(entries)}
+                title={'Download these ' + entries.length + ' entries as CSV'}
+              >
+                Export CSV
+              </button>
+            ) : undefined
+          }
+        >
           {entries.length === 0 ? (
             <Empty
               title="No entries match."
-              hint="Try an entity code such as UND-2026-0418, or a command such as verify_claim."
+              hint="Try a command such as verify_claim, an entity code, or an actor id."
               action={
                 query ? (
                   <button className="op-btn" type="button" onClick={() => setQuery('')}>
