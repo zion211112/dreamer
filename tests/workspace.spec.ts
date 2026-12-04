@@ -62,4 +62,19 @@ test.describe('operator workspace', () => {
     await page.getByLabel('Search records').fill('UND-2026-0418');
     await expect(page.locator('.op-ledger tbody tr').first()).toContainText('UND-2026-0418');
   });
+
+  test('opens a claim dossier from records and returns to the claims lens', async ({ page }) => {
+    await enterWorkspace(page);
+    await page.locator('.nav-item', { hasText: 'Records' }).first().click();
+    await page.getByRole('button', { name: 'Claims' }).click();
+    const open = page.getByRole('button', { name: 'Open dossier' }).first();
+    await expect(open).toBeVisible({ timeout: 20_000 });
+    await open.click();
+    await expect(page.locator('.op-detail-title')).toBeVisible();
+    // The dossier remembers the surface it was opened from, not a fixed default.
+    await expect(page.locator('.op-back')).toHaveText('Records');
+    await page.locator('.op-back').click();
+    await expect(page.locator('.op-title')).toHaveText('Records');
+    await expect(page.getByRole('button', { name: 'Claims' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });

@@ -102,9 +102,10 @@ client routes.
   throwaway SQLite file (anonymous refusal, CSRF, throttle, wrong password, lens scope) plus
   unit suites.
 - `npm run test:e2e` — Playwright: the landing door, the demo sign-in, Today, My work into a
-  dossier, Community's governed publish, Records' ledger filter, and dispatching a queued outbox
-  event into a ledger entry. It boots its own server against a per-run temporary database, so a
-  run cannot inherit the previous run's writes.
+  dossier, Community's governed publish, Records' ledger filter, dispatching a queued outbox
+  event into a ledger entry, and opening a claim's dossier from Records and returning to the
+  Claims lens. It boots its own server against a per-run temporary database, so a run cannot
+  inherit the previous run's writes.
 
 ## Boundaries (not verified)
 
