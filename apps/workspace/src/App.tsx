@@ -32,7 +32,7 @@ import type {
 } from '../shared/types';
 import { AptLabsMark } from './components/AptLabsMark';
 import { EntrySurface } from './components/EntrySurface';
-import { LandingSurface } from './components/LandingSurface';
+
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { api } from './api';
 import {
@@ -42,14 +42,15 @@ import {
 } from './components/EpistemicUI';
 import type { UndertakingStratum } from './components/UndertakingWorkspace';
 import { WorkspaceOverview } from './components/WorkspaceOverview';
-import { PilotModules, type PilotModule } from './components/PilotModules';
+import { LandingSurface } from './components/LandingSurface';
+
 import { CommonsModule } from './components/CommonsModule';
 import { NetworkModule } from './components/NetworkModule';
 import { WorkbenchModule } from './components/WorkbenchModule';
 import { RecordsModule } from './components/RecordsModule';
 import { IntelligenceWorkbench } from './components/IntelligenceWorkbench';
 import { StudioSurface } from './components/StudioSurface';
-import { OnboardSurface } from './components/OnboardSurface';
+
 import { ConnectSurface, FieldModeSurface } from './components/ConnectAndField';
 import {
   CommandPalette,
@@ -58,7 +59,7 @@ import {
 import { ProfilePanel } from './components/ProfilePanel';
 
 type ModuleId = 'operate' | 'studio' | 'connect';
-type OperateModule = 'overview' | 'onboard' | 'commons' | 'network' | 'workbench' | 'records' | 'intelligence';
+type OperateModule = 'overview' | 'commons' | 'network' | 'workbench' | 'records' | 'intelligence';
 type StudioTab = 'workflows' | 'packs' | 'ontology' | 'authority' | 'ai_connectors';
 type ConnectTab = 'flows' | 'capital' | 'portal' | 'outbox' | 'vc_verifier';
 
@@ -76,7 +77,6 @@ const MODULE_META: Record<ModuleId, { title: string; tag: string }> = {
 
 const OPERATE_LABEL: Record<OperateModule, string> = {
   overview: 'Today',
-  onboard: 'Onboard',
   commons: 'Community',
   network: 'Network',
   workbench: 'My work',
@@ -121,8 +121,6 @@ function normalizeOperateSlug(slug: string): OperateModule {
     case 'workbench':
     case 'undertakings':
       return 'workbench';
-    case 'onboard':
-      return 'onboard';
     case 'records':
     case 'assurance':
       return 'records';
@@ -271,9 +269,7 @@ export function App() {
     }
     if (
       moduleId === 'operate' &&
-      (operateModule === 'onboard' ||
-        operateModule === 'network' ||
-        operateModule === 'intelligence')
+      (operateModule === 'network' || operateModule === 'intelligence')
     ) {
       setOperateModule('overview');
     }
@@ -708,11 +704,6 @@ export function App() {
                     <span className="nav-item-left"><Layers size={13.5} strokeWidth={1.6} /> Today</span>
                   </button>
 
-                  {advancedMode && (
-                    <button className={`nav-item ${operateModule === 'onboard' ? 'active' : ''}`} onClick={() => { setReturnTo(null); setOperateModule('onboard'); }}>
-                      <span className="nav-item-left"><Fingerprint size={13.5} strokeWidth={1.6} /> Onboard</span>
-                    </button>
-                  )}
                   <button className={`nav-item ${operateModule === 'workbench' ? 'active' : ''}`} onClick={() => { setWorkbenchAssetView(false); setReturnTo(null); setOperateModule('workbench'); }}>
                     <span className="nav-item-left"><Briefcase size={13.5} strokeWidth={1.6} /> My work</span>
                   </button>
@@ -982,27 +973,22 @@ export function App() {
               />
             </div>
           ) : (
-            <PilotModules
-              module="today"
-              onToast={pushToast}
-              onNavigate={(m: PilotModule) => {
-                setModuleId('operate');
-                setOperateModule(m === 'today' ? 'overview' : m === 'community' ? 'commons' : m === 'work' ? 'workbench' : 'records');
+            <WorkspaceOverview
+              data={data}
+              onOpenUndertaking={handleOpenUndertaking}
+              onNavigate={(s, tab) => {
+                setModuleId(s);
+                if (s === 'operate') setOperateModule(normalizeOperateSlug(tab));
+                if (s === 'studio') setStudioTab(tab as StudioTab);
+                if (s === 'connect') setConnectTab(tab as ConnectTab);
               }}
+              onExecuteCommand={handleExecuteCommand}
             />
           )
         )}
 
-        {/* OPERATE · ONBOARD (SESSION-BOUND LIVE DOMAIN) */}
-        {moduleId === 'operate' && operateModule === 'onboard' && advancedMode && (
-          <ErrorBoundary>
-            <OnboardSurface onToast={pushToast} />
-          </ErrorBoundary>
-        )}
-
         {/* OPERATE · 01 COMMONS */}
         {moduleId === 'operate' && operateModule === 'commons' && (
-          advancedMode ? (
           <ErrorBoundary>
           <CommonsModule
             data={data}
@@ -1015,16 +1001,6 @@ export function App() {
             }}
           />
         </ErrorBoundary>
-        ) : (
-          <PilotModules
-            module="community"
-            onToast={pushToast}
-            onNavigate={(m: PilotModule) => {
-              setModuleId('operate');
-              setOperateModule(m === 'today' ? 'overview' : m === 'community' ? 'commons' : m === 'work' ? 'workbench' : 'records');
-            }}
-          />
-        )
         )}
 
         {/* OPERATE · 02 NETWORK */}
@@ -1049,7 +1025,6 @@ export function App() {
 
         {/* OPERATE · 03 WORKBENCH */}
         {moduleId === 'operate' && operateModule === 'workbench' && (
-          advancedMode ? (
           <ErrorBoundary>
           <WorkbenchModule
             data={data}
@@ -1082,21 +1057,10 @@ export function App() {
             }}
           />
         </ErrorBoundary>
-        ) : (
-          <PilotModules
-            module="work"
-            onToast={pushToast}
-            onNavigate={(m: PilotModule) => {
-              setModuleId('operate');
-              setOperateModule(m === 'today' ? 'overview' : m === 'community' ? 'commons' : m === 'work' ? 'workbench' : 'records');
-            }}
-          />
-        )
         )}
 
         {/* OPERATE · 04 RECORDS */}
         {moduleId === 'operate' && operateModule === 'records' && (
-          advancedMode ? (
           <ErrorBoundary>
           <RecordsModule
             data={data}
@@ -1104,16 +1068,6 @@ export function App() {
             onExportVcToVerifier={handleExportVcToVerifier}
           />
         </ErrorBoundary>
-        ) : (
-          <PilotModules
-            module="records"
-            onToast={pushToast}
-            onNavigate={(m: PilotModule) => {
-              setModuleId('operate');
-              setOperateModule(m === 'today' ? 'overview' : m === 'community' ? 'commons' : m === 'work' ? 'workbench' : 'records');
-            }}
-          />
-        )
         )}
 
         {/* OPERATE · 05 INTELLIGENCE */}

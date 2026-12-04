@@ -3,9 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getDb } from './db.js';
 import { seedIfEmpty } from './seed.js';
-import { createPilotRouter } from './pilot/routes.js';
-import { PilotService } from './pilot/service.js';
-import { readCookie, SESSION_COOKIE } from './pilot/security.js';
+import { createAuthRouter, resolveSession, readCookie, SESSION_COOKIE, type WorkspaceIdentity } from './auth.js';
 import {
   EngineError,
   executeCommand,
@@ -22,35 +20,17 @@ import {
 const db = getDb();
 seedIfEmpty(db);
 
-/**
- * One workspace, one identity. The kernel's rich demo records remain the data
- * surface; authority comes from an authenticated session, never from the query
- * string or request body. Accounts are pilot_persons rows linked to a kernel
- * actor through `kernel_actor_id`.
- */
-const pilotAuth = new PilotService(db);
-
 const app = express();
 app.use(express.json({ limit: '5mb' }));
 // Behind the Vercel edge the client address arrives in a forwarded header.
 app.set('trust proxy', process.env.VERCEL ? 1 : false);
 
-// Session and account endpoints (login, logout, session, password). The pilot
-// domain endpoints remain available for the operational record; the workspace
-// UI uses the existing kernel modules.
-app.use('/api/pilot', createPilotRouter(db));
-
-interface WorkspaceIdentity {
-  personId: string;
-  displayName: string;
-  email: string;
-  actorId: string;
-  isOperator: boolean;
-  csrfToken: string;
-}
+// Session and account endpoints (login, logout, session, password).
+app.use('/api/auth', createAuthRouter(db));
 
 function resolveIdentity(req: express.Request): WorkspaceIdentity | null {
-  const session = pilotAuth.resolveSession(
+  const session = resolveSession(
+    db,
     readCookie(req, SESSION_COOKIE),
     String(req.headers['user-agent'] ?? '')
   );

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { initPpeSchema } from './ppe.js';
 import { initHumanFlowSchema } from './humanFlow.js';
-import { initPilotSchema } from './pilot/schema.js';
+import { initAuthSchema } from './auth.js';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'aptlabs.db');
@@ -336,5 +336,5 @@ export function initSchema(db: Database.Database): void {
   `);
   initPpeSchema(db);
   initHumanFlowSchema(db);
-  initPilotSchema(db);
+  initAuthSchema(db);
 }

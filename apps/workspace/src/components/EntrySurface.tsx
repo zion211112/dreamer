@@ -3,8 +3,8 @@ import { api } from '../api';
 import '../styles/auth.css';
 
 /**
- * Demonstration identity. Maps to a real pilot_persons row linked to the kernel
- * actor it appears as, so the shell and this screen agree on identity.
+ * Demonstration identity. Maps to a real person row in the auth layer,
+ * linked to the kernel actor it appears as, so the shell and this screen agree.
  */
 const DEMO_EMAIL = '';
 const DEMO_PASSWORD = '';
@@ -18,9 +18,8 @@ type Props = {
 /**
  * The inner door.
  *
- * Credentials go to the pilot identity layer, which issues an HttpOnly session;
- * only the kernel actor id leaves this screen. The phone number is carried with
- * the credential set — the pilot API keys sign-in on email today.
+ * Credentials go to the auth layer, which issues an HttpOnly session;
+ * only the kernel actor id leaves this screen. Sign-in is on email today.
  */
 export function EntrySurface({ onStage, onEnter }: Props) {
   const [email, setEmail] = useState(DEMO_EMAIL);

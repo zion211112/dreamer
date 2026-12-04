@@ -21,9 +21,9 @@ import type { BootstrapPayload, Intention, KnowledgeRecord } from '../../shared/
 import { EpistemicPill, HashBadge, ScopeBadge, formatKes, formatShortTime } from './EpistemicUI';
 import { DomainMosaic, EntityEmblem, type EmblemKind } from './OntologyGlyphs';
 import type { UndertakingStratum } from './UndertakingWorkspace';
-import { BenbenosPilotSurface } from './BenbenosPilotSurface';
 
-type CommonsView = 'pilot' | 'stream' | 'blueprints' | 'board' | 'matrix' | 'panes' | 'briefs';
+
+type CommonsView = 'stream' | 'blueprints' | 'board' | 'matrix' | 'panes' | 'briefs';
 
 interface SlidingPaneItem {
   id: string;
@@ -251,7 +251,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
   return (
     <div className="canvas-scroll">
       {/* Header */}
-      {view !== 'pilot' && (
+      {(
         <div className="oma-page-head">
           <div>
             <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ink-tertiary)', marginBottom: 4 }}>
@@ -280,8 +280,8 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
       )}
 
       {/* Curated Channels + Mode Switcher Bar */}
-      <div className={`module-toolbar ${view === 'pilot' ? 'pilot-module-toolbar' : ''}`}>
-        {view !== 'pilot' && view !== 'stream' && (
+      <div className="module-toolbar">
+        {view !== 'stream' && (
           <div className="channel-strip">
             {channels.map((ch) => (
               <button
@@ -297,7 +297,7 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          {view !== 'pilot' && (
+          {(
             <input
               className="input"
               style={{ width: 210, maxWidth: '100%', padding: '5px 9px', fontSize: 12 }}
@@ -353,19 +353,11 @@ export function CommonsModule({ data, onExecuteCommand, onOpenUndertaking, onOpe
             >
               <Compass size={12} /> Briefs ({data.intentions.filter((i) => !i.undertakingId).length})
             </button>
-            <button
-              className={`view-switch-btn ${view === 'pilot' ? 'active' : ''}`}
-              onClick={() => setView('pilot')}
-              title="Benbenos animation briefs"
-            >
-              <BookOpen size={12} /> Benbenos
-            </button>
           </div>
           </details>
         </div>
       </div>
 
-      {view === 'pilot' && <BenbenosPilotSurface mode="commons" onOpenWorkbench={onOpenWorkbench} />}
 
       {/* ====================================================================
           DEFAULT SUBLIME VIEW: COMMUNITY IDEAS & SOCIOLOGY COMMONS

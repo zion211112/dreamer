@@ -23,9 +23,7 @@ import type {
 } from '../../shared/types';
 import { EpistemicPill, FourAxisPips, formatKes } from './EpistemicUI';
 import { UndertakingWorkspace, type UndertakingStratum } from './UndertakingWorkspace';
-import { BenbenosPilotSurface } from './BenbenosPilotSurface';
-
-type StageFilter = 'pilot' | 'assets' | 'cells' | 'all' | 'intake';
+type StageFilter = 'assets' | 'cells' | 'all' | 'intake';
 
 interface Props {
   data: BootstrapPayload;
@@ -149,7 +147,6 @@ export function WorkbenchModule({
               { id: 'assets', label: 'Assets & Builds', count: stageCounts.assets },
               { id: 'cells', label: 'Production Cells', count: stageCounts.cells },
               { id: 'intake', label: 'Intake', count: stageCounts.intake },
-              { id: 'pilot', label: 'Benbenos' },
             ] as Array<{ id: StageFilter; label: string; count?: number }>
           ).map(({ id, label, count }) => (
             <button
@@ -163,7 +160,7 @@ export function WorkbenchModule({
           ))}
         </div>
 
-        {stageFilter !== 'pilot' && (
+        {(
           <div className="wb-quick-switcher">
             {stageFilter === 'assets' ? (
             data.human.assets.map((a) => (
@@ -230,9 +227,7 @@ export function WorkbenchModule({
       {/* ====================================================================
           DEFAULT SUBLIME VIEW: ASSETS & BUILDS (BENBENOS, APT-LABS, ETC.)
           ==================================================================== */}
-      {stageFilter === 'pilot' ? (
-        <BenbenosPilotSurface mode="workbench" onOpenCommons={onOpenCommonsBriefs} />
-      ) : stageFilter === 'assets' && activeAsset ? (() => {
+      {stageFilter === 'assets' && activeAsset ? (() => {
         const fundedPct = Math.min(
           100,
           Math.round((activeAsset.fundingRaisedKes / Math.max(1, activeAsset.fundingGoalKes)) * 100)
