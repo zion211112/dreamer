@@ -274,7 +274,12 @@ export function RecordsSurface({
               }
             />
           ) : (
-            <div className="op-ledger-wrap">
+            <div
+              className="op-ledger-wrap"
+              role="region"
+              aria-label="Provenance ledger, scrollable"
+              tabIndex={0}
+            >
               <table className="op-ledger op-ledger--proof">
                 <caption className="sr-only">Provenance ledger, newest first</caption>
                 <colgroup>
@@ -384,7 +389,12 @@ export function RecordsSurface({
               }
             />
           ) : (
-            <div className="op-ledger-wrap">
+            <div
+              className="op-ledger-wrap"
+              role="region"
+              aria-label="Outbox, scrollable"
+              tabIndex={0}
+            >
               <table className="op-ledger op-ledger--outbox">
               <caption className="sr-only">Outbox events and their delivery state</caption>
                 <colgroup>

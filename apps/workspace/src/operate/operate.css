@@ -587,7 +587,10 @@
 
 .op-ledger {
   width: 100%;
-  min-width: 680px;
+  /* The rationale is the flexible column; below this the fixed columns eat it
+     whole (at 680 it was 24px wide, one letter per line). Under 900 the wrap
+     scrolls instead of pretending the table fits. */
+  min-width: 900px;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 12.5px;
@@ -966,6 +969,7 @@
   .op-stat-hint { grid-column: 2; grid-row: 2; margin-top: 2px; }
   /* A six-column ledger cannot be read in 350px; each entry becomes a block. */
   .op-ledger-wrap { overflow-x: visible; }
+  .op-ledger { width: 100%; min-width: 0; }
   .op-ledger--proof, .op-ledger--outbox { display: block; min-width: 0; table-layout: auto; }
   .op-ledger--proof thead, .op-ledger--outbox thead { display: none; }
   .op-ledger--proof tbody, .op-ledger--proof tr, .op-ledger--proof td,
