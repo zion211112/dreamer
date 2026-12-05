@@ -4299,7 +4299,11 @@ progress {
   .op-back,
   .op-inline-action,
   .op-btn,
-  .op-toolbar > .op-segmented {
+  .op-toolbar > .op-segmented,
+  /* Paper has no pointer: a row's verb and a dossier's strata strip are
+     affordances, not content. The heading above the material says what it is. */
+  .op-row-action,
+  .op-tabs {
     display: none !important;
   }
 
