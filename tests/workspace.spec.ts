@@ -96,7 +96,7 @@ test.describe('operator workspace', () => {
     // A search that finds nothing offers the way back, not just a hint.
     await page.getByLabel('Search records').fill('zzzz-nothing');
     await expect(page.getByText('No entries match.')).toBeVisible();
-    await page.getByRole('button', { name: 'Clear search' }).click();
+    await page.locator('.op-empty').getByRole('button', { name: 'Clear search' }).click();
     await expect(page.locator('.op-ledger tbody tr').first()).toBeVisible();
     // The chain's claim is checkable from the surface that makes it.
     await page.getByRole('button', { name: 'Verify chain' }).click();
@@ -106,6 +106,23 @@ test.describe('operator workspace', () => {
     await page.getByRole('button', { name: 'Export CSV' }).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/^aptlabs-ledger-\d{4}-\d{2}-\d{2}\.csv$/);
+  });
+
+  test('clears a records search from the field itself', async ({ page }) => {
+    await enterWorkspace(page);
+    await page.locator('.nav-item', { hasText: 'Records' }).first().click();
+    await expect(page.locator('.op-ledger tbody tr').first()).toBeVisible();
+    await page.getByLabel('Search records').fill('zzzz-nothing');
+    await expect(page.getByText('No entries match.')).toBeVisible();
+    // The field owns a clear affordance in ink, not the browser's blue glyph.
+    await page.locator('.op-search-clear').click();
+    await expect(page.getByLabel('Search records')).toHaveValue('');
+    await expect(page.locator('.op-ledger tbody tr').first()).toBeVisible();
+    // Escape returns the register without moving focus out of the field.
+    await page.getByLabel('Search records').fill('UND-2026-0418');
+    await page.getByLabel('Search records').press('Escape');
+    await expect(page.getByLabel('Search records')).toHaveValue('');
+    await expect(page.getByLabel('Search records')).toBeFocused();
   });
 
   test('opens a claim dossier from records and returns to the claims lens', async ({ page }) => {

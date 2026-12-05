@@ -675,7 +675,8 @@
 .op-search:focus-within { border-bottom-color: var(--ink-primary); }
 
 .op-search input {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   border: 0;
   outline: 0;
   background: transparent;
@@ -685,6 +686,36 @@
 }
 
 .op-search input::placeholder { color: var(--ink-tertiary); }
+
+/* Chromium's native search-cancel button is a blue glyph on a monochrome
+   surface. Hide it and show the same intent in ink. */
+.op-search input::-webkit-search-cancel-button,
+.op-search input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.op-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-tertiary);
+  cursor: pointer;
+}
+
+.op-search-clear:hover { color: var(--ink-primary); }
+
+.op-search-clear:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 1px;
+}
 
 .op-btn {
   display: inline-flex;

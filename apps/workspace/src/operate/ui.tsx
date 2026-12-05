@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { toneForState, type EpistemicTone } from '../components/EpistemicUI';
-import { AlertTriangle, ArrowRight, ChevronRight, Search } from '../components/icons';
+import { AlertTriangle, ArrowRight, ChevronRight, Search, X } from '../components/icons';
 
 /* ==========================================================================
    The small vocabulary every Operate surface shares. Nothing here is a card:
@@ -241,7 +241,23 @@ export function SearchField({
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && value) {
+            event.preventDefault();
+            onChange('');
+          }
+        }}
       />
+      {value ? (
+        <button
+          type="button"
+          className="op-search-clear"
+          onClick={() => onChange('')}
+          aria-label="Clear search"
+        >
+          <X size={12} aria-hidden="true" />
+        </button>
+      ) : null}
     </div>
   );
 }
