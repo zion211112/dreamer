@@ -259,7 +259,7 @@ export function CommandPalette({
         id: `u-${u.id}`,
         group: 'UNDERTAKING',
         label: `${u.code} — ${u.title}`,
-        sub: `wf@${u.workflowVersion} · ${u.assuranceState}`,
+        sub: `Workflow v${u.workflowVersion} · ${u.assuranceState.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())}`,
         run: () => onOpenUndertaking(u.id),
       });
     }
@@ -365,7 +365,7 @@ export function CommandPalette({
                 onClose();
               }
             }}
-            placeholder="Jump to Undertaking, Persona, Studio Compiler, VC Verifier, or Field Mode..."
+            placeholder="Jump to undertaking, person or studio"
           />
           <span className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>ESC</span>
         </div>
