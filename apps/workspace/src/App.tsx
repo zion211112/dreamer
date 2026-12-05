@@ -213,6 +213,10 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    // The phone's address bar is part of the surface: keep its tint with the theme.
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'slate' ? '#141816' : '#f7f6f3');
     try {
       localStorage.setItem('aptlabs.theme', theme);
     } catch {

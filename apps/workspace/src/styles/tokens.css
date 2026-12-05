@@ -13,6 +13,9 @@
 
 :root,
 [data-theme='mineral'] {
+  /* Native chrome — scrollbars, autofill, pickers — follows the instrument. */
+  color-scheme: light;
+
   /* Paper */
   --bg-rail: #f1efea;
   --bg-nav: #f7f6f3;
@@ -97,6 +100,8 @@
 
 /* Flat matte obsidian — the long-session alternate. Same geometry, no gradients. */
 [data-theme='slate'] {
+  color-scheme: dark;
+
   --bg-rail: #0b0d0c;
   --bg-nav: #111413;
   --bg-canvas: #141816;
