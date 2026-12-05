@@ -9,7 +9,7 @@
   --lp-canvas: #f7f6f3;
   --lp-ink: #111111;
   --lp-muted: #787774;
-  --lp-faint: #a09a92;
+  --lp-faint: #726f6c; /* 4.6:1 on the canvas — 9px metadata has to be readable */
   --lp-line: #eaeaea;
   --lp-accent: #956400;
   --lp-brass: #9a7b4f;

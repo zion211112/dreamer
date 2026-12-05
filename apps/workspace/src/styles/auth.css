@@ -9,7 +9,7 @@
   --au-surface: #fffdf8;
   --au-ink: #141310;
   --au-muted: #6f6a61;
-  --au-soft: #847e74;
+  --au-soft: #736d64; /* 4.6:1 on the access card; was 3.8:1 at 9px */
   --au-line: #e3ded3;
   --au-accent: #b07a2a;
   --au-serif: 'Instrument Serif', 'Newsreader', 'Iowan Old Style', Georgia, serif;
