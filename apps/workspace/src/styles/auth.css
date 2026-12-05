@@ -254,13 +254,24 @@
 .au .au-note {
   margin: 12px 0 0;
   font-family: var(--au-mono);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--au-soft);
   text-align: center;
-  line-height: 1.7;
+  line-height: 1.75;
+}
+
+/* The password is case-sensitive: printing it in the note's uppercase voice
+   would hand the reader a credential that cannot sign in. */
+.au .au-note code {
+  font-family: var(--au-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--au-ink);
 }
 
 .au .au-hint {
