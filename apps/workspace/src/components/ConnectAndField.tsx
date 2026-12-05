@@ -932,7 +932,9 @@ export function FieldModeSurface({
   onExitFieldMode: () => void;
 }) {
   const [isOffline, setIsOffline] = useState(false);
-  const [outbox, setOutbox] = useState<OfflineFieldItem[]>(() => loadOfflineOutbox());
+  const [outbox, setOutbox] = useState<OfflineFieldItem[]>(() =>
+    loadOfflineOutbox(data.currentActor.id)
+  );
   const [undertakingId, setUndertakingId] = useState(data.undertakings[0]?.id ?? 'UND-2026-0422');
   const [workTitle, setWorkTitle] = useState('Site Progress & Material Delivery Check');
   const [activityType, setActivityType] = useState('field_log');
@@ -944,6 +946,9 @@ export function FieldModeSurface({
   const openServerConflicts = data.activities.filter(
     (a) => a.syncConflict && !a.syncConflict.resolved
   );
+  // The demo mandate governs workflows; it does not seal field evidence. Do not
+  // present an editable form whose one action is disabled and unexplained.
+  const canCapture = data.currentActor.permissions.includes('log_field_activity');
 
   const handleCapture = async () => {
     const observedAt = new Date().toISOString();
@@ -966,7 +971,7 @@ export function FieldModeSurface({
     if (isOffline) {
       const next = [item, ...outbox];
       setOutbox(next);
-      saveOfflineOutbox(next);
+      saveOfflineOutbox(data.currentActor.id, next);
       setSummary('');
     } else {
       await onExecuteCommand('log_field_activity', item as unknown as Record<string, unknown>);
@@ -978,7 +983,7 @@ export function FieldModeSurface({
     if (outbox.length === 0 || isOffline) return;
     await onExecuteCommand('sync_field_batch', { items: outbox });
     setOutbox([]);
-    saveOfflineOutbox([]);
+    saveOfflineOutbox(data.currentActor.id, []);
   };
 
   return (
@@ -1002,10 +1007,12 @@ export function FieldModeSurface({
           </div>
         </div>
         <div className="field-head-actions">
-          <button className="btn field-head-ghost" onClick={() => setIsOffline((v) => !v)}>
-            {isOffline ? <Wifi size={13} /> : <CloudOff size={13} />}
-            {isOffline ? 'Go Online' : 'Simulate Offline'}
-          </button>
+          {canCapture && (
+            <button className="btn field-head-ghost" onClick={() => setIsOffline((v) => !v)}>
+              {isOffline ? <Wifi size={13} /> : <CloudOff size={13} />}
+              {isOffline ? 'Go Online' : 'Simulate Offline'}
+            </button>
+          )}
           <button className="btn field-head-solid" onClick={onExitFieldMode}>
             Exit Field Mode
           </button>
@@ -1036,9 +1043,26 @@ export function FieldModeSurface({
         <div className="section-block">
           <div className="section-head">
             <span className="section-head-title">FIELD ACTIVITY &amp; EVIDENCE CAPTURE</span>
-            <EpistemicPill label={isOffline ? 'local_outbox' : 'live_sync'} tone={isOffline ? 'contested' : 'verified'} />
+            <EpistemicPill
+              label={canCapture ? (isOffline ? 'local_outbox' : 'live_sync') : 'view_only'}
+              tone={canCapture ? (isOffline ? 'contested' : 'verified') : 'neutral'}
+            />
           </div>
           <div className="section-body">
+            {!canCapture && (
+              <p className="field-mandate" id="field-mandate">
+                <strong>View only under this mandate.</strong> This session signs as{' '}
+                {data.currentActor.role}. Field evidence is sealed by the roles who hold{' '}
+                <code>log_field_activity</code> — the Lead Facilities Coordinator and school
+                custodians — and arrives in Records with its device hash. The form below shows what
+                they submit.
+              </p>
+            )}
+            <fieldset
+              className="field-form-set"
+              disabled={!canCapture}
+              aria-describedby={canCapture ? undefined : 'field-mandate'}
+            >
             <div className="field-group">
               <label className="field-label">Assigned Undertaking</label>
               <select className="select" value={undertakingId} onChange={(e) => setUndertakingId(e.currentTarget.value)}>
@@ -1081,24 +1105,28 @@ export function FieldModeSurface({
               <label className="field-label">Photo / Document Evidence Caption (Hashed SHA-256 on Device)</label>
               <input className="input" value={photoCaption} onChange={(e) => setPhotoCaption(e.currentTarget.value)} />
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 12, color: 'var(--ink-secondary)' }}>
-              <input
-                type="checkbox"
-                checked={simulateConflict}
-                onChange={(e) => setSimulateConflict(e.currentTarget.checked)}
-              />
-              Simulate concurrent Coordinator desk edit (triggers explicit Conflict Resolution Queue on sync)
-            </label>
-            <button
-              className="btn btn-authority field-touch-btn"
-              style={{ width: '100%' }}
-              disabled={!data.currentActor.permissions.includes('log_field_activity')}
-              onClick={handleCapture}
-            >
-              {isOffline
-                ? 'Seal & Save to Offline Device Outbox (SHA-256)'
-                : 'Capture, Hash & Sync Field Record'}
-            </button>
+            {canCapture && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 12, color: 'var(--ink-secondary)' }}>
+                <input
+                  type="checkbox"
+                  checked={simulateConflict}
+                  onChange={(e) => setSimulateConflict(e.currentTarget.checked)}
+                />
+                Simulate concurrent Coordinator desk edit (triggers explicit Conflict Resolution Queue on sync)
+              </label>
+            )}
+            </fieldset>
+            {canCapture && (
+              <button
+                className="btn btn-authority field-touch-btn"
+                style={{ width: '100%' }}
+                onClick={handleCapture}
+              >
+                {isOffline
+                  ? 'Seal & Save to Offline Device Outbox (SHA-256)'
+                  : 'Capture, Hash & Sync Field Record'}
+              </button>
+            )}
           </div>
         </div>
 

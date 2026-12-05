@@ -235,6 +235,10 @@ test.describe('operator workspace', () => {
     await enterWorkspace(page);
     await page.getByLabel('Open offline-first field mode').click();
     await expect(page.locator('.field-head-title')).toContainText('APT-LABS FIELD SURFACE');
+    // The demo mandate governs workflows, not field capture: the surface says
+    // so and never offers a capture action this session cannot complete.
+    await expect(page.locator('.field-mandate')).toContainText('View only under this mandate');
+    await expect(page.getByRole('button', { name: /Capture, Hash/ })).toHaveCount(0);
     // The header's actions wrap under the title instead of pushing it into a
     // one-word column, and the page never scrolls sideways.
     const overflow = await page.evaluate(

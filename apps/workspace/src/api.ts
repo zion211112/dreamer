@@ -250,18 +250,30 @@ export interface OfflineFieldItem {
 
 const OFFLINE_KEY = 'aptlabs_offline_field_outbox_v1';
 
-export function loadOfflineOutbox(): OfflineFieldItem[] {
+/*
+ * A device outbox belongs to the person who sealed it. Scoping the key to the
+ * session actor keeps one operator's unsynced captures out of the next
+ * operator's queue — otherwise a later sign-in would replay another person's
+ * observations under its own authority.
+ */
+function outboxKey(actorId: string): string {
+  return `${OFFLINE_KEY}:${actorId}`;
+}
+
+export function loadOfflineOutbox(actorId: string): OfflineFieldItem[] {
   try {
-    const raw = localStorage.getItem(OFFLINE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const raw = localStorage.getItem(outboxKey(actorId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
-export function saveOfflineOutbox(items: OfflineFieldItem[]): void {
+export function saveOfflineOutbox(actorId: string, items: OfflineFieldItem[]): void {
   try {
-    localStorage.setItem(OFFLINE_KEY, JSON.stringify(items));
+    localStorage.setItem(outboxKey(actorId), JSON.stringify(items));
   } catch {
     // ignore quota issues
   }
