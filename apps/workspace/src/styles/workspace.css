@@ -1519,6 +1519,90 @@ textarea:focus-visible {
 }
 
 /* Field Mode Ergonomics */
+.field-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 20px;
+  /* A fixed ink plate, not --ink-primary: in the dark theme that token is the
+     light text colour, and the header would turn white with white type. */
+  background: #151513;
+  color: #fdfcf9;
+}
+
+.field-head.is-offline { background: var(--ep-contested); }
+
+.field-head-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.field-head-copy { min-width: 0; }
+
+.field-head-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.field-head-sub {
+  font-size: 12px;
+  opacity: 0.88;
+  line-height: 1.45;
+}
+
+.field-head-actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.field-head-ghost {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.field-head-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.field-head-solid {
+  background: #fff;
+  color: #151513;
+  border-color: #fff;
+}
+
+.field-head-solid:hover:not(:disabled) {
+  background: #f1efea;
+  border-color: #f1efea;
+}
+
+@media (max-width: 620px) {
+  .field-head {
+    align-items: flex-start;
+    padding: 10px 14px 12px;
+  }
+  .field-head-id { flex: 1 1 100%; }
+  .field-head-hash { display: none; }
+  .field-head-actions { flex: 1 1 100%; }
+  .field-head-actions .btn {
+    flex: 1 1 0;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+
 .field-shell {
   max-width: 780px;
   margin: 0 auto;
@@ -5001,3 +5085,9 @@ progress {
 }
 .profile-action.danger { color: var(--ep-contested); }
 .profile-action.danger:hover { background: var(--ep-contested-bg); color: var(--ep-contested); }
+
+/* Field header, unlayered on purpose. The form reset's `color: inherit` sits
+   outside @layer components, so a layered colour loses to the header's white
+   even at higher specificity; the solid button then read white on white. */
+.field-head .field-head-ghost { color: #fff; }
+.field-head .field-head-solid { color: #151513; }

@@ -229,4 +229,21 @@ test.describe('operator workspace', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('.context-nav')).toBeVisible();
   });
+
+  test('opens field mode at phone width and leaves it from the header', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enterWorkspace(page);
+    await page.getByLabel('Open offline-first field mode').click();
+    await expect(page.locator('.field-head-title')).toContainText('APT-LABS FIELD SURFACE');
+    // The header's actions wrap under the title instead of pushing it into a
+    // one-word column, and the page never scrolls sideways.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    const exit = page.getByRole('button', { name: 'Exit Field Mode' });
+    await expect(exit).toBeInViewport();
+    await exit.click();
+    await expect(page.locator('.op-title')).toHaveText('Today');
+  });
 });

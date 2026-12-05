@@ -984,45 +984,29 @@ export function FieldModeSurface({
   return (
     <div style={{ height: '100vh', overflowY: 'auto', background: 'var(--bg-canvas)' }}>
       {/* Dedicated High-Contrast Field Header */}
-      <div
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 20,
-          background: isOffline ? 'var(--ep-contested)' : 'var(--ink-primary)',
-          color: '#fdfcf9',
-          padding: '12px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className={'field-head' + (isOffline ? ' is-offline' : '')}>
+        <div className="field-head-id">
           {isOffline ? <WifiOff size={18} /> : <Wifi size={18} />}
-          <div>
-            <div className="mono" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em' }}>
+          <div className="field-head-copy">
+            <div className="mono field-head-title">
               APT-LABS FIELD SURFACE · {isOffline ? 'OFFLINE LOCAL STORAGE MODE' : 'CONNECTED TO KERNEL'}
             </div>
-            <div style={{ fontSize: 12, opacity: 0.88 }}>
-              {data.currentActor.name} ({data.currentInstitution.code}) · Device Hashing Active (WebCrypto SHA-256)
+            {/* A phone in the field gets the narrowest header: the actor and the
+                seal, not the sentence about hashing repeated three times. */}
+            <div className="field-head-sub">
+              <span className="field-head-who">
+                {data.currentActor.name} ({data.currentInstitution.code})
+              </span>
+              <span className="field-head-hash">· Device Hashing Active (WebCrypto SHA-256)</span>
             </div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            className="btn"
-            style={{ background: 'rgba(255,255,255,0.14)', color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}
-            onClick={() => setIsOffline((v) => !v)}
-          >
+        <div className="field-head-actions">
+          <button className="btn field-head-ghost" onClick={() => setIsOffline((v) => !v)}>
             {isOffline ? <Wifi size={13} /> : <CloudOff size={13} />}
             {isOffline ? 'Go Online' : 'Simulate Offline'}
           </button>
-          <button
-            className="btn"
-            style={{ background: '#fff', color: '#151513', borderColor: '#fff' }}
-            onClick={onExitFieldMode}
-          >
+          <button className="btn field-head-solid" onClick={onExitFieldMode}>
             Exit Field Mode
           </button>
         </div>
