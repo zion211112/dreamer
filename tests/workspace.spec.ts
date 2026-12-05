@@ -29,6 +29,28 @@ test.describe('operator workspace', () => {
     await expect(page.locator('.op-facts')).toContainText('Envelope');
   });
 
+  test('keeps the dossier in the address and restores it on reload', async ({ page }) => {
+    await enterWorkspace(page);
+    await expect(page).toHaveURL(/#\/today$/);
+    await page.locator('.nav-item', { hasText: 'My work' }).first().click();
+    await expect(page).toHaveURL(/#\/work$/);
+    await page.locator('.op-und').first().click();
+    await expect(page.locator('.op-detail-title')).toBeVisible();
+    await expect(page).toHaveURL(/#\/work\/UND-[A-Z0-9-]+$/);
+    const title = await page.locator('.op-detail-title').innerText();
+    const dossierUrl = page.url();
+
+    // A reload is a cold start against the same session: the link is the state.
+    await page.reload();
+    await expect(page.locator('.op-detail-title')).toHaveText(title);
+    expect(page.url()).toBe(dossierUrl);
+
+    // Leaving the dossier leaves the address too.
+    await page.locator('.op-back').click();
+    await expect(page.locator('.op-title')).toHaveText('My work');
+    await expect(page).toHaveURL(/#\/work$/);
+  });
+
   test('publishes a lesson into institutional memory', async ({ page }) => {
     await enterWorkspace(page);
     await page.locator('.nav-item', { hasText: 'Community' }).first().click();

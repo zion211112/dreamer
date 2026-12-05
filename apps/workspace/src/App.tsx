@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Briefcase,
@@ -135,6 +135,10 @@ export function App() {
   // Set when another surface asks to open a specific dossier; the operate
   // surface consumes it and then clears it.
   const [focusUndertakingId, setFocusUndertakingId] = useState<string | null>(null);
+  // The dossier the work surface is showing. The shell mirrors it into the
+  // address so a dossier can be linked to and a reload lands where it left off.
+  const [openDossierId, setOpenDossierId] = useState<string | null>(null);
+  const hashReady = useRef(false);
 
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>('WF-FAC-2.2-DRAFT');
   const [inspected, setInspected] = useState<InspectedEntity | null>(null);
@@ -333,6 +337,41 @@ export function App() {
     setModuleId('operate');
     setOperateModule('work');
   }, []);
+
+  // A workspace URL names a surface, and a dossier names its undertaking:
+  // `#/records` or `#/work/UND-2026-0418`. Reads are one-time on entry and on a
+  // hash change; writes replace rather than push, so the back button still
+  // leaves the workspace instead of walking a trail of tabs.
+  useLayoutEffect(() => {
+    if (entryStage !== 'workspace' || !data) return;
+    const apply = () => {
+      const match = window.location.hash.match(
+        /^#\/(today|work|community|records|network|intelligence)(?:\/([A-Za-z0-9_-]+))?$/
+      );
+      if (!match) return;
+      setModuleId('operate');
+      if (match[1] === 'work' && match[2]) {
+        handleOpenUndertaking(match[2]);
+      } else {
+        setOperateModule(match[1] as OperateModule);
+      }
+    };
+    apply();
+    hashReady.current = true;
+    window.addEventListener('hashchange', apply);
+    return () => window.removeEventListener('hashchange', apply);
+  }, [entryStage, data, handleOpenUndertaking]);
+
+  useEffect(() => {
+    if (!hashReady.current || entryStage !== 'workspace' || moduleId !== 'operate' || !data) return;
+    const next =
+      operateModule === 'work' && openDossierId
+        ? '#/work/' + openDossierId
+        : '#/' + operateModule;
+    if (window.location.hash === next) return;
+    window.history.replaceState(null, '', next);
+  }, [entryStage, moduleId, operateModule, openDossierId, data]);
+
 
   const handleOpenPilotWorkbench = useCallback(() => {
     setModuleId('operate');
@@ -873,6 +912,7 @@ export function App() {
                 notify={pushToast}
                 focusUndertakingId={focusUndertakingId}
                 onFocusConsumed={() => setFocusUndertakingId(null)}
+                onDossierChange={setOpenDossierId}
               />
             </div>
           )}

@@ -68,13 +68,13 @@ lifecycle are separate axes rather than one status field.
 
 ## Surfaces
 
-| Surface | Route (client) | Reads | Writes |
+| Surface | Address | Reads | Writes |
 | --- | --- | --- | --- |
-| Today | `/operate/today` | `GET /api/today` | — |
-| My work | `/operate/work` | `GET /api/bootstrap` | — |
-| Dossier | `/operate/work/:id` | `GET /api/undertakings/:id` | `executeCommand` (gated per permission) |
-| Community | `/operate/community` | `GET /api/bootstrap` | `publish_knowledge_record` |
-| Records | `/operate/records` | `GET /api/bootstrap` | `connect_dispatch_webhook` (gated by `connect_dispatch`) |
+| Today | `#/today` | `GET /api/today` | — |
+| My work | `#/work` | `GET /api/bootstrap` | — |
+| Dossier | `#/work/:id` | `GET /api/undertakings/:id` | `executeCommand` (gated per permission) |
+| Community | `#/community` | `GET /api/bootstrap` | `publish_knowledge_record` |
+| Records | `#/records` | `GET /api/bootstrap` | `connect_dispatch_webhook` (gated by `connect_dispatch`) |
 
 Today is derived, not stored: `server/today.ts` turns the redacted bootstrap payload into
 critical, attention, and context items, so the surface inherits every visibility rule the read
@@ -82,6 +82,12 @@ layer applies. Each item names the action the session actor can actually take �
 account" only for an actor holding `adjudicate_dispute`, "Open the account" otherwise, because the
 queue should not offer authority the reader does not have. The four surfaces live in `apps/workspace/src/operate/` and share one stylesheet
 and one set of primitives (`ui.tsx`), which is what keeps them looking like one workspace.
+
+The surface is in the address, so a reload restores it and a dossier can be pasted into a message:
+`#/work/UND-2026-0418`. The shell reads the hash once on entry and on `hashchange`, then replaces it as
+the reader moves (closing a dossier drops the id); addresses that name no surface are ignored. Entry
+itself is never addressed — the door is session-bound, so a shared dossier link still meets the door
+first and lands on the dossier once the session exists.
 
 Records can leave the workspace two ways: the ledger's **Export CSV** writes exactly the filtered
 rows on screen, including the payload, predecessor, and entry hashes; and a print stylesheet turns

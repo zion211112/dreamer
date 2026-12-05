@@ -29,6 +29,7 @@ export function OperateSurface({
   notify,
   focusUndertakingId,
   onFocusConsumed,
+  onDossierChange,
 }: {
   data: BootstrapPayload;
   module: OperateModule;
@@ -37,6 +38,8 @@ export function OperateSurface({
   notify: (message: string, tone?: 'ok' | 'error') => void;
   focusUndertakingId?: string | null;
   onFocusConsumed?: () => void;
+  /** The dossier currently open, or null when the reader is back on the list. */
+  onDossierChange?: (undertakingId: string | null) => void;
 }) {
   const actor: Actor = data.currentActor;
   const [today, setToday] = useState<TodayPayload | null>(null);
@@ -88,6 +91,11 @@ export function OperateSurface({
   useEffect(() => {
     if (selectedId) void loadDossier(selectedId);
   }, [selectedId, loadDossier]);
+
+  // The shell mirrors this into the address so a dossier can be linked to.
+  useEffect(() => {
+    onDossierChange?.(selectedId);
+  }, [selectedId, onDossierChange]);
 
   // Another surface can ask to open a dossier by id; consume it once.
   useEffect(() => {
