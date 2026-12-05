@@ -583,6 +583,11 @@
 
 /* ---------- Ledger table ---------- */
 
+.op-ledger-wrap:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 3px;
+}
+
 .op-ledger-wrap { margin-top: 18px; overflow-x: auto; }
 
 .op-ledger {
@@ -673,6 +678,13 @@
 }
 
 .op-search:focus-within { border-bottom-color: var(--ink-primary); }
+
+/* The field suppresses its own outline, so the container carries the ring:
+   a colour shift alone is not a reliable focus indicator. */
+.op-search:has(input:focus-visible) {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 3px;
+}
 
 .op-search input {
   flex: 1;
@@ -1008,8 +1020,16 @@
   .op-ledger--proof tr, .op-ledger--outbox tr { padding: 12px 0 13px; border-bottom: 1px solid var(--border-hairline); }
   .op-ledger--proof tr:hover td, .op-ledger--outbox tr:hover td { background: none; }
   .op-ledger--proof td, .op-ledger--outbox td { padding: 0; border-bottom: 0; }
-  .op-ledger--proof td:nth-child(2), .op-ledger--proof td:nth-child(6) { display: none; }
-  .op-ledger--proof td:nth-child(1) { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-tertiary); }
+  .op-ledger--proof td:nth-child(6) { display: none; }
+  .op-ledger--proof td:nth-child(1),
+  .op-ledger--proof td:nth-child(2) {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-tertiary);
+  }
+  /* Sequence and time share the first line: order is evidence, not decoration. */
+  .op-ledger--proof td:nth-child(2)::before { content: '·'; margin: 0 7px 0 3px; }
   .op-ledger--proof td:nth-child(3) { margin-top: 3px; font-size: 11.5px; }
   .op-ledger--proof td:nth-child(4) { margin-top: 1px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-tertiary); }
   .op-ledger--proof td:nth-child(5) { margin-top: 6px; }
@@ -1020,6 +1040,14 @@
   .op-ledger--outbox td:nth-child(4) { margin-top: 7px; }
   .op-ledger--outbox td:nth-child(6) { margin-top: 9px; }
   .op-ledger--proof .op-mono, .op-ledger--outbox .op-mono { white-space: normal; overflow: visible; text-overflow: clip; }
+
+  /* A strip that scrolls without a visible edge clips the last label mid-word.
+     Wrapped tabs are honest; the underline still marks the selection. */
+  .op-tabs {
+    flex-wrap: wrap;
+    gap: 0 18px;
+    overflow: visible;
+  }
   .op-search { min-width: 0; width: 100%; }
   .op-toolbar { align-items: stretch; }
   /* Title over its tail: a section's counts and actions are one line, not a

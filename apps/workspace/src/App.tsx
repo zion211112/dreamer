@@ -583,6 +583,7 @@ export function App() {
             className="rail-icon-btn"
             onClick={() => setFieldMode(true)}
             title="Offline-First Field Mode"
+            aria-label="Open offline-first field mode"
           >
             <Smartphone size={15} strokeWidth={1.6} />
           </button>
@@ -590,6 +591,9 @@ export function App() {
             className="rail-icon-btn"
             onClick={() => setPaletteOpen(true)}
             title="Command Palette (⌘K)"
+            aria-label="Open command palette"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
           >
             <Search size={15} strokeWidth={1.6} />
           </button>
