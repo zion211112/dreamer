@@ -250,4 +250,23 @@ test.describe('operator workspace', () => {
     await exit.click();
     await expect(page.locator('.op-title')).toHaveText('Today');
   });
+
+  test('keeps the publish form inside the phone column', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enterWorkspace(page);
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    await page.locator('.nav-item', { hasText: 'Community' }).click();
+    await page.getByRole('button', { name: 'Publish a lesson' }).click();
+    const form = page.locator('.op-form');
+    await expect(form).toBeVisible();
+    const note = page.locator('.op-form-actions .op-section-meta');
+    const [formBox, noteBox] = await Promise.all([form.boundingBox(), note.boundingBox()]);
+    expect(formBox).not.toBeNull();
+    expect(noteBox).not.toBeNull();
+    expect(noteBox!.x + noteBox!.width).toBeLessThanOrEqual(formBox!.x + formBox!.width);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+  });
 });

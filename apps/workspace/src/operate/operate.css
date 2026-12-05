@@ -1057,7 +1057,12 @@
      between them. */
   .op-section-tail { width: 100%; flex-wrap: wrap; justify-content: flex-start; gap: 7px 14px; }
   /* The count takes its own line; the actions share the next one. */
-  .op-section-meta { white-space: nowrap; flex-basis: 100%; }
+  .op-section-tail .op-section-meta { white-space: nowrap; flex-basis: 100%; }
+  /* A form's footer is not a section tail. On a phone the button takes the
+     width and the note wraps beneath it instead of running past the edge. */
+  .op-form-actions { flex-wrap: wrap; gap: 10px; }
+  .op-form-actions .op-btn { flex: 1 1 100%; }
+  .op-form-actions .op-section-meta { white-space: normal; flex-basis: 100%; line-height: 1.5; }
 }
 
 @media (prefers-reduced-motion: reduce) {
