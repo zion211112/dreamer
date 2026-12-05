@@ -31,6 +31,7 @@ export function getToday(
   const institution = boot.currentInstitution;
   const institutions = new Map(boot.institutions.map((i) => [i.id, i]));
   const undertakings = new Map(boot.undertakings.map((u) => [u.id, u]));
+  const actors = new Map(boot.actors.map((a) => [a.id, a]));
   const items: TodayItem[] = [];
 
   // The queue names the action the reader could take, not the one the system
@@ -43,6 +44,7 @@ export function getToday(
   for (const claim of boot.claims) {
     const undertaking = undertakings.get(claim.undertakingId);
     const mine = claim.submittedBy === actor.id;
+    const submitter = actors.get(claim.submittedBy)?.name ?? claim.submittedBy;
     const contested =
       claim.assuranceState === 'contested' ||
       claim.assuranceState === 'rejected' ||
@@ -58,7 +60,10 @@ export function getToday(
         detail:
           claim.reviewNotes ??
           claim.assertionText,
-        meta: `${claim.code} · ${undertaking?.code ?? claim.undertakingId}`,
+        // The row appends the undertaking code; repeating it here read as a
+        // duplicate. Who filed the account is the fact that distinguishes two
+        // claims that share a title.
+        meta: `${claim.code} · filed by ${submitter}`,
         undertakingId: claim.undertakingId,
         undertakingCode: undertaking?.code ?? null,
         entityId: claim.id,
@@ -78,7 +83,7 @@ export function getToday(
         severity: 'attention',
         title: claim.title,
         detail: claim.assertionText,
-        meta: `${claim.code} · ${undertaking?.code ?? claim.undertakingId} · awaiting verification`,
+        meta: `${claim.code} · filed by ${submitter} · awaiting verification`,
         undertakingId: claim.undertakingId,
         undertakingCode: undertaking?.code ?? null,
         entityId: claim.id,

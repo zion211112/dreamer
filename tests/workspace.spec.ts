@@ -4,7 +4,17 @@ async function enterWorkspace(page: Page) {
   await page.goto('/');
   // A visitor meets the landing first, then the access step, then the door.
   await page.getByRole('button', { name: 'Start building', exact: true }).click();
-  await page.getByRole('button', { name: 'Enter the demo workspace' }).click();
+  const demo = page.getByRole('button', { name: 'Enter the demo workspace' });
+  await demo.waitFor();
+  // The access card enters over ~840ms. Clicking mid-animation makes the
+  // actionability check chase a moving box; let the animations settle first.
+  await page.evaluate(async () => {
+    await Promise.race([
+      Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 1200)),
+    ]);
+  });
+  await demo.click();
   await expect(page.locator('.op-title')).toBeVisible();
 }
 
