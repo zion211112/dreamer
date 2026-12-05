@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BootstrapPayload, ChainVerification, Claim, ProvenanceEntry } from '../../shared/types';
 import { api } from '../api';
 import { Chip, Empty, SearchField, Segmented, Section, Stats, Surface, clockTime, shortDate } from './ui';
@@ -132,6 +132,43 @@ export function RecordsSurface({
     }
   }
 
+  // A search answers for the ledger, not for the page in view: when a query is
+  // present and the reader still holds only the newest window, read the rest.
+  const searchPaging = useRef(false);
+  useEffect(() => {
+    if (!query || searchPaging.current) return;
+    const last = ledger[ledger.length - 1];
+    if (!last || ledger.length >= ledgerTotal) return;
+    searchPaging.current = true;
+    setLoadingOlder(true);
+    (async () => {
+      let cursor = last.seq;
+      let held = ledger.length;
+      let total = ledgerTotal;
+      const collected: ProvenanceEntry[] = [];
+      for (let page = 0; page < 20 && held < total && cursor > 1; page += 1) {
+        const next = await api.provenance(cursor);
+        if (next.entries.length === 0) break;
+        collected.push(...next.entries);
+        held += next.entries.length;
+        total = next.total;
+        cursor = next.entries[next.entries.length - 1].seq;
+      }
+      if (collected.length > 0) {
+        setOlder((prev) => [...prev, ...collected]);
+        setChain(null);
+      }
+    })()
+      .catch((err) => {
+        setOlderError(err instanceof Error ? err.message : 'Older entries could not be read.');
+      })
+      .finally(() => {
+        searchPaging.current = false;
+        setLoadingOlder(false);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, ledger.length, ledgerTotal]);
+
   async function verifyChain() {
     const newest = ledger[0];
     const oldest = ledger[ledger.length - 1];
@@ -200,9 +237,16 @@ export function RecordsSurface({
         <Section
           title="Provenance ledger"
           meta={
-            query || !windowed
-              ? entries.length + ' entries'
-              : ledger.length + ' of ' + ledgerTotal.toLocaleString('en-KE') + ' entries'
+            query
+              ? loadingOlder && ledger.length < ledgerTotal
+                ? 'searching ' + ledgerTotal.toLocaleString('en-KE') + ' entries…'
+                : (entries.length === 1 ? '1 match' : entries.length + ' matches') +
+                  ' in ' +
+                  ledgerTotal.toLocaleString('en-KE') +
+                  ' entries'
+              : !windowed
+                ? entries.length + ' entries'
+                : ledger.length + ' of ' + ledgerTotal.toLocaleString('en-KE') + ' entries'
           }
           action={
             <>

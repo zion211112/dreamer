@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  Cpu,
-  GitBranch,
-  Layers,
-  Play,
-  Rocket,
-  Save,
-  Shield,
-  Sliders,
-  XCircle,
-} from './icons';
-import type { BootstrapPayload, WorkflowDefinition, WorkflowStageDef } from '../../shared/types';
+import { GitBranch, Play, Rocket, Save } from './icons';
+import type {
+  BootstrapPayload,
+  StudioExtension,
+  WorkflowDefinition,
+  WorkflowStageDef,
+} from '../../shared/types';
 import { api } from '../api';
 import { EpistemicPill } from './EpistemicUI';
+import { Chip, Empty, Section, Surface } from '../operate/ui';
+import {
+  FieldList,
+  RuleBoard,
+  SpecSheet,
+  TierLadder,
+  type AiTiers,
+  type SchemaField,
+  type SodRule,
+} from './GovernancePanels';
 
 interface Props {
   data: BootstrapPayload;
@@ -73,50 +77,37 @@ export function StudioSurface({
 
   if (studioTab === 'workflows') {
     return (
-      <div className="canvas-scroll">
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-end',
-            paddingBottom: 16,
-            borderBottom: '1px solid var(--border-hairline)',
-            marginBottom: 20,
-            flexWrap: 'wrap',
-            gap: 12,
-          }}
+      <div className="canvas-scroll op-canvas">
+        <Surface
+          wide
+          eyebrow={<span>{data.currentInstitution.name}</span>}
+          title={selectedWf?.name ?? 'Versioned workflow state machines'}
+          lead={
+            <>
+              A workflow is a typed state machine: it fixes the stages, the authority each stage
+              needs, and the evidence a claim must carry. A published release governs newly
+              constituted undertakings; undertakings already bound keep the version they were
+              constituted under.
+            </>
+          }
+          aside={
+            selectedWf ? (
+              <>
+                <span className="op-aside-line">
+                  {editStages.length} stages · {selectedWf.mandatoryEvidenceChecklist.length} evidence items
+                </span>
+              </>
+            ) : null
+          }
         >
-          <div>
-            <div className="mono" style={{ fontSize: 10, letterSpacing: '0.09em', color: 'var(--ink-tertiary)', marginBottom: 5 }}>
-              STUDIO · {selectedWf ? `${selectedWf.code}@${selectedWf.version}` : 'WORKFLOW COMPILER'}
-            </div>
-            <h1 className="constitutional-title">
-              {selectedWf?.name ?? 'Versioned Workflow State Machines'}
-            </h1>
-            <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--ink-secondary)', maxWidth: 680 }}>
-              Lifecycle <span className="mono" style={{ fontSize: 11.5 }}>Draft → Validate → Simulate → Publish</span>. Published semver releases immediately govern newly constituted Undertakings in Operate while active Undertakings remain pinned.
-            </p>
-          </div>
-
-          {selectedWf && (
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <EpistemicPill label={selectedWf.status} />
-              <span className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)' }}>
-                {editStages.length} stages · {selectedWf.mandatoryEvidenceChecklist.length} checklist items
-              </span>
-            </div>
-          )}
-        </div>
 
         {selectedWf && (
           <>
-            {/* Visual State-Machine SVG Pipeline */}
-            <div className="section-block">
-              <div className="section-head">
-                <span className="section-head-title">
-                  VISUAL STATE MACHINE — {selectedWf.name} ({selectedWf.code}@{selectedWf.version})
-                </span>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <Section
+              title="Stage machine"
+              meta={`${selectedWf.code}@${selectedWf.version} · ${editStages.length} stages`}
+              action={
+                <div className="op-section-tail">
                   <EpistemicPill label={selectedWf.status} />
                   <button
                     className="btn btn-sm"
@@ -164,60 +155,26 @@ export function StudioSurface({
                     </button>
                   )}
                 </div>
-              </div>
+              }
+            >
 
-              {/* Clean SVG Horizontal State Machine Diagram */}
-              <div style={{ padding: 14, overflowX: 'auto', borderBottom: '1px solid var(--border-hairline)', background: 'var(--bg-canvas)' }}>
-                <svg width={Math.max(880, editStages.length * 165)} height={124}>
-                  {editStages.map((s, idx) => {
-                    const x = 14 + idx * 162;
-                    return (
-                      <g key={s.id} transform={`translate(${x}, 14)`}>
-                        <rect
-                          x={0}
-                          y={0}
-                          width={142}
-                          height={94}
-                          rx={2}
-                          fill="var(--bg-surface)"
-                          stroke={s.enforceSeparationOfDuties ? 'var(--ep-authority)' : 'var(--border-strong)'}
-                          strokeWidth={1.2}
-                        />
-                        <rect
-                          x={0}
-                          y={0}
-                          width={142}
-                          height={20}
-                          fill={s.enforceSeparationOfDuties ? 'var(--ep-authority-bg)' : 'var(--bg-recessed)'}
-                        />
-                        <text x={7} y={13} fontFamily="var(--font-mono)" fontSize="9" fontWeight="600" fill="var(--ink-secondary)">
-                          PHASE 0{s.phase} · {s.slaHours}H SLA
-                        </text>
-                        <text x={7} y={38} fontFamily="var(--font-sans)" fontSize="11" fontWeight="600" fill="var(--ink-primary)">
-                          {s.label.slice(0, 20)}
-                        </text>
-                        <text x={7} y={55} fontFamily="var(--font-mono)" fontSize="8.8" fill="var(--ink-secondary)">
-                          auth: {s.requiredAuthority.slice(0, 18)}
-                        </text>
-                        <text x={7} y={70} fontFamily="var(--font-mono)" fontSize="8.8" fill="var(--ep-verified)">
-                          min artifacts: {s.minEvidenceArtifacts}
-                        </text>
-                        <text x={7} y={84} fontFamily="var(--font-mono)" fontSize="8.5" fill={s.enforceSeparationOfDuties ? 'var(--ep-authority)' : 'var(--ink-tertiary)'}>
-                          {s.enforceSeparationOfDuties ? 'SOD: ENFORCED' : 'SOD: STANDARD'}
-                        </text>
-                        {idx < editStages.length - 1 && (
-                          <path
-                            d="M 142 47 L 160 47 M 155 43 L 160 47 L 155 51"
-                            stroke="var(--ink-tertiary)"
-                            strokeWidth="1.2"
-                            fill="none"
-                          />
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
+              <ol className="op-stages">
+                {editStages.map((s) => (
+                  <li className="op-stage" data-sod={s.enforceSeparationOfDuties} key={s.id}>
+                    <span className="op-stage-code">
+                      Phase 0{s.phase} · {s.slaHours}h SLA
+                    </span>
+                    <span className="op-stage-name">{s.label}</span>
+                    <span className="op-stage-meta" title={s.requiredAuthority}>
+                      {s.requiredAuthority}
+                    </span>
+                    <span className="op-stage-meta">{s.minEvidenceArtifacts} min artifacts</span>
+                    <span className="op-stage-sod">
+                      {s.enforceSeparationOfDuties ? "SoD enforced" : "No SoD gate"}
+                    </span>
+                  </li>
+                ))}
+              </ol>
 
               {validationRes && (
                 <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border-hairline)' }}>
@@ -232,15 +189,24 @@ export function StudioSurface({
                 </div>
               )}
 
-              {/* Live Stage Parameter Table */}
-              <table className="ledger-table">
-                <thead>
+              <div className="op-ledger-wrap" role="region" aria-label="Stage parameters, scrollable" tabIndex={0}>
+                <table className="op-ledger">
+                  <caption className="sr-only">Editable stage parameters</caption>
+                  <colgroup>
+                    <col style={{ width: 210 }} />
+                    <col style={{ width: 176 }} />
+                    <col style={{ width: 124 }} />
+                    <col style={{ width: 96 }} />
+                    <col style={{ width: 132 }} />
+                    <col />
+                  </colgroup>
+                  <thead>
                   <tr>
                     <th>Stage</th>
                     <th>Required Authority</th>
-                    <th>Min SHA-256 Artifacts</th>
-                    <th>SLA (Hours)</th>
-                    <th>Separation of Duties</th>
+                    <th>Artifacts</th>
+                    <th>SLA (h)</th>
+                    <th>SoD</th>
                     <th>Escalation Target</th>
                   </tr>
                 </thead>
@@ -258,7 +224,8 @@ export function StudioSurface({
                           min={0}
                           max={10}
                           className="input mono"
-                          style={{ width: 70, padding: '4px 6px' }}
+                          aria-label={`Minimum evidence artifacts for ${s.label}`}
+                          style={{ width: 64 }}
                           value={s.minEvidenceArtifacts}
                           onChange={(e) => updateStage(idx, { minEvidenceArtifacts: Number(e.currentTarget.value) })}
                         />
@@ -269,7 +236,8 @@ export function StudioSurface({
                           min={12}
                           max={720}
                           className="input mono"
-                          style={{ width: 78, padding: '4px 6px' }}
+                          aria-label={`Service-level target in hours for ${s.label}`}
+                          style={{ width: 72 }}
                           value={s.slaHours}
                           onChange={(e) => updateStage(idx, { slaHours: Number(e.currentTarget.value) })}
                         />
@@ -287,122 +255,107 @@ export function StudioSurface({
                       <td style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{s.escalationTarget}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+            </Section>
 
-            {/* Interactive Dry-Run Simulator + Mandatory Evidence Checklist */}
+            {/* Dry-run simulator and the evidence standard it enforces */}
             <div className="split-grid">
-              <div className="section-block">
-                <div className="section-head">
-                  <span className="section-head-title">
-                    <Play size={12} /> INTERACTIVE WORKFLOW DRY-RUN SIMULATOR
-                  </span>
-                </div>
-                <div className="section-body">
-                  <div className="field-group">
-                    <label className="field-label">Simulate Acting Persona</label>
-                    <select className="select" value={simActorId} onChange={(e) => setSimActorId(e.currentTarget.value)}>
-                      {data.actors.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name} — {a.role}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="split-grid">
-                    <div className="field-group">
-                      <label className="field-label">Supplied Evidence Artifacts</label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={8}
-                        className="input mono"
-                        value={simArtifacts}
-                        onChange={(e) => setSimArtifacts(Number(e.currentTarget.value))}
-                      />
-                    </div>
-                    <div className="field-group">
-                      <label className="field-label">SoD Stress Test</label>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 7, fontSize: 12 }}>
-                        <input
-                          type="checkbox"
-                          checked={simSameSubmitter}
-                          onChange={(e) => setSimSameSubmitter(e.currentTarget.checked)}
-                        />
-                        Submitter == Verifier
-                      </label>
-                    </div>
-                  </div>
-                  <button
-                    className="btn btn-authority"
-                    onClick={async () => {
-                      const res = await api.simulateWorkflow({
-                        workflowId: selectedWf.id,
-                        testActorId: simActorId,
-                        artifactCount: simArtifacts,
-                        sameSubmitterAsVerifier: simSameSubmitter,
-                      });
-                      setSimResult(res);
-                    }}
+              <Section
+                title="Dry-run simulator"
+                meta={`${selectedWf.code}@${selectedWf.version}`}
+              >
+                <div className="op-field">
+                  <span>Acting persona</span>
+                  <select
+                    className="op-input"
+                    value={simActorId}
+                    onChange={(e) => setSimActorId(e.currentTarget.value)}
                   >
-                    <Play size={12} /> Run Simulation Against {selectedWf.code}@{selectedWf.version}
-                  </button>
+                    {data.actors.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} — {a.role}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                  {simResult && (
-                    <div style={{ marginTop: 12, borderTop: '1px solid var(--border-hairline)', paddingTop: 10 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>{simResult.summary}</div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                        {simResult.steps.map((st: any) => (
-                          <div
-                            key={st.stageId}
-                            style={{
-                              padding: '7px 9px',
-                              border: `1px solid ${st.passed ? 'var(--ep-verified-border)' : 'var(--ep-breach-border)'}`,
-                              background: st.passed ? 'var(--ep-verified-bg)' : 'var(--ep-breach-bg)',
-                              fontSize: 11.5,
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <strong>{st.stageLabel}</strong>
-                              <span className="mono" style={{ fontSize: 10, fontWeight: 600 }}>
-                                {st.passed ? (
-                                  <><CheckCircle2 size={11} style={{ verticalAlign: -1 }} /> PASS</>
-                                ) : (
-                                  <><XCircle size={11} style={{ verticalAlign: -1 }} /> BLOCKED</>
-                                )}
-                              </span>
-                            </div>
-                            {st.reasons.length > 0 && (
-                              <div style={{ marginTop: 3, color: 'var(--ep-breach)' }}>{st.reasons.join(' · ')}</div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 14 }}>
+                  <div className="op-field">
+                    <span>Evidence artifacts</span>
+                    <input
+                      className="op-input mono"
+                      type="number"
+                      min={0}
+                      max={8}
+                      value={simArtifacts}
+                      onChange={(e) => setSimArtifacts(Number(e.currentTarget.value))}
+                    />
+                  </div>
+                  <div className="op-field">
+                    <span>SoD stress test</span>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, paddingTop: 9 }}>
+                      <input
+                        type="checkbox"
+                        checked={simSameSubmitter}
+                        onChange={(e) => setSimSameSubmitter(e.currentTarget.checked)}
+                      />
+                      Submitter is verifier
+                    </label>
+                  </div>
                 </div>
-              </div>
 
-              <div className="section-block">
-                <div className="section-head">
-                  <span className="section-head-title">MANDATORY EVIDENCE STANDARD CHECKLIST</span>
-                </div>
-                <div className="section-body">
-                  <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--ink-secondary)' }}>
-                    New undertakings under this workflow inherit these standards:
-                  </p>
-                  <textarea
-                    className="textarea mono"
-                    style={{ minHeight: 165 }}
-                    value={editChecklist}
-                    onChange={(e) => setEditChecklist(e.currentTarget.value)}
-                  />
-                </div>
-              </div>
+                <button
+                  className="op-btn"
+                  onClick={async () => {
+                    const res = await api.simulateWorkflow({
+                      workflowId: selectedWf.id,
+                      testActorId: simActorId,
+                      artifactCount: simArtifacts,
+                      sameSubmitterAsVerifier: simSameSubmitter,
+                    });
+                    setSimResult(res);
+                  }}
+                >
+                  <Play size={11} /> Run against {selectedWf.code}@{selectedWf.version}
+                </button>
+
+                {simResult && (
+                  <>
+                    <p className="op-note">{simResult.summary}</p>
+                    <ul className="op-sim">
+                      {simResult.steps.map((st: any) => (
+                        <li key={st.stageId} data-passed={st.passed}>
+                          <span className="op-sim-stage">{st.stageLabel}</span>
+                          <Chip tone={st.passed ? 'verified' : 'breach'} label={st.passed ? 'Pass' : 'Blocked'} />
+                          {st.reasons.length > 0 && (
+                            <span className="op-sim-reason">{st.reasons.join(' · ')}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </Section>
+
+              <Section title="Evidence standard" meta="inherited by new undertakings">
+                <p className="op-note" style={{ marginTop: 0 }}>
+                  Every undertaking started under this workflow must satisfy these artifacts before
+                  a claim can be verified.
+                </p>
+                <textarea
+                  className="op-input op-textarea mono"
+                  style={{ minHeight: 190 }}
+                  aria-label="Mandatory evidence checklist"
+                  value={editChecklist}
+                  onChange={(e) => setEditChecklist(e.currentTarget.value)}
+                />
+              </Section>
             </div>
           </>
         )}
+        </Surface>
       </div>
     );
   }
@@ -442,58 +395,51 @@ export function StudioSurface({
     ];
 
     return (
-      <div className="canvas-scroll">
-        <div style={{ paddingBottom: 14, borderBottom: '1px solid var(--border-hairline)', marginBottom: 16 }}>
-          <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-            STUDIO · HOT-LOADABLE DOMAIN PACKS
-          </div>
-          <h1 className="constitutional-title">Governed Domain Packs (One Permanent Ontology)</h1>
-          <p style={{ margin: '5px 0 0', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-            Domain packs add vocabulary, workflows, policies and evidence standards.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {packs.map((p) => (
-            <div key={p.id} className="section-block" style={{ marginBottom: 0 }}>
-              <div className="section-head">
-                <span className="section-head-title">
-                  <Layers size={12} /> {p.id}
+      <div className="canvas-scroll op-canvas">
+        <Surface
+          wide
+          eyebrow={<span>{data.currentInstitution.name}</span>}
+          title="Governed domain packs"
+          lead="A pack adds vocabulary, workflows, policies and evidence standards to one permanent ontology. Installing a pack extends the ontology under a named authority; it never forks it."
+          aside={
+            <span className="op-aside-line">
+              {packs.length} packs · {packs.reduce((n, pack) => n + pack.workflows.length, 0)} workflows
+            </span>
+          }
+        >
+        {packs.map((p) => (
+          <Section
+            key={p.id}
+            title={p.title}
+            meta={`${p.id} · ${p.undertakings} active undertakings`}
+            action={<EpistemicPill label={p.status} tone={p.tone} />}
+          >
+            <p className="op-note">{p.description}</p>
+            <div className="op-actions">
+              {p.workflows.map((w) => (
+                <span key={w.id} className="op-token">
+                  {w.code}@{w.version.replace(/-draft$/i, '')}
+                  <span className="op-token-state" data-state={w.status}>
+                    {w.status}
+                  </span>
                 </span>
-                <EpistemicPill label={p.status} tone={p.tone} />
-              </div>
-              <div className="section-body">
-                <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>{p.title}</div>
-                <p style={{ margin: '0 0 10px', color: 'var(--ink-secondary)', fontSize: 12.5 }}>{p.description}</p>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span className="mono" style={{ fontSize: 11 }}>Active Undertakings: {p.undertakings}</span>
-                  {p.workflows.map((w) => (
-                    <span key={w.id} className="ep-pill neutral" style={{ fontSize: 10 }}>
-                      {w.code}@{w.version} ({w.status})
-                    </span>
-                  ))}
-                </div>
-              </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </Section>
+        ))}
 
-        {/* PHASE 5: PRODUCTION CELL FOUNDRY TEMPLATES & MISSING-SKILL TRAINING WORKFLOWS */}
-        <div className="section-block" style={{ marginTop: 18 }}>
-          <div className="section-head">
-            <span className="section-head-title">
-              <Cpu size={12} /> PRODUCTION CELL FOUNDRY · AUTO-GENERATED TRAINING &amp; APPRENTICESHIP WORKFLOWS
-            </span>
-            <span className="mono" style={{ fontSize: 10, color: 'var(--ep-verified)' }}>
-              JOBS ENGINE → STUDIO CAPABILITY COMPILER
-            </span>
-          </div>
-          <div className="section-body">
-            <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-              Whenever the Productive Possibility Engine identifies a role marked <span className="mono">training_required</span>{' '}
-              inside a Production Cell, Studio publishes an apprenticeship and competency workflow.
+        <Section
+          title="Production cell foundry"
+          meta="Jobs engine → Studio capability compiler"
+          action={<Chip tone="verified" plain label="Auto-published" />}
+        >
+            <p className="op-note">
+              Whenever the Productive Possibility Engine identifies a role marked{' '}
+              <span className="mono">training_required</span> inside a Production Cell, Studio
+              publishes an apprenticeship and competency workflow.
             </p>
-            <table className="ledger-table">
+            <div className="op-ledger-wrap" role="region" aria-label="Foundry workflows, scrollable" tabIndex={0}>
+            <table className="op-ledger">
               <thead>
                 <tr>
                   <th style={{ width: 220 }}>Studio Training Workflow</th>
@@ -534,66 +480,202 @@ export function StudioSurface({
                   ))}
               </tbody>
             </table>
-          </div>
-        </div>
+            </div>
+        </Section>
+      </Surface>
       </div>
     );
   }
 
-  // Ontology / Authority / AI & Connectors Disciplines
+  // Ontology / Authority / AI & Connectors disciplines.
   const filteredExts = data.studioExtensions.filter((e) => {
     if (studioTab === 'ontology') return e.kind === 'ontology_field' || e.kind === 'form_schema' || e.kind === 'evidence_standard';
     if (studioTab === 'authority') return e.kind === 'authority_rule';
     return e.kind === 'connector' || e.kind === 'ai_policy';
   });
 
-  const heading =
-    studioTab === 'ontology'
-      ? 'Ontology Extensions, Role-Scoped Forms & Evidence Standards'
-      : studioTab === 'authority'
-      ? 'Authority Matrices & Separation of Duties Governance'
-      : 'External Connectors & Four-Tier AI Governance Charter';
+  const tabCopy = {
+    ontology: {
+      title: 'Vocabulary, forms and evidence standards',
+      lead: 'The ontology fixes what can be said, a form fixes what must be captured, and an evidence standard fixes what makes a claim durable. These are definitions rather than settings: changing one changes what the institution is able to prove.',
+    },
+    authority: {
+      title: 'Who may decide, and who may not decide twice',
+      lead: 'Each rule names a scope, an expression the kernel evaluates, and an enforcement mode. A hard block is not advice — the command is refused before it is written.',
+    },
+    ai_connectors: {
+      title: 'Agent freedoms and external boundaries',
+      lead: 'An agent is granted a tier, never a general permission. Connectors name which side owns each record so an external ledger is never quietly overwritten.',
+    },
+  }[studioTab];
+
+  const renderDefinition = (ext: StudioExtension) => {
+    switch (ext.kind) {
+      case 'authority_rule': {
+        const config = ext.config as { rules?: SodRule[] };
+        return (
+          <>
+            <p className="op-note">
+              Evaluated on every command in scope. A hard block refuses the command; it never
+              warns and proceeds.
+            </p>
+            <RuleBoard rules={config.rules ?? []} />
+          </>
+        );
+      }
+      case 'ai_policy': {
+        const config = ext.config as {
+          agentId: string;
+          tiers: AiTiers;
+          canPromoteToVerified?: boolean;
+        };
+        return (
+          <TierLadder
+            agentId={config.agentId}
+            tiers={config.tiers ?? {}}
+            canPromote={Boolean(config.canPromoteToVerified)}
+          />
+        );
+      }
+      case 'connector': {
+        const config = ext.config as {
+          direction?: string;
+          authoritativeOwner?: string;
+          syncMode?: string;
+          neverOverwriteExternalLedger?: boolean;
+          endpoint?: string;
+        };
+        return (
+          <SpecSheet
+            rows={[
+              { label: 'Direction', value: config.direction ?? 'Not stated' },
+              { label: 'Authoritative owner', value: config.authoritativeOwner ?? 'Not stated' },
+              { label: 'Sync mode', value: config.syncMode ?? 'Not stated' },
+              { label: 'Endpoint', value: config.endpoint ?? 'Not stated', mono: true },
+              {
+                label: 'External ledger',
+                value: config.neverOverwriteExternalLedger
+                  ? 'Read-only from here — the external ledger stays authoritative'
+                  : 'Writable from this side',
+              },
+            ]}
+          />
+        );
+      }
+      case 'evidence_standard': {
+        const config = ext.config as {
+          requiredArtifacts?: number;
+          cryptographicDigest?: string;
+          attestationFormat?: string;
+          requirePhysicalCorroborationForHighRisk?: boolean;
+        };
+        return (
+          <SpecSheet
+            rows={[
+              { label: 'Required artifacts', value: `${config.requiredArtifacts ?? 0} per claim` },
+              {
+                label: 'Digest',
+                value: config.cryptographicDigest?.replace(/_/g, ' ') ?? 'Not stated',
+                mono: true,
+              },
+              {
+                label: 'Attestation',
+                value: config.attestationFormat?.replace(/_/g, ' ') ?? 'Not stated',
+              },
+              {
+                label: 'High-risk claims',
+                value: config.requirePhysicalCorroborationForHighRisk
+                  ? 'Physical corroboration required'
+                  : 'Documentary evidence is sufficient',
+              },
+            ]}
+          />
+        );
+      }
+      case 'form_schema': {
+        const config = ext.config as {
+          targetRole?: string;
+          offlineCapable?: boolean;
+          autoHashAttachments?: boolean | string;
+          fields?: SchemaField[];
+        };
+        return (
+          <>
+            <SpecSheet
+              rows={[
+                { label: 'Target role', value: config.targetRole ?? 'Any actor in scope' },
+                {
+                  label: 'Offline capture',
+                  value: config.offlineCapable ? 'Supported — entries queue locally' : 'Requires a connection',
+                },
+                {
+                  label: 'Attachments',
+                  value:
+                    typeof config.autoHashAttachments === 'string'
+                      ? config.autoHashAttachments + ' on capture'
+                      : config.autoHashAttachments
+                      ? 'Hashed on capture'
+                      : 'Hashed on submit',
+                },
+              ]}
+            />
+            <FieldList fields={config.fields ?? []} />
+          </>
+        );
+      }
+      case 'ontology_field': {
+        const config = ext.config as { targetEntity?: string; fields?: SchemaField[] };
+        return (
+          <>
+            <SpecSheet
+              rows={[
+                {
+                  label: 'Target entity',
+                  value: <span className="mono">{config.targetEntity ?? 'Not stated'}</span>,
+                },
+              ]}
+            />
+            <FieldList fields={config.fields ?? []} />
+          </>
+        );
+      }
+      default:
+        return <p className="op-note">This definition kind has no structured view yet.</p>;
+    }
+  };
 
   return (
-    <div className="canvas-scroll">
-      <div style={{ paddingBottom: 14, borderBottom: '1px solid var(--border-hairline)', marginBottom: 16 }}>
-        <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-          STUDIO · DECLARATIVE GOVERNANCE COMPILER
-        </div>
-        <h1 className="constitutional-title">{heading}</h1>
-      </div>
-
-      {filteredExts.map((ext) => (
-        <div key={ext.id} className="section-block">
-          <div className="section-head">
-            <span className="section-head-title">
-              {ext.kind === 'authority_rule' ? <Shield size={12} /> : ext.kind === 'ai_policy' ? <Cpu size={12} /> : <Sliders size={12} />}
-              {ext.id} · {ext.kind.replace(/_/g, ' ')}
-            </span>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <EpistemicPill label={`v${ext.version}`} tone="authority" dot={false} />
-              <EpistemicPill label={ext.status} />
-            </div>
-          </div>
-          <div className="section-body">
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>{ext.name}</div>
-            <pre
-              className="mono"
-              style={{
-                margin: 0,
-                padding: 12,
-                background: 'var(--bg-canvas)',
-                border: '1px solid var(--border-hairline)',
-                fontSize: 11.5,
-                overflowX: 'auto',
-                lineHeight: 1.5,
-              }}
+    <div className="canvas-scroll op-canvas">
+      <Surface
+        wide
+        eyebrow={<span>{data.currentInstitution.name}</span>}
+        title={tabCopy.title}
+        lead={tabCopy.lead}
+        aside={<span className="op-aside-line">{filteredExts.length} definitions in force</span>}
+      >
+        {filteredExts.length === 0 ? (
+          <Empty
+            title="No definitions in this discipline yet."
+            hint="Published definitions appear here with the enforcement the kernel applies to them."
+          />
+        ) : (
+          filteredExts.map((ext) => (
+            <Section
+              key={ext.id}
+              title={ext.name}
+              meta={`${ext.id} · ${ext.kind.replace(/_/g, ' ')}`}
+              action={
+                <>
+                  <Chip tone="authority" plain label={`v${ext.version}`} />
+                  <Chip label={ext.status} />
+                </>
+              }
             >
-              {JSON.stringify(ext.config, null, 2)}
-            </pre>
-          </div>
-        </div>
-      ))}
+              {renderDefinition(ext)}
+            </Section>
+          ))
+        )}
+      </Surface>
     </div>
   );
 }

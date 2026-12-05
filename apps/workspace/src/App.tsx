@@ -346,8 +346,11 @@ export function App() {
   // `#/records` or `#/work/UND-2026-0418`. Reads are one-time on entry and on a
   // hash change; writes replace rather than push, so the back button still
   // leaves the workspace instead of walking a trail of tabs.
+  // Gate on "data is here", not on the data object itself: a refresh after a
+  // command must not re-apply the stale hash and yank the user back to Today.
+  const hasData = Boolean(data);
   useLayoutEffect(() => {
-    if (entryStage !== 'workspace' || !data) return;
+    if (entryStage !== 'workspace' || !hasData) return;
     const apply = () => {
       const match = window.location.hash.match(
         /^#\/(today|work|community|records|network|intelligence)(?:\/([A-Za-z0-9_-]+))?$/
@@ -364,7 +367,7 @@ export function App() {
     hashReady.current = true;
     window.addEventListener('hashchange', apply);
     return () => window.removeEventListener('hashchange', apply);
-  }, [entryStage, data, handleOpenUndertaking]);
+  }, [entryStage, hasData, handleOpenUndertaking]);
 
   useEffect(() => {
     if (!hashReady.current || entryStage !== 'workspace' || moduleId !== 'operate' || !data) return;
@@ -755,14 +758,16 @@ export function App() {
                   </button>
                 </div>
 
-                <div className="nav-divider" />
+                {studioTab === 'workflows' && (
+                  <>
+                    <div className="nav-divider" />
 
-                <div className="nav-group" style={{ flex: 1 }}>
-                  <div className="nav-section-head">
-                    <span>WORKFLOW DEFINITIONS</span>
-                    <span>{data.workflows.length}</span>
-                  </div>
-                  {data.workflows.map((wf) => {
+                    <div className="nav-group" style={{ flex: 1 }}>
+                      <div className="nav-section-head">
+                        <span>WORKFLOW DEFINITIONS</span>
+                        <span>{data.workflows.length}</span>
+                      </div>
+                      {data.workflows.map((wf) => {
                     const isSelected = studioTab === 'workflows' && wf.id === selectedWorkflowId;
                     return (
                       <button
@@ -785,7 +790,9 @@ export function App() {
                       </button>
                     );
                   })}
-                </div>
+                    </div>
+                  </>
+                )}
               </>
             )}
 
@@ -828,14 +835,16 @@ export function App() {
                   </button>
                 </div>
 
-                <div className="nav-divider" />
+                {connectTab === 'vc_verifier' && (
+                  <>
+                    <div className="nav-divider" />
 
-                <div className="nav-group" style={{ flex: 1 }}>
-                  <div className="nav-section-head">
-                    <span>ATTESTABLE CLAIMS</span>
-                    <span>VC 2.0</span>
-                  </div>
-                  {data.claims.map((c) => (
+                    <div className="nav-group" style={{ flex: 1 }}>
+                      <div className="nav-section-head">
+                        <span>ATTESTABLE CLAIMS</span>
+                        <span>VC 2.0</span>
+                      </div>
+                      {data.claims.map((c) => (
                     <button
                       key={c.id}
                       className={`rec-row ${
@@ -856,7 +865,9 @@ export function App() {
                       </div>
                     </button>
                   ))}
-                </div>
+                    </div>
+                  </>
+                )}
               </>
             )}
           </div>

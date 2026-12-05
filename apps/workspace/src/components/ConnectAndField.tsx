@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -28,7 +28,33 @@ import {
   type OfflineFieldItem,
 } from '../api';
 import { EpistemicPill, HashBadge, formatKes, formatShortTime } from './EpistemicUI';
+import { Chip, Empty, Section, Surface } from '../operate/ui';
+import { SpecSheet } from './GovernancePanels';
 import type { UndertakingStratum } from './UndertakingWorkspace';
+
+/** Connect reads the same column as Operate: one eyebrow, one serif title, one lead. */
+function ConnectHead({
+  institution,
+  title,
+  lead,
+  aside,
+  children,
+}: {
+  institution: string;
+  title: string;
+  lead?: ReactNode;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Surface wide eyebrow={<span>{institution}</span>} title={title}
+      lead={lead}
+      aside={aside}
+    >
+      {children}
+    </Surface>
+  );
+}
 
 interface ConnectProps {
   data: BootstrapPayload;
@@ -57,6 +83,9 @@ export function ConnectSurface({
   const [capFacility, setCapFacility] = useState<'po_financing' | 'equipment_lease' | 'working_capital'>('po_financing');
   const [capLender, setCapLender] = useState('KCB Industrial & Cooperative Finance Desk');
   const [issuingCap, setIssuingCap] = useState(false);
+  const [loadedClaimId, setLoadedClaimId] = useState<string | null>(
+    initialVcBundle ? null : data.claims[0]?.id ?? null
+  );
 
   useEffect(() => {
     if (initialVcBundle) {
@@ -72,6 +101,18 @@ export function ConnectSurface({
     const check = await api.verifyVcBundle(b);
     setVcResult(check);
   };
+
+  // The verifier is only useful with a bundle in it. It opens on a real claim
+  // instead of an empty panel that waits to be explained.
+  useEffect(() => {
+    if (connectTab !== 'vc_verifier' || vcJson) return;
+    const claim =
+      data.claims.find((c) => c.assuranceState === 'independently_verified') ?? data.claims[0];
+    if (!claim) return;
+    setLoadedClaimId(claim.id);
+    void loadClaimBundle(claim.id).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connectTab]);
 
   const runVerify = async () => {
     setVcError(null);
@@ -118,20 +159,13 @@ export function ConnectSurface({
     };
 
     return (
-      <div className="canvas-scroll">
-        <div className="oma-page-head">
-          <div>
-            <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ep-verified)', marginBottom: 4 }}>
-              CONNECT · PROOF-TO-CAPITAL RAIL · VERIFIED EVIDENCE → REAL-ECONOMY FINANCING
-            </div>
-            <h1 className="constitutional-title">Proof-to-Capital Underwriting Rail</h1>
-            <div style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>
-              Verified purchase orders, BOMs and certification become signed packets banks can underwrite.
-              No speculative tokens.
-            </div>
-          </div>
-          <EpistemicPill label="NON-SPECULATIVE SETTLEMENT" tone="verified" />
-        </div>
+      <div className="canvas-scroll op-canvas">
+        <ConnectHead
+          institution={data.currentInstitution.name}
+          title="Proof-to-capital underwriting rail"
+          lead="Verified purchase orders, bills of material and certification become signed packets a bank can underwrite. Settlement follows evidence; nothing here is speculative."
+          aside={<Chip tone="verified" label="Non-speculative settlement" />}
+        >
 
         <div className="pp-metric-strip" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
           <div className="pp-kpi">
@@ -311,6 +345,7 @@ export function ConnectSurface({
             </div>
           ))}
         </div>
+        </ConnectHead>
       </div>
     );
   }
@@ -410,21 +445,20 @@ export function ConnectSurface({
     const selectedNode = flowNodes.find((n) => n.id === selectedNodeId) ?? flowNodes[2];
 
     return (
-      <div className="canvas-scroll">
-        <div className="oma-page-head">
-          <div>
-            <div className="mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--ep-federated)', marginBottom: 4 }}>
-              CONNECT · INTEROPERABILITY &amp; NODE-BASED CAPABILITY FLOWS
-            </div>
-            <h1 className="constitutional-title">Capability Integration Pipeline</h1>
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <EpistemicPill label={`${deliveredEvents.length} delivered`} tone="verified" />
-            {pendingEvents.length > 0 && (
-              <EpistemicPill label={`${pendingEvents.length} pending`} tone="contested" />
-            )}
-          </div>
-        </div>
+      <div className="canvas-scroll op-canvas">
+        <ConnectHead
+          institution={data.currentInstitution.name}
+          title="Capability integration pipeline"
+          lead="Every boundary crossing is signed and idempotent. A connector states which system owns the record before any byte moves."
+          aside={
+            <>
+              <Chip tone="verified" plain label={`${deliveredEvents.length} delivered`} />
+              {pendingEvents.length > 0 && (
+                <Chip tone="contested" plain label={`${pendingEvents.length} pending`} />
+              )}
+            </>
+          }
+        >
 
         <div className="network-graph-layout">
           <div className="section-block" style={{ marginBottom: 0, overflow: 'hidden' }}>
@@ -598,6 +632,7 @@ export function ConnectSurface({
             </div>
           </div>
         </div>
+        </ConnectHead>
       </div>
     );
   }
@@ -607,36 +642,21 @@ export function ConnectSurface({
       data.currentInstitution.kind === 'contractor' || data.currentInstitution.kind === 'verifier';
 
     return (
-      <div className="canvas-scroll">
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-end',
-            paddingBottom: 14,
-            borderBottom: '1px solid var(--border-hairline)',
-            marginBottom: 16,
-            flexWrap: 'wrap',
-            gap: 10,
-          }}
+      <div className="canvas-scroll op-canvas">
+        <ConnectHead
+          institution={data.currentInstitution.name}
+          title="Scoped external partner portal"
+          lead="Contractors, suppliers and verifiers join the same undertaking without seeing a record they were not granted. Redaction happens at the API boundary, not in the view."
+          aside={
+            !isExternal ? (
+              <button className="op-btn" onClick={() => onSwitchPersona('ACT-KIPROP')}>
+                <ExternalLink size={12} /> Preview as external contractor
+              </button>
+            ) : undefined
+          }
         >
-          <div>
-            <div className="mono" style={{ fontSize: 10.5, color: 'var(--ep-federated)', marginBottom: 4 }}>
-              ENVIRONMENT 03 · CONNECT — SOVEREIGN PARTNER CORRIDOR
-            </div>
-            <h1 className="constitutional-title">Scoped External Partner Portal</h1>
-            <p style={{ margin: '5px 0 0', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-              Contractors, suppliers and verifiers join without seeing private records.
-            </p>
-          </div>
-          {!isExternal && (
-            <button className="btn btn-authority" onClick={() => onSwitchPersona('ACT-KIPROP')}>
-              <ExternalLink size={12} /> Preview as External Contractor (Rift Valley)
-            </button>
-          )}
-        </div>
 
-        <div className={`notice ${isExternal ? 'verified' : 'authority'}`}>
+        <div className={`notice ${isExternal ? 'verified' : 'authority'}`} style={{ display: 'block' }}>
           <div>
             <strong>Active Sovereignty Boundary ({data.currentInstitution.code}):</strong>{' '}
             {data.sovereigntyStats.activeScopeLabel}.{' '}
@@ -648,274 +668,350 @@ export function ConnectSurface({
               'Switch to a partner persona to see redaction.'
             )}
           </div>
-          <span className="ep-pill federated">
-            <Lock size={10} /> {data.currentInstitution.publicKeyFingerprint}
-          </span>
+          <div
+            className="mono"
+            style={{
+              marginTop: 6,
+              fontSize: 10,
+              letterSpacing: '0.02em',
+              color: 'var(--ink-tertiary)',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            <Lock size={10} style={{ verticalAlign: -1, marginRight: 4 }} />
+            {data.currentInstitution.publicKeyFingerprint}
+          </div>
         </div>
 
-        <div className="section-block">
-          <div className="section-head">
-            <span className="section-head-title">SCOPED OBLIGATIONS &amp; PARTNER DELIVERABLES ({data.commitments.length})</span>
-          </div>
-          <table className="ledger-table">
-            <thead>
-              <tr>
-                <th>Commitment</th>
-                <th>Undertaking &amp; Scope</th>
-                <th>Due / Value</th>
-                <th>Standing</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.commitments.map((c) => (
-                <tr key={c.id}>
-                  <td className="code-id">{c.code}</td>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{c.title}</div>
-                    <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{c.deliverableSummary}</div>
-                    <div className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)', marginTop: 3 }}>
-                      Undertaking: {c.undertakingId}
-                    </div>
-                  </td>
-                  <td className="mono" style={{ fontSize: 11.5, whiteSpace: 'nowrap' }}>
-                    <div>{c.dueDate}</div>
-                    <div>{formatKes(c.amountKes)}</div>
-                  </td>
-                  <td>
-                    <EpistemicPill label={c.obligationState} />
-                  </td>
-                  <td>
-                    <button
-                      className="btn btn-sm"
-                      onClick={() => onOpenUndertaking(c.undertakingId, 'assurance')}
-                    >
-                      Submit / Inspect Evidence
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Section
+          title="Scoped obligations"
+          meta={`${data.commitments.length} partner deliverables`}
+        >
+          {data.commitments.length === 0 ? (
+            <Empty
+              title="No obligations in scope."
+              hint="Commitments bound to this partner appear here once the programme is let."
+            />
+          ) : (
+            <div
+              className="op-ledger-wrap"
+              role="region"
+              aria-label="Partner obligations, scrollable"
+              tabIndex={0}
+            >
+              <table className="op-ledger op-ledger--stack">
+                <caption className="sr-only">Commitments this partner may see, with due date, value and standing</caption>
+                <colgroup>
+                  <col style={{ width: 118 }} />
+                  <col />
+                  <col style={{ width: 132 }} />
+                  <col style={{ width: 122 }} />
+                  <col style={{ width: 188 }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">Commitment</th>
+                    <th scope="col">Undertaking &amp; scope</th>
+                    <th scope="col">Due / value</th>
+                    <th scope="col">Standing</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.commitments.map((c) => (
+                    <tr key={c.id}>
+                      <td data-label="Commitment">
+                        <span className="op-mono">{c.code}</span>
+                      </td>
+                      <td data-label="Scope">
+                        <div style={{ fontWeight: 600 }}>{c.title}</div>
+                        <div className="op-quiet">{c.deliverableSummary}</div>
+                        <div className="op-cell-sub">{c.undertakingId}</div>
+                      </td>
+                      <td data-label="Due">
+                        <span className="op-mono">{c.dueDate}</span>
+                        <div className="op-cell-sub">{formatKes(c.amountKes)}</div>
+                      </td>
+                      <td data-label="Standing">
+                        <EpistemicPill label={c.obligationState} />
+                      </td>
+                      <td data-label="Action">
+                        <button
+                          className="op-btn"
+                          data-variant="quiet"
+                          onClick={() => onOpenUndertaking(c.undertakingId, 'assurance')}
+                        >
+                          Submit / inspect evidence
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+        </ConnectHead>
       </div>
     );
   }
 
   if (connectTab === 'outbox') {
     return (
-      <div className="canvas-scroll">
-        <div style={{ paddingBottom: 14, borderBottom: '1px solid var(--border-hairline)', marginBottom: 16 }}>
-          <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-            OUTBOX &amp; BRIDGES
-          </div>
-          <h1 className="constitutional-title">Idempotent Event Outbox &amp; ERP Reconciliation Log</h1>
-          <p style={{ margin: '5px 0 0', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-            APT-LABS connects to authoritative ERPs (Kenya IFMIS) and partner webhooks via a durable, idempotent transactional outbox—never replacing specialist financial systems.
-          </p>
-        </div>
+      <div className="canvas-scroll op-canvas">
+        <ConnectHead
+          institution={data.currentInstitution.name}
+          title="Idempotent event outbox"
+          lead="APT-LABS hands events to the systems that own them — IFMIS, partner webhooks — through a durable outbox. Delivery is retried, never duplicated, and the specialist ledger stays authoritative."
+          aside={<span className="op-aside-line">{data.outbox.length} events</span>}
+        >
 
-        <div className="section-block">
-          <div className="section-head">
-            <span className="section-head-title">
-              <Radio size={12} /> TRANSACTIONAL OUTBOX EVENTS ({data.outbox.length})
-            </span>
-          </div>
-          <table className="ledger-table">
-            <thead>
-              <tr>
-                <th>Event / Idempotency Key</th>
-                <th>Target System</th>
-                <th>Payload &amp; Hash</th>
-                <th>Status</th>
-                <th>Dispatch</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.outbox.map((ev) => (
-                <tr key={ev.id}>
-                  <td>
-                    <div className="mono" style={{ fontWeight: 600, fontSize: 11 }}>{ev.eventType}</div>
-                    <div className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>
-                      {ev.id} · {ev.idempotencyKey}
-                    </div>
-                  </td>
-                  <td style={{ fontSize: 12 }}>
-                    <strong>{ev.targetSystem}</strong>
-                    <div className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>
-                      Agg: {ev.aggregateId}
-                    </div>
-                  </td>
-                  <td>
-                    <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-secondary)', maxWidth: 290, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {JSON.stringify(ev.payload)}
-                    </div>
-                    <div style={{ marginTop: 4 }}>
-                      <HashBadge hash={ev.payloadHash} />
-                    </div>
-                  </td>
-                  <td>
-                    <EpistemicPill
-                      label={ev.deliveryStatus}
-                      tone={ev.deliveryStatus === 'delivered' ? 'verified' : 'contested'}
-                    />
-                    {ev.deliveredAt && (
-                      <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-tertiary)', marginTop: 3 }}>
-                        {formatShortTime(ev.deliveredAt)}
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    {ev.deliveryStatus !== 'delivered' ? (
-                      <button
-                        className="btn btn-sm btn-authority"
-                        disabled={!data.currentActor.permissions.includes('connect_dispatch')}
-                        onClick={() => onExecuteCommand('connect_dispatch_webhook', { outboxId: ev.id })}
-                      >
-                        <Send size={11} /> Dispatch Now
-                      </button>
-                    ) : (
-                      <span className="mono" style={{ fontSize: 10.5, color: 'var(--ep-verified)' }}>IDEMPOTENT OK</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Section
+          title="Dispatch queue"
+          meta={`${data.outbox.length} events · retried, never duplicated`}
+        >
+          {data.outbox.length === 0 ? (
+            <Empty
+              title="Nothing queued."
+              hint="Outbound integration events appear here before they leave the institution."
+            />
+          ) : (
+            <div
+              className="op-ledger-wrap"
+              role="region"
+              aria-label="Outbox events, scrollable"
+              tabIndex={0}
+            >
+              <table className="op-ledger op-ledger--stack">
+                <caption className="sr-only">Outbox events, their payload hash and delivery state</caption>
+                <colgroup>
+                  <col />
+                  <col style={{ width: 156 }} />
+                  <col style={{ width: 178 }} />
+                  <col style={{ width: 122 }} />
+                  <col style={{ width: 104 }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">Event</th>
+                    <th scope="col">Target</th>
+                    <th scope="col">Payload</th>
+                    <th scope="col">Delivery</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.outbox.map((ev) => (
+                    <tr key={ev.id}>
+                      <td data-label="Event">
+                        <span className="op-mono" title={ev.eventType}>{ev.eventType}</span>
+                        <div className="op-quiet op-cell-sub" title={ev.idempotencyKey}>
+                          {ev.idempotencyKey}
+                        </div>
+                      </td>
+                      <td data-label="Target">
+                        <span className="op-quiet">{ev.targetSystem}</span>
+                        <div className="op-mono op-cell-sub">{ev.aggregateId}</div>
+                      </td>
+                      <td data-label="Payload">
+                        <HashBadge hash={ev.payloadHash} />
+                        <details className="op-payload">
+                          <summary>payload</summary>
+                          <pre>{JSON.stringify(ev.payload, null, 2)}</pre>
+                        </details>
+                      </td>
+                      <td data-label="Delivery">
+                        <Chip
+                          label={ev.deliveryStatus.replace(/_/g, ' ')}
+                          tone={ev.deliveryStatus === 'delivered' ? 'verified' : ev.deliveryStatus === 'dead_letter' ? 'breach' : 'contested'}
+                        />
+                        {ev.deliveredAt && (
+                          <div className="op-mono op-cell-sub">{formatShortTime(ev.deliveredAt)}</div>
+                        )}
+                      </td>
+                      <td data-label="Action">
+                        {ev.deliveryStatus !== 'delivered' ? (
+                          <button
+                            className="op-inline-action"
+                            type="button"
+                            disabled={!data.currentActor.permissions.includes('connect_dispatch')}
+                            onClick={() => onExecuteCommand('connect_dispatch_webhook', { outboxId: ev.id })}
+                          >
+                            Dispatch
+                          </button>
+                        ) : (
+                          <span className="op-mono op-cell-sub">Idempotent</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+        </ConnectHead>
       </div>
     );
   }
 
   // W3C Verifiable Credential 2.0 Interactive Tamper-Detection Verifier
   return (
-    <div className="canvas-scroll">
-      <div style={{ paddingBottom: 14, borderBottom: '1px solid var(--border-hairline)', marginBottom: 16 }}>
-        <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-tertiary)', marginBottom: 4 }}>
-          PORTABLE TRUST
-        </div>
-        <h1 className="constitutional-title">Independent Cryptographic Evidence Verifier</h1>
-        <p style={{ margin: '5px 0 0', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-          Independently test SHA-256 payload integrity and Ed25519 institutional signatures—without blockchain lock-in—while explicitly separating cryptographic validity from factual adjudication.
-        </p>
-      </div>
+    <div className="canvas-scroll op-canvas">
+      <ConnectHead
+        institution={data.currentInstitution.name}
+        title="Independent cryptographic evidence verifier"
+        lead="Test SHA-256 payload integrity and the issuing institution's Ed25519 signature without a blockchain. Cryptographic validity and factual truth are reported separately, because one never proves the other."
+      >
 
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+      <div className="op-actions" role="group" aria-label="Load a claim bundle">
         {data.claims.map((cl) => (
-          <button key={cl.id} className="btn btn-sm" onClick={() => loadClaimBundle(cl.id)}>
-            <Fingerprint size={11} /> Load {cl.code} ({cl.assuranceState})
+          <button
+            key={cl.id}
+            type="button"
+            className="op-btn"
+            data-variant={cl.id === loadedClaimId ? 'primary' : undefined}
+            onClick={() => {
+              setLoadedClaimId(cl.id);
+              void loadClaimBundle(cl.id);
+            }}
+          >
+            <Fingerprint size={11} /> {cl.code}
+            <span className="mono">{cl.assuranceState.replace(/_/g, ' ')}</span>
           </button>
         ))}
       </div>
 
       <div className="split-grid">
-        <div className="section-block">
-          <div className="section-head">
-            <span className="section-head-title">W3C VC 2.0 / JSON-LD EVIDENCE PAYLOAD</span>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button className="btn btn-sm btn-breach" disabled={!vcJson} onClick={tamperBundle}>
-                <ShieldAlert size={11} /> Simulate Tamper
+        <Section
+          title="Signed bundle"
+          meta="W3C VC 2.0"
+          action={
+            <div className="op-section-tail">
+              <button className="op-btn" data-variant="quiet" type="button" disabled={!vcJson} onClick={tamperBundle}>
+                <ShieldAlert size={11} /> Simulate tamper
               </button>
-              <button className="btn btn-sm btn-authority" disabled={!vcJson} onClick={runVerify}>
-                <ShieldCheck size={11} /> Verify Signature
+              <button className="op-btn" type="button" disabled={!vcJson} onClick={runVerify}>
+                <ShieldCheck size={11} /> Verify signature
               </button>
             </div>
-          </div>
-          <div className="section-body">
-            <textarea
-              className="textarea mono"
-              style={{ minHeight: 340, fontSize: 11 }}
-              value={vcJson}
-              onChange={(e) => setVcJson(e.currentTarget.value)}
-              placeholder="Click a Claim button above to export its real Ed25519-signed W3C Verifiable Credential 2.0 bundle, or paste any JSON-LD bundle here..."
-            />
-          </div>
-        </div>
+          }
+        >
+          <textarea
+            className="textarea mono"
+            aria-label="Verifiable credential bundle"
+            style={{ minHeight: 320, fontSize: 11 }}
+            value={vcJson}
+            onChange={(e) => setVcJson(e.currentTarget.value)}
+            placeholder="Choose a claim above to export its signed W3C Verifiable Credential 2.0 bundle, or paste a bundle here."
+          />
+          {vcError && <p className="op-note op-note--breach">{vcError}</p>}
+        </Section>
 
-        <div className="section-block">
-          <div className="section-head">
-            <span className="section-head-title">THREE-DIMENSION TRUST VERIFICATION REPORT</span>
-          </div>
-          <div className="section-body">
-            {vcError && (
-              <div className="notice breach">
-                <span>{vcError}</span>
+        <Section
+          title="Verification report"
+          meta={vcResult ? 'hash · issuer key · standing' : 'awaiting a bundle'}
+        >
+          {vcResult ? (
+            <>
+              <div
+                className={`notice ${
+                  vcResult.cryptographicIntegrity &&
+                  vcResult.issuerAuthenticity &&
+                  vcResult.factualVerificationStanding === 'independently_verified'
+                    ? 'verified'
+                    : !vcResult.cryptographicIntegrity
+                    ? 'breach'
+                    : 'contested'
+                }`}
+                style={{ marginTop: 0 }}
+              >
+                <div style={{ fontWeight: 600 }}>{vcResult.summary}</div>
               </div>
-            )}
 
-            {vcResult ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div
-                  className={`notice ${
-                    vcResult.cryptographicIntegrity &&
-                    vcResult.issuerAuthenticity &&
-                    vcResult.factualVerificationStanding === 'independently_verified'
-                      ? 'verified'
-                      : !vcResult.cryptographicIntegrity
-                      ? 'breach'
-                      : 'contested'
-                  }`}
-                  style={{ marginBottom: 0 }}
-                >
-                  <div style={{ fontWeight: 600 }}>{vcResult.summary}</div>
-                </div>
-
-                {[
+              <SpecSheet
+                rows={[
                   {
-                    label: '1. Cryptographic Payload Integrity (SHA-256 + Ed25519)',
-                    ok: vcResult.cryptographicIntegrity,
-                    detail: vcResult.cryptographicIntegrity
-                      ? `Exact SHA-256 match (${vcResult.computedPayloadHash.slice(0, 16)}...)`
-                      : `MISMATCH! Computed ${vcResult.computedPayloadHash.slice(0, 12)} ≠ Declared ${vcResult.declaredPayloadHash.slice(0, 12)}`,
+                    label: '1 · Payload integrity',
+                    value: (
+                      <>
+                        <Chip
+                          tone={vcResult.cryptographicIntegrity ? 'verified' : 'breach'}
+                          label={vcResult.cryptographicIntegrity ? 'SHA-256 matches' : 'SHA-256 mismatch'}
+                        />
+                        <span className="op-spec-detail">
+                          {vcResult.cryptographicIntegrity
+                            ? `Recomputed digest equals the declared hash (${vcResult.computedPayloadHash.slice(0, 16)}…).`
+                            : `Computed ${vcResult.computedPayloadHash.slice(0, 12)}… does not match the declared ${vcResult.declaredPayloadHash.slice(0, 12)}…`}
+                        </span>
+                      </>
+                    ),
                   },
                   {
-                    label: '2. Issuer Key Authenticity (Network Key Registry)',
-                    ok: vcResult.issuerAuthenticity,
-                    detail: vcResult.issuerMatchedInstitution
-                      ? `Matched registered Ed25519 key for ${vcResult.issuerMatchedInstitution}`
-                      : 'Issuer key failed verification against registered institutions',
+                    label: '2 · Issuer key',
+                    value: (
+                      <>
+                        <Chip
+                          tone={vcResult.issuerAuthenticity ? 'verified' : 'breach'}
+                          label={vcResult.issuerAuthenticity ? 'Key registered' : 'Key unverified'}
+                        />
+                        <span className="op-spec-detail">
+                          {vcResult.issuerMatchedInstitution
+                            ? `Ed25519 key matches the registered key for ${vcResult.issuerMatchedInstitution}.`
+                            : 'No registered institution key verifies this signature.'}
+                        </span>
+                      </>
+                    ),
                   },
                   {
-                    label: '3. Independent Factual Verification Standing',
-                    ok: vcResult.factualVerificationStanding === 'independently_verified',
-                    detail: `Standing: ${vcResult.factualVerificationStanding.toUpperCase()} (cryptography alone never establishes physical truth)`,
+                    label: '3 · Factual standing',
+                    value: (
+                      <>
+                        <Chip
+                          tone={vcResult.factualVerificationStanding === 'independently_verified' ? 'verified' : 'contested'}
+                          label={vcResult.factualVerificationStanding.replace(/_/g, ' ')}
+                        />
+                        <span className="op-spec-detail">
+                          Cryptography establishes who signed and that the bytes are unchanged; it does not
+                          establish that the underlying fact happened.
+                        </span>
+                      </>
+                    ),
                   },
-                ].map((row) => (
-                  <div
-                    key={row.label}
-                    style={{
-                      padding: 10,
-                      border: `1px solid ${row.ok ? 'var(--ep-verified-border)' : 'var(--ep-breach-border)'}`,
-                      background: row.ok ? 'var(--ep-verified-bg)' : 'var(--ep-breach-bg)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 600, fontSize: 12 }}>
-                      <span>{row.label}</span>
-                      <span className="mono" style={{ fontSize: 10.5 }}>
-                        {row.ok ? <><CheckCircle2 size={12} style={{ verticalAlign: -2 }} /> PASS</> : <><XCircle size={12} style={{ verticalAlign: -2 }} /> FAIL / UNVERIFIED</>}
-                      </span>
-                    </div>
-                    <div className="mono" style={{ fontSize: 10.5, marginTop: 4, opacity: 0.9 }}>{row.detail}</div>
-                  </div>
-                ))}
+                ]}
+              />
 
-                {vcResult.warnings.length > 0 && (
-                  <div style={{ padding: 10, background: 'var(--bg-recessed)', border: '1px solid var(--border-hairline)', fontSize: 11.5 }}>
-                    <div className="field-label" style={{ marginBottom: 4 }}>Governance Warnings</div>
-                    {vcResult.warnings.map((w, i) => (
-                      <div key={i} style={{ marginTop: 2 }}>· {w}</div>
+              {vcResult.warnings.length > 0 && (
+                <>
+                  <p className="op-note">Warnings</p>
+                  <ul className="op-list">
+                    {vcResult.warnings.map((w) => (
+                      <li key={w}>{w}</li>
                     ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div style={{ color: 'var(--ink-tertiary)', padding: '32px 12px', textAlign: 'center' }}>
-                Select a claim above to load its signed W3C VC 2.0 bundle and test real Ed25519 signature + tamper detection.
-              </div>
-            )}
-          </div>
-        </div>
+                  </ul>
+                </>
+              )}
+            </>
+          ) : (
+            <Empty
+              title={vcJson ? 'Bundle loaded, not yet verified.' : 'No bundle loaded.'}
+              hint={
+                vcJson
+                  ? 'Run the signature check to recompute the payload hash and resolve the issuer key.'
+                  : 'Choose a claim to export its signed bundle, or paste one into the panel beside this report.'
+              }
+              action={
+                vcJson ? (
+                  <button className="op-btn" type="button" onClick={runVerify}>
+                    Run verification
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
+        </Section>
       </div>
+      </ConnectHead>
     </div>
   );
 }

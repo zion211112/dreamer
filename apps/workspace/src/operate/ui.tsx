@@ -12,16 +12,19 @@ export function Surface({
   title,
   lead,
   aside,
+  wide,
   children,
 }: {
   eyebrow: ReactNode;
   title: string;
   lead?: ReactNode;
   aside?: ReactNode;
+  /** Configuration surfaces carry tables and rails; they take the wider column. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="op">
+    <div className="op" data-width={wide ? 'wide' : undefined}>
       <header className="op-head">
         <div className="op-head-kicker">
           <p className="op-eyebrow">{eyebrow}</p>

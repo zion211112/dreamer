@@ -1591,7 +1591,10 @@ export function simulateWorkflow(
     testedRole: actor.role,
     summary: steps.every((s) => s.passed)
       ? `All ${steps.length} stage guards passed for ${actor.name}.`
-      : `${steps.filter((s) => !s.passed).length} stage gate(s) enforced hard governance blocks — confirming policy discipline.`,
+      : (() => {
+          const blocked = steps.filter((s) => !s.passed).length;
+          return `${blocked} ${blocked === 1 ? 'stage guard' : 'stage guards'} blocked this actor: the workflow refuses to proceed until each stage's authority and evidence are satisfied.`;
+        })(),
     steps,
   };
 }

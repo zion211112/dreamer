@@ -1065,7 +1065,343 @@
   .op-form-actions .op-section-meta { white-space: normal; flex-basis: 100%; line-height: 1.5; }
 }
 
+/* ==========================================================================
+   Configuration surfaces (Studio, Connect) read the same column as Operate.
+   They carry tables and stage rails, so they take the wider measure.
+   ========================================================================== */
+
+.op[data-width='wide'] { max-width: 1360px; }
+.canvas-scroll.op-canvas { padding: 0; }
+
+/* Specification sheet: label column, value column, hairline between rows. */
+.op-spec { margin: 18px 0 0; }
+.op-spec-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
+  gap: 8px 28px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border-hairline);
+}
+.op-spec-row:first-child { border-top: 0; padding-top: 2px; }
+.op-spec dt {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+.op-spec dd { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink-primary); }
+.op-spec dd.mono { font-size: 12px; }
+
+/* Rule board: one policy decision per row, expression unbroken. */
+.op-rules { list-style: none; margin: 16px 0 0; padding: 0; }
+.op-rule {
+  display: grid;
+  grid-template-columns: 64px 156px minmax(0, 1fr) auto;
+  gap: 8px 18px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-hairline);
+}
+.op-rule:first-child { border-top: 0; padding-top: 2px; }
+.op-rule-id {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ink-tertiary);
+}
+.op-rule-scope { font-size: 12px; line-height: 1.45; color: var(--ink-secondary); }
+.op-rule-expr {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+.op-rule .op-chip { justify-self: end; }
+
+/* Four-tier ladder: the escalation is the shape, the state is the colour. */
+.op-tiers {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0 0;
+  padding: 0;
+  border: 1px solid var(--border-hairline);
+}
+.op-tier {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+  border-left: 1px solid var(--border-hairline);
+}
+.op-tier:first-child { border-left: 0; }
+.op-tier[data-allowed='false'] { background: var(--ep-breach-bg); }
+.op-tier-step {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--ink-tertiary);
+}
+.op-tier-name { font-size: 13px; font-weight: 560; line-height: 1.3; }
+.op-tier-note { font-size: 11px; line-height: 1.4; color: var(--ink-tertiary); }
+.op-tier-state {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ep-verified);
+}
+.op-tier[data-allowed='false'] .op-tier-state { color: var(--ep-breach); }
+.op-tier-examples { margin: 6px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--ink-secondary); }
+
+/* Typed fields: a schema reads as a grid of keys, not a paragraph of keys.
+   Names are prefixed op-schema to stay clear of .op-field, the form control. */
+.op-schema {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  gap: 1px;
+  margin: 16px 0 0;
+  padding: 0;
+  background: var(--border-hairline);
+  border: 1px solid var(--border-hairline);
+}
+.op-schema-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px 11px;
+  background: var(--bg-surface);
+}
+.op-schema-key {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 560;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
+  color: var(--ink-primary);
+}
+.op-schema-type {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+.op-schema-values { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.op-schema-values .op-chip { font-size: 9.5px; }
+
+/* Stage rail: the workflow's sequence, readable at any width. */
+.op-stages {
+  list-style: none;
+  display: flex;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 1px solid var(--border-hairline);
+  overflow-x: auto;
+}
+.op-stage {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 172px;
+  padding: 12px 14px 14px;
+  border-left: 1px solid var(--border-hairline);
+}
+.op-stage:first-child { border-left: 0; }
+.op-stage[data-sod='true'] { background: var(--ep-authority-bg); }
+.op-stage-code {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+.op-stage-name { font-size: 13px; font-weight: 560; line-height: 1.3; }
+.op-stage-meta { font-family: var(--font-mono); font-size: 10.5px; line-height: 1.45; color: var(--ink-secondary); }
+.op-stage-sod {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+.op-stage[data-sod='true'] .op-stage-sod { color: var(--ep-authority); }
+
+/* Number fields keep their value, not the browser's spinner. */
+.op input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+.op input[type='number']::-webkit-outer-spin-button,
+.op input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.op input[type='checkbox'] { width: 14px; height: 14px; accent-color: var(--ep-authority); }
+.op .ledger-table { table-layout: auto; }
+
+/* A payload is evidence, so it opens on request rather than spilling. */
+.op-payload { margin: 5px 0 0; }
+.op-payload summary {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--ink-tertiary);
+  cursor: pointer;
+}
+.op-payload pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Split columns are narrow: a section head wraps instead of squeezing its meta. */
+.split-grid .op-section-head { flex-wrap: wrap; row-gap: 6px; }
+.split-grid .op-section-tail { flex-wrap: wrap; row-gap: 6px; }
+@media (max-width: 860px) {
+  .op-tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .op-tier:nth-child(3) { border-left: 0; }
+  .op-tier:nth-child(n + 3) { border-top: 1px solid var(--border-hairline); }
+}
+
+@media (max-width: 620px) {
+  .op-spec-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .op-rule { grid-template-columns: 1fr auto; }
+  .op-rule-scope { grid-column: 1 / -1; grid-row: 2; }
+  .op-rule-expr { grid-column: 1 / -1; }
+  .op-tiers { grid-template-columns: minmax(0, 1fr); }
+  .op-tier { border-left: 0; border-top: 1px solid var(--border-hairline); }
+  .op-tier:first-child { border-top: 0; }
+  .op-stage { min-width: 156px; }
+}
+
+/* Connect detail lines sit under a primary cell value, never beside it. */
+.op-cell-sub {
+  margin-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: var(--ink-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.op-spec-detail { display: block; margin-top: 5px; font-size: 11.5px; line-height: 1.55; color: var(--ink-tertiary); }
+.op-note--breach { color: var(--ep-breach); }
+.op-list { margin: 8px 0 0; padding-left: 16px; font-size: 12px; line-height: 1.6; color: var(--ink-secondary); }
+
 @media (prefers-reduced-motion: reduce) {
   .op-skeleton-line { animation: none; }
   .op-row, .op-und, .op-btn { transition: none; }
 }
+
+/* Phones: a ledger becomes stacked records, never a crushed table. */
+@media (max-width: 620px) {
+  .op-ledger--stack { min-width: 0; display: block; }
+  .op-ledger--stack thead { display: none; }
+  .op-ledger--stack tbody { display: block; }
+  .op-ledger--stack tr {
+    display: block;
+    padding: 13px 2px 14px;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+  .op-ledger--stack tr:first-child { border-top: 1px solid var(--border-hairline); }
+  .op-ledger--stack td {
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding: 3px 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .op-ledger--stack td::before {
+    content: attr(data-label);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-tertiary);
+    padding-top: 3px;
+  }
+  .op-ledger--stack td:first-child { padding-top: 0; }
+  .op-ledger--stack td .op-mono,
+  .op-ledger--stack .op-cell-sub { white-space: normal; overflow: visible; }
+  .op-ledger--stack td[data-label='Action'] { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Phones: the rule board stacks id / scope / expression, chip stays inline. */
+@media (max-width: 620px) {
+  .op-rule { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; }
+  .op-rule-id,
+  .op-rule-scope,
+  .op-rule-expr { grid-column: 1; }
+  .op-rule .op-chip { grid-column: 2; grid-row: 1 / -1; justify-self: end; }
+}
+
+@media (max-width: 620px) {
+  .op-ledger--stack td[data-label='Event'] .op-mono { font-size: 11px; overflow-wrap: anywhere; }
+  .op-ledger--stack td[data-label='Event'] .op-cell-sub {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: normal;
+    word-break: break-all;
+  }
+}
+
+/* Simulation receipts: one line per stage, the reason under it when blocked. */
+.op-sim { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-hairline); }
+.op-sim li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.op-sim-stage { font-size: 12px; line-height: 1.45; }
+.op-sim-reason { grid-column: 1 / -1; font-size: 11px; line-height: 1.5; color: var(--ep-breach); }
+.op-sim li[data-passed='true'] .op-sim-reason { color: var(--ink-tertiary); }
+
+@media (max-width: 620px) {
+  .op-ledger--stack td > * { grid-column: 2; }
+  .op-ledger--stack td::before { grid-column: 1; grid-row: 1; align-self: start; }
+}
+
+/* Named things in a row — a workflow version is a token, not a status pill. */
+.op-token {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 9px 4px;
+  border: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.op-token-state {
+  padding-left: 8px;
+  border-left: 1px solid var(--border-hairline);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--ink-tertiary);
+}
+.op-token-state[data-state='published'] { color: var(--ep-verified); }
+.op-token-state[data-state='draft'] { color: var(--ep-contested); }
