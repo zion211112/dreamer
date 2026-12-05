@@ -2272,7 +2272,7 @@ textarea:focus-visible {
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .channel-pill:hover {
@@ -2307,7 +2307,7 @@ textarea:focus-visible {
   align-items: center;
   gap: 5px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .view-switch-btn:hover {
@@ -2490,7 +2490,7 @@ textarea:focus-visible {
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .wb-stage-pill:hover {
@@ -2632,9 +2632,11 @@ textarea:focus-visible {
 @media (max-width: 880px) {
   .persona-quick-switch { display: none !important; }
   .topbar { padding-inline: 12px; gap: 8px; }
-  .crumb-trail { max-width: 140px; }
+  .crumb-trail { flex: 1 1 auto; min-width: 0; max-width: none; overflow: hidden; }
   .crumb-module,
-  .crumb-sep { display: none; }
+  .crumb-sep,
+  .crumb-code { display: none; }
+  .crumb-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .oma-page-head {
     flex-direction: column;
     align-items: stretch;
@@ -2729,7 +2731,7 @@ textarea:focus-visible {
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
-  transition: all 0.14s ease;
+  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .intel-level-btn:hover {
@@ -2888,7 +2890,7 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  transition: all 0.14s ease;
+  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .ledger-triad-card:hover {
@@ -3173,7 +3175,7 @@ textarea:focus-visible {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
   white-space: nowrap;
 }
 
@@ -3196,7 +3198,7 @@ textarea:focus-visible {
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
   white-space: nowrap;
 }
 
@@ -3229,7 +3231,7 @@ textarea:focus-visible {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .persona-pill-btn:hover {
@@ -3488,7 +3490,14 @@ textarea:focus-visible {
 
 @media (max-width: 480px) {
   .sublime-stat-val { font-size: 19px; white-space: nowrap; }
-  .sublime-chip { white-space: nowrap; }
+  /* Chips carry real triggers and agent names; let them wrap rather than
+     shear past the screen edge. */
+  .sublime-chip { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* A CTA that must fit the screen wraps to the column, never off the edge. */
+@media (max-width: 620px) {
+  .intel-log-cta { width: 100%; white-space: normal; text-align: center; }
 }
 
 /* ---------- Editorial type discipline ----------
@@ -5114,3 +5123,12 @@ progress {
    even at higher specificity; the solid button then read white on white. */
 .field-head .field-head-ghost { color: #fff; }
 .field-head .field-head-solid { color: #151513; }
+
+
+/* Filled actions restate their ink outside every layer: the unlayered form
+   reset (`button { color: inherit }`) otherwise outranks the layered button
+   primitive and leaves a solid black slab with no readable label. */
+.btn-sublime-gold,
+.btn-sublime-sage {
+  color: #ffffff;
+}

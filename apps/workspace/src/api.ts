@@ -148,18 +148,6 @@ export const api = {
     );
   },
 
-  queryNetworkReadiness(params: { capability?: string; startDate?: string; endDate?: string }) {
-    const sp = new URLSearchParams();
-    if (params.capability) sp.set('capability', params.capability);
-    if (params.startDate) sp.set('startDate', params.startDate);
-    if (params.endDate) sp.set('endDate', params.endDate);
-    return apiFetch<{
-      actors: any[];
-      resources: any[];
-      queryWindow: { start: string; end: string; capability: string };
-    }>(`/api/network/readiness?${sp.toString()}`);
-  },
-
   validateWorkflow(body: {
     stages: any[];
     transitions: any[];

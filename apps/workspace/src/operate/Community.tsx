@@ -98,7 +98,7 @@ export function CommunitySurface({
       }
     >
       <div className="op-toolbar" style={{ marginTop: 24 }}>
-        <SearchField label="Search community" value={query} onChange={setQuery} placeholder="Search work, people, lessons" />
+        <SearchField label="Search community" value={query} onChange={setQuery} placeholder="Search work, people, knowledge" />
         {!composing && canPublish ? (
           <button className="op-btn" type="button" onClick={() => setComposing(true)}>
             Publish a lesson

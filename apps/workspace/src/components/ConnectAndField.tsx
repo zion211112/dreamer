@@ -126,13 +126,18 @@ export function ConnectSurface({
     }
   };
 
-  const tamperBundle = () => {
+  // Tamper and immediate re-check are one action. Clearing the report and
+  // asking the reader to press Verify again hides the very failure this
+  // demonstration exists to show.
+  const tamperBundle = async () => {
+    setVcError(null);
     try {
       const parsed = JSON.parse(vcJson);
       parsed.credentialSubject.assertionText =
         (parsed.credentialSubject.assertionText || '') + ' [ALTERED AFTER SIGNING]';
       setVcJson(JSON.stringify(parsed, null, 2));
-      setVcResult(null);
+      const res = await api.verifyVcBundle(parsed);
+      setVcResult(res);
     } catch {
       setVcError('Load a valid VC bundle first before simulating tamper.');
     }
@@ -167,11 +172,13 @@ export function ConnectSurface({
           aside={<Chip tone="verified" label="Non-speculative settlement" />}
         >
 
-        <div className="pp-metric-strip" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+        <div className="pp-metric-strip pp-metric-strip--4">
           <div className="pp-kpi">
             <span className="pp-kpi-label">CONFIRMED PO COLLATERAL</span>
             <span className="pp-kpi-val">{formatKes(totalPo)}</span>
-            <span className="pp-kpi-sub">Across {packets.length} signed packets</span>
+            <span className="pp-kpi-sub">
+              Across {packets.length} {packets.length === 1 ? 'signed packet' : 'signed packets'}
+            </span>
           </div>
           <div className="pp-kpi">
             <span className="pp-kpi-label">CAPITAL REQUESTED / ACTIVE</span>
@@ -179,9 +186,9 @@ export function ConnectSurface({
             <span className="pp-kpi-sub">PO Financing &amp; Equipment Leases</span>
           </div>
           <div className="pp-kpi">
-            <span className="pp-kpi-label">UNDERWRITTEN PACKETS</span>
+            <span className="pp-kpi-label">APPROVED PACKETS</span>
             <span className="pp-kpi-val">
-              {underwrittenCount} / {packets.length}
+              {underwrittenCount} of {packets.length}
             </span>
             <span className="pp-kpi-sub">Sealed to Monetary Ledger</span>
           </div>
@@ -242,9 +249,9 @@ export function ConnectSurface({
                 onChange={(e) => setCapLender(e.currentTarget.value)}
               />
             </div>
-            <button className="btn btn-verified" disabled={issuingCap} onClick={handleIssuePacket}>
+            <button className="op-btn" data-variant="primary" disabled={issuingCap} onClick={handleIssuePacket}>
               <Fingerprint size={13} />{' '}
-              {issuingCap ? 'Signing & Underwriting...' : 'Sign & Underwrite Packet'}
+              {issuingCap ? 'Signing & Underwriting…' : 'Sign & Underwrite Packet'}
             </button>
           </div>
         </div>
@@ -263,14 +270,14 @@ export function ConnectSurface({
                     Lender Desk: <strong>{pkt.financierName}</strong> · Created {formatShortTime(pkt.createdAt)}
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <EpistemicPill
                     label={pkt.status.replace(/_/g, ' ').toUpperCase()}
                     tone={pkt.status === 'underwritten' ? 'verified' : 'authority'}
                   />
                   {pkt.status !== 'underwritten' && (
                     <button
-                      className="btn btn-sm btn-verified"
+                      className="op-btn"
                       onClick={() =>
                         onExecuteCommand('issue_capital_packet', {
                           cellId: pkt.cellId,
@@ -460,19 +467,14 @@ export function ConnectSurface({
           }
         >
 
-        <div className="network-graph-layout">
-          <div className="section-block" style={{ marginBottom: 0, overflow: 'hidden' }}>
-            <div className="section-head">
-              <span className="section-head-title">
-                CONNECTORS
-              </span>
-              <span className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>
-                Ed25519 Signed Boundary
-              </span>
-            </div>
-
-            <div style={{ overflowX: 'auto', background: 'var(--bg-recessed)' }}>
-              <svg width={760} height={328} viewBox="0 0 760 328" style={{ display: 'block' }}>
+        <div className="op-flows">
+          <Section title="Connectors" meta={<span>Ed25519 signed boundary</span>}>
+            <div className="op-flow-canvas">
+              <svg
+                viewBox="0 0 760 328"
+                role="img"
+                aria-label="The kernel crosses the sovereignty redactor before any external connector receives a signed event"
+              >
                 <defs>
                   <pattern id="connect-grid" width="18" height="18" patternUnits="userSpaceOnUse">
                     <circle cx="1" cy="1" r="0.65" fill="var(--border-strong)" opacity="0.55" />
@@ -488,21 +490,26 @@ export function ConnectSurface({
                   const x2 = b.x;
                   const y2 = b.y + 34;
                   const midX = (x1 + x2) / 2;
-                  const color = e.contested ? 'var(--ep-breach)' : 'var(--ep-verified)';
+                  const midY = (y1 + y2) / 2;
+                  const color = e.contested ? "var(--ep-breach)" : "var(--ep-verified)";
+                  const labelW = e.label.length * 5.1 + 12;
                   return (
                     <g key={i}>
                       <path
                         d={`M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`}
                         fill="none"
                         stroke={color}
-                        strokeWidth={1.6}
-                        strokeDasharray={e.contested ? '4 3' : undefined}
+                        strokeWidth={1.4}
+                        strokeDasharray={e.contested ? "4 3" : undefined}
                       />
-                      <circle cx={x1} cy={y1} r={3} fill={color} />
-                      <circle cx={x2} cy={y2} r={3} fill={color} />
+                      <circle cx={x1} cy={y1} r={2.5} fill={color} />
+                      <circle cx={x2} cy={y2} r={2.5} fill={color} />
+                      {/* A label sits on the curve on its own ground, so the line
+                          never runs through the words that explain it. */}
+                      <rect x={midX - labelW / 2} y={midY - 26} width={labelW} height={12} fill="var(--bg-recessed)" />
                       <text
                         x={midX}
-                        y={(y1 + y2) / 2 - 5}
+                        y={midY - 17}
                         textAnchor="middle"
                         fontSize="8.5"
                         fontFamily="var(--font-mono)"
@@ -517,54 +524,44 @@ export function ConnectSurface({
                 {flowNodes.map((n) => {
                   const active = selectedNode.id === n.id;
                   const accent =
-                    n.status === 'conflict'
-                      ? 'var(--ep-breach)'
-                      : n.status === 'pending'
-                      ? 'var(--ep-contested)'
-                      : 'var(--ep-verified)';
+                    n.status === "conflict"
+                      ? "var(--ep-breach)"
+                      : n.status === "pending"
+                      ? "var(--ep-contested)"
+                      : "var(--ep-verified)";
                   return (
                     <g
                       key={n.id}
                       transform={`translate(${n.x}, ${n.y})`}
-                      style={{ cursor: 'pointer' }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Inspect ${n.title}`}
+                      aria-pressed={active}
+                      style={{ cursor: "pointer" }}
                       onClick={() => setSelectedNodeId(n.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setSelectedNodeId(n.id);
+                        }
+                      }}
                     >
                       <rect
                         width={178}
                         height={68}
                         rx={4}
                         fill="var(--bg-elevated)"
-                        stroke={active ? 'var(--ep-authority)' : 'var(--border-strong)'}
+                        stroke={active ? "var(--ep-authority)" : "var(--border-strong)"}
                         strokeWidth={active ? 1.8 : 1}
                       />
                       <rect x={0} y={0} width={3.5} height={68} rx={2} fill={accent} />
-                      <text
-                        x={13}
-                        y={18}
-                        fontSize="8"
-                        fontFamily="var(--font-mono)"
-                        fill="var(--ink-tertiary)"
-                        letterSpacing="0.07em"
-                      >
+                      <text x={13} y={18} fontSize="8" fontFamily="var(--font-mono)" fill="var(--ink-tertiary)" letterSpacing="0.07em">
                         {n.kind}
                       </text>
-                      <text
-                        x={13}
-                        y={37}
-                        fontSize="11.5"
-                        fontWeight="600"
-                        fontFamily="var(--font-sans)"
-                        fill="var(--ink-primary)"
-                      >
+                      <text x={13} y={37} fontSize="11.5" fontWeight="600" fontFamily="var(--font-sans)" fill="var(--ink-primary)">
                         {n.title}
                       </text>
-                      <text
-                        x={13}
-                        y={55}
-                        fontSize="9"
-                        fontFamily="var(--font-mono)"
-                        fill={accent}
-                      >
+                      <text x={13} y={55} fontSize="9" fontFamily="var(--font-mono)" fill={accent}>
                         ● {n.status.toUpperCase()} · {n.latency}
                       </text>
                     </g>
@@ -572,66 +569,114 @@ export function ConnectSurface({
                 })}
               </svg>
             </div>
-          </div>
+            <p className="op-note op-flow-note">
+              A node is a contract, not an endpoint: selecting one states who owns the record, the
+              protocol that signs the crossing, and the last event that travelled it.
+            </p>
+          </Section>
 
-          {/* Selected Node Execution & Contract Inspector */}
-          <div className="section-block" style={{ marginBottom: 0 }}>
-            <div className="section-head">
-              <span className="section-head-title">NODE EXECUTION INSPECTOR</span>
-              <EpistemicPill label={selectedNode.status} />
-            </div>
-            <div className="section-body">
-              <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-tertiary)' }}>
-                {selectedNode.kind}
-              </div>
-              <h3 className="serif" style={{ margin: '3px 0 8px', fontSize: 19, fontWeight: 400 }}>
-                {selectedNode.title}
-              </h3>
-              <p style={{ margin: '0 0 12px', fontSize: 12, color: 'var(--ink-secondary)', lineHeight: 1.5 }}>
-                {selectedNode.description}
-              </p>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
-                <div style={{ borderBottom: '1px solid var(--border-subtle)', paddingBottom: 6 }}>
-                  <div className="field-label">Endpoint</div>
-                  <div className="mono" style={{ fontSize: 10.5, wordBreak: 'break-all' }}>
-                    {selectedNode.endpoint}
-                  </div>
+          <Section
+            title="Node inspector"
+            meta={
+              <Chip
+                label={selectedNode.status}
+                tone={
+                  selectedNode.status === "conflict"
+                    ? "breach"
+                    : selectedNode.status === "pending"
+                    ? "contested"
+                    : "verified"
+                }
+              />
+            }
+          >
+            <div className="op-flow-inspector">
+              <span className="op-flow-kind">{selectedNode.kind}</span>
+              <h3 className="op-flow-title">{selectedNode.title}</h3>
+              <p className="op-note">{selectedNode.description}</p>
+              <dl className="op-spec">
+                <div className="op-spec-row">
+                  <dt>Endpoint</dt>
+                  <dd className="op-flow-endpoint">{selectedNode.endpoint}</dd>
                 </div>
-                <div style={{ borderBottom: '1px solid var(--border-subtle)', paddingBottom: 6 }}>
-                  <div className="field-label">Protocol &amp; Trust</div>
-                  <div className="mono" style={{ fontSize: 10.5 }}>{selectedNode.protocol}</div>
+                <div className="op-spec-row">
+                  <dt>Protocol &amp; trust</dt>
+                  <dd>{selectedNode.protocol}</dd>
                 </div>
                 {selectedNode.outboxMatch && (
-                  <div>
-                    <div className="field-label">Latest Outbox Event</div>
-                    <div style={{ fontSize: 11.5, marginTop: 2 }}>
-                      <span className="code-id">{selectedNode.outboxMatch.eventType}</span>
-                    </div>
-                    <div style={{ marginTop: 4 }}>
-                      <HashBadge hash={selectedNode.outboxMatch.payloadHash} />
-                    </div>
+                  <div className="op-spec-row">
+                    <dt>Latest event</dt>
+                    <dd>
+                      <span className="op-mono">{selectedNode.outboxMatch.eventType}</span>
+                      <div className="op-cell-sub">
+                        <HashBadge hash={selectedNode.outboxMatch.payloadHash} />
+                      </div>
+                    </dd>
                   </div>
                 )}
-              </div>
-
-              {selectedNode.outboxMatch &&
-                selectedNode.outboxMatch.deliveryStatus !== 'delivered' && (
-                  <button
-                    className="btn btn-authority"
-                    style={{ width: '100%' }}
-                    onClick={() =>
-                      onExecuteCommand('connect_dispatch_webhook', {
-                        outboxId: selectedNode.outboxMatch!.id,
-                      })
-                    }
-                  >
-                    <Send size={12} /> Dispatch Signed Webhook Now
-                  </button>
-                )}
+              </dl>
+              {selectedNode.outboxMatch && selectedNode.outboxMatch.deliveryStatus !== "delivered" && (
+                <button
+                  className="op-btn"
+                  data-variant="primary"
+                  style={{ width: "100%", marginTop: 16 }}
+                  onClick={() =>
+                    onExecuteCommand("connect_dispatch_webhook", {
+                      outboxId: selectedNode.outboxMatch!.id,
+                    })
+                  }
+                >
+                  <Send size={12} /> Dispatch signed webhook
+                </button>
+              )}
             </div>
-          </div>
+          </Section>
         </div>
+
+        <Section
+          title="Recent crossings"
+          meta={`${deliveredEvents.length} delivered · ${pendingEvents.length} pending`}
+        >
+          <div className="op-ledger-wrap">
+            <table className="op-ledger op-ledger--stack">
+              <thead>
+                <tr>
+                  <th scope="col">Event</th>
+                  <th scope="col">Target</th>
+                  <th scope="col">Payload</th>
+                  <th scope="col">Delivery</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.outbox.slice(0, 4).map((ev) => (
+                  <tr key={ev.id}>
+                    <td data-label="Event">
+                      <span className="op-mono" title={ev.eventType}>{ev.eventType}</span>
+                      <div className="op-quiet op-cell-sub">{ev.idempotencyKey}</div>
+                    </td>
+                    <td data-label="Target">
+                      <span className="op-quiet">{ev.targetSystem}</span>
+                      <div className="op-mono op-cell-sub">{ev.aggregateId}</div>
+                    </td>
+                    <td data-label="Payload"><HashBadge hash={ev.payloadHash} /></td>
+                    <td data-label="Delivery">
+                      <Chip
+                        label={ev.deliveryStatus.replace(/_/g, " ")}
+                        tone={
+                          ev.deliveryStatus === "delivered"
+                            ? "verified"
+                            : ev.deliveryStatus === "dead_letter"
+                            ? "breach"
+                            : "contested"
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
         </ConnectHead>
       </div>
     );
@@ -864,20 +909,23 @@ export function ConnectSurface({
         lead="Test SHA-256 payload integrity and the issuing institution's Ed25519 signature without a blockchain. Cryptographic validity and factual truth are reported separately, because one never proves the other."
       >
 
-      <div className="op-actions" role="group" aria-label="Load a claim bundle">
+      <div className="op-claim-index" role="group" aria-label="Load a claim bundle">
         {data.claims.map((cl) => (
           <button
             key={cl.id}
             type="button"
-            className="op-btn"
-            data-variant={cl.id === loadedClaimId ? 'primary' : undefined}
+            className="op-claim-pick"
+            data-selected={cl.id === loadedClaimId}
+            aria-pressed={cl.id === loadedClaimId}
             onClick={() => {
               setLoadedClaimId(cl.id);
               void loadClaimBundle(cl.id);
             }}
           >
-            <Fingerprint size={11} /> {cl.code}
-            <span className="mono">{cl.assuranceState.replace(/_/g, ' ')}</span>
+            <span className="op-claim-code">
+              <Fingerprint size={10} /> {cl.code}
+            </span>
+            <span className="op-claim-state">{cl.assuranceState.replace(/_/g, ' ')}</span>
           </button>
         ))}
       </div>
@@ -1194,7 +1242,7 @@ export function FieldModeSurface({
                 className="textarea"
                 value={summary}
                 onChange={(e) => setSummary(e.currentTarget.value)}
-                placeholder="Record exact work performed, materials received, or defect measurements..."
+                placeholder="Record exact work performed, materials received, or defect measurements…"
               />
             </div>
             <div className="field-group">

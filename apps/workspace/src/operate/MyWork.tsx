@@ -145,7 +145,10 @@ export function MyWorkSurface({
                   <Chip state={undertaking.obligationState} />
                   <Chip state={undertaking.assuranceState} />
                   {condition.disputed > 0 ? (
-                    <Chip label={condition.disputed + ' contested'} tone="breach" />
+                    <Chip
+                      label={condition.disputed + (condition.disputed === 1 ? ' claim contested' : ' claims contested')}
+                      tone="breach"
+                    />
                   ) : null}
                   {condition.overdue > 0 ? (
                     <Chip label={condition.overdue + ' overdue'} tone="breach" />

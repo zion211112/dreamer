@@ -85,6 +85,7 @@ export function EntrySurface({ onStage, onEnter, notice }: Props) {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="username"
+              spellCheck={false}
               placeholder="you@institution.example"
               required
             />
@@ -101,6 +102,7 @@ export function EntrySurface({ onStage, onEnter, notice }: Props) {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="current-password"
+              spellCheck={false}
               required
             />
           </div>

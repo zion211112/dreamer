@@ -69,8 +69,8 @@ export function RightInspector({
     <aside className="inspector-pane" aria-label="Contextual Inspector">
       <div className="pane-header">
         <span className="pane-title">CONTEXTUAL INSPECTOR</span>
-        <button className="btn btn-sm btn-ghost" onClick={onClose} title="Toggle Inspector (I)">
-          <X size={13} />
+        <button className="btn btn-sm btn-ghost" onClick={onClose} title="Toggle Inspector (I)" aria-label="Close contextual inspector">
+          <X size={13} aria-hidden="true" />
         </button>
       </div>
 
@@ -341,6 +341,7 @@ export function CommandPalette({
             ref={inputRef}
             className="palette-input"
             role="combobox"
+            aria-label="Command palette search"
             aria-expanded="true"
             aria-controls="palette-list"
             aria-autocomplete="list"

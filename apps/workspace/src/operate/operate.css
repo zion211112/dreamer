@@ -1405,3 +1405,280 @@
 }
 .op-token-state[data-state='published'] { color: var(--ep-verified); }
 .op-token-state[data-state='draft'] { color: var(--ep-contested); }
+
+/* ==========================================================================
+   Audit refinements: the phone is a work surface, not a shrunken desk.
+   ========================================================================== */
+
+/* A stage's separation-of-duties gate is a fact about that stage. Shading whole
+   cards made the rail look like two kinds of step; the authority colour on the
+   label carries the same fact without inventing a second stage class. */
+.op-stage[data-sod='true'] { background: transparent; }
+
+@media (max-width: 880px) {
+  /* The rail becomes the sequence it is: one stage under the next. */
+  .op-stages { flex-direction: column; overflow: visible; }
+  .op-stage { min-width: 0; border-left: 0; border-top: 1px solid var(--border-hairline); }
+  .op-stage:first-child { border-top: 0; }
+
+  /* Editable stage parameters are a card per stage, never a 900px table sheared
+     off at the screen edge. */
+  .op-ledger--stage { min-width: 0; table-layout: fixed; }
+  .op-ledger--stage thead { display: none; }
+  .op-ledger--stage tbody,
+  .op-ledger--stage tr { display: block; }
+  .op-ledger--stage tr { border-top: 1px solid var(--border-hairline); padding: 12px 0 14px; }
+  .op-ledger--stage tr:first-child { border-top: 0; }
+  .op-ledger--stage td {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+    border: 0;
+    text-align: left;
+  }
+  .op-ledger--stage td::before {
+    content: attr(data-label);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-tertiary);
+  }
+  .op-ledger--stage td:first-child { display: block; padding: 0 0 8px; }
+  .op-ledger--stage td:first-child::before { content: none; }
+
+  /* The foundry table is a card per workflow: the code leads, the role carries
+     the paragraph, and each figure reads under its own label. */
+  .op-ledger--foundry { min-width: 0; width: 100%; table-layout: auto; }
+  .op-ledger--foundry thead { display: none; }
+  .op-ledger--foundry tbody,
+  .op-ledger--foundry tr { display: block; }
+  .op-ledger--foundry tr { border-top: 1px solid var(--border-hairline); padding: 12px 0 14px; }
+  .op-ledger--foundry tr:first-child { border-top: 0; }
+  .op-ledger--foundry td {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+    border: 0;
+    text-align: left;
+  }
+  .op-ledger--foundry td::before {
+    content: attr(data-label);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-tertiary);
+  }
+  .op-ledger--foundry td:first-child { display: block; padding: 0 0 8px; }
+  .op-ledger--foundry td:first-child::before { content: none; }
+  /* The role carries the paragraph: it reads full width, not a label beside it. */
+  .op-ledger--foundry td:nth-child(2) { display: block; padding: 10px 0 12px; }
+  .op-ledger--foundry td:nth-child(2)::before {
+    display: block;
+    margin-bottom: 5px;
+  }
+
+  /* Identifiers wrap; a counts line that cannot fit is not a counts line. */
+  .op-section-head,
+  .op-section-tail { min-width: 0; }
+  .op-section-tail .op-section-meta { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+
+  /* Thumb targets: every control outside running text clears 44px. */
+  .module-rail button,
+  .topbar button,
+  .nav-item,
+  .rec-row,
+  .op-tabs button,
+  .op-seg,
+  .op-btn,
+  .op-inline-action,
+  .intel-level-btn,
+  .input,
+  .op-search input,
+  .op-input,
+  .op-select { min-height: 44px; }
+  .nav-item { padding-top: 10px; padding-bottom: 10px; }
+  .op-tabs button { padding-top: 12px; padding-bottom: 10px; }
+  .op-row-action { min-height: 44px; align-items: center; }
+
+  /* Undertaking rows read as records: figures and the action on their own line. */
+  .op-und-side { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  .op-und-amount { flex: 1 1 auto; }
+  .op-und-side .op-row-action { margin-left: auto; }
+}
+
+/* ---------- Connect: the pipeline reads as a pipeline ---------- */
+
+.op-flows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 312px;
+  gap: 34px;
+  align-items: start;
+}
+.op-flow-canvas {
+  margin-top: 14px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-recessed);
+}
+.op-flow-canvas svg { display: block; width: 100%; height: auto; }
+.op-flow-canvas g:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 3px; }
+.op-flow-note { margin: 10px 0 0; }
+.op-flow-inspector { padding-top: 14px; }
+.op-flow-kind {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+.op-flow-title {
+  margin: 4px 0 8px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink-primary);
+}
+.op-flow-endpoint {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+@media (max-width: 1080px) {
+  .op-flows { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+/* A schema is a lattice of keys. An incomplete last row leaves paper, not a
+   grey hole where a field was expected. */
+.op-schema {
+  gap: 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border-hairline);
+  border-left: 1px solid var(--border-hairline);
+}
+.op-schema-field {
+  border-right: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+/* An inspector column is too narrow for a label beside its value: stack them so
+   an endpoint wraps by word, not by character. */
+.op-flow-inspector .op-spec-row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.op-flow-inspector .op-spec-row dd { overflow-wrap: anywhere; }
+
+@media (max-width: 880px) {
+  /* A section's controls share one row; the chip is the meta line above them. */
+  .op-section-tail > .op-chip { flex-basis: 100%; align-self: flex-start; }
+  .op-section-tail .op-btn { flex: 1 1 auto; justify-content: center; }
+
+  /* Breadcrumbs keep the working surface, never a code that the title already
+     states; the last visible segment truncates instead of being sheared. */
+  .crumb-code { display: none; }
+}
+
+/* Four metrics, not six: the capital strip keeps its own column count and gives
+   up columns before it gives up legibility. */
+.pp-metric-strip--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+@media (max-width: 1080px) {
+  .pp-metric-strip,
+  .pp-metric-strip--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  .pp-kpi:nth-child(2n) { border-right: 0; padding-right: 0; }
+}
+
+@media (max-width: 620px) {
+  .pp-metric-strip,
+  .pp-metric-strip--4 { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+  /* Long labels beside values wrap to one word per line: stack them. */
+  .pp-kpi {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    border-right: 0;
+    padding-right: 0;
+  }
+  .pp-kpi-val { font-size: 24px; }
+}
+
+/* Legacy section headers only ever had one line to work with. */
+.section-head { flex-wrap: wrap; gap: 4px 12px; }
+
+@media (max-width: 880px) {
+  /* Column widths belong to the table; with the header gone the colgroup would
+     still impose 738px of them, so it goes too. */
+  .op-ledger--stage colgroup { display: none; }
+  .op-ledger--stage { width: 100%; }
+  .op-ledger--stage td { width: auto; }
+}
+
+/* ---------- Verifier: select a bundle, do not shout it ---------- */
+
+.op-claim-index {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.op-claim-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.op-claim-pick:hover { border-color: var(--border-strong); }
+.op-claim-pick:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+.op-claim-pick[data-selected='true'] {
+  border-color: var(--ink-primary);
+  box-shadow: inset 2px 0 0 var(--ink-primary);
+}
+.op-claim-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+.op-claim-state {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  white-space: nowrap;
+}
+.op-claim-pick[data-selected='true'] .op-claim-state { color: var(--ink-secondary); }
+
+@media (max-width: 880px) {
+  .op-claim-index { grid-template-columns: minmax(0, 1fr); }
+}
+
+.op-flow-endpoint { font-size: 9.5px; }
+
+
+/* A plain chip is a value, not a control: in a section tail the filled pill
+   read as an editable field next to the object's name. */
+.op-section-tail .op-chip[data-plain='true'] {
+  background: transparent;
+  border-color: transparent;
+  padding-left: 0;
+  padding-right: 0;
+}

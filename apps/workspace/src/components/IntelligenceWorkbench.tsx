@@ -217,10 +217,10 @@ export function IntelligenceWorkbench({
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14 }}>
                 {[
-                  ['Open paid work', data.human.opportunities.filter((o: any) => o.status === 'open').length, 'claim in Network'],
+                  ['Open paid work', data.human.opportunities.filter((o: any) => o.status === 'open').length, 'claim in Community'],
                   ['Claims awaiting assurance', data.claims.filter((c: any) => c.assuranceState === 'submitted' || c.assuranceState === 'contested').length, 'verify in Records'],
-                  ['Active production cells', data.ppe.cells.length, 'review in Workbench'],
-                  ['Undertakings in flight', data.undertakings.length, 'track in Workbench'],
+                  ['Active production cells', data.ppe.cells.length, 'review in My work'],
+                  ['Undertakings in flight', data.undertakings.length, 'track in My work'],
                 ].map(([label, value, hint]) => (
                   <div key={String(label)}>
                     <div style={{ fontSize: 26, fontWeight: 500, lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: 'var(--ink-primary)' }}>
@@ -265,9 +265,9 @@ export function IntelligenceWorkbench({
 
           {/* Live Autonomous Background Execution Log */}
           <div className="sublime-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+            <div className="intel-log-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
               <span className="sublime-eyebrow">LIVE QUIET AGENT ACTIVITY LOG ({data.human.autopilotLog.length} SEALED RUNS)</span>
-              <button className="btn-sublime-gold" style={{ padding: '7px 14px', fontSize: 12 }} onClick={() => setIntelLevel('industrial')}>
+              <button className="btn-sublime-gold intel-log-cta" style={{ padding: '7px 14px', fontSize: 12 }} onClick={() => setIntelLevel('industrial')}>
                 Open Level 3 · Productive Possibility Engine <ArrowRight size={12} />
               </button>
             </div>
@@ -287,7 +287,7 @@ export function IntelligenceWorkbench({
                     flexWrap: 'wrap',
                   }}
                 >
-                  <div>
+                  <div style={{ minWidth: 0, flex: '1 1 240px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <strong style={{ fontSize: 13 }}>{run.agentName}</strong>
                       <span className="sublime-chip mono" style={{ fontSize: 10 }}>{run.triggerAction}</span>
@@ -563,7 +563,7 @@ export function IntelligenceWorkbench({
                       onClick={handleFormCell}
                     >
                       <Factory size={13} />{' '}
-                      {formingCell ? 'Forming Production Cell...' : 'Form Production Cell & Seal Ledgers'}
+                      {formingCell ? 'Forming Production Cell…' : 'Form Production Cell & Seal Ledgers'}
                     </button>
                   </div>
                 </div>

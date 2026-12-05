@@ -12,7 +12,6 @@ import {
   Layers,
   Lock,
   Moon,
-  Network,
   PanelLeft,
   PanelLeftClose,
   Radio,
@@ -41,7 +40,6 @@ import {
   toneForState,
 } from './components/EpistemicUI';
 import { LandingSurface } from './components/LandingSurface';
-import { NetworkModule } from './components/NetworkModule';
 import { IntelligenceWorkbench } from './components/IntelligenceWorkbench';
 import { StudioSurface } from './components/StudioSurface';
 import { OperateSurface } from './operate/OperateSurface';
@@ -55,7 +53,7 @@ import {
 import { ProfilePanel } from './components/ProfilePanel';
 
 type ModuleId = 'operate' | 'studio' | 'connect';
-type OperateModule = 'today' | 'work' | 'community' | 'records' | 'network' | 'intelligence';
+type OperateModule = 'today' | 'work' | 'community' | 'records' | 'intelligence';
 type StudioTab = 'workflows' | 'packs' | 'ontology' | 'authority' | 'ai_connectors';
 type ConnectTab = 'flows' | 'capital' | 'portal' | 'outbox' | 'vc_verifier';
 
@@ -76,7 +74,6 @@ const OPERATE_LABEL: Record<OperateModule, string> = {
   work: 'My work',
   community: 'Community',
   records: 'Records',
-  network: 'Network',
   intelligence: 'Intelligence',
 };
 
@@ -102,8 +99,6 @@ function normalizeOperateSlug(slug: string): OperateModule {
     case 'explore':
     case 'community':
       return 'community';
-    case 'network':
-      return 'network';
     case 'workbench':
     case 'undertakings':
     case 'work':
@@ -193,10 +188,7 @@ export function App() {
       setModuleId('operate');
       setOperateModule('today');
     }
-    if (
-      moduleId === 'operate' &&
-      (operateModule === 'network' || operateModule === 'intelligence')
-    ) {
+    if (moduleId === 'operate' && operateModule === 'intelligence') {
       setOperateModule('today');
     }
   }, [advancedMode, moduleId, operateModule]);
@@ -353,7 +345,7 @@ export function App() {
     if (entryStage !== 'workspace' || !hasData) return;
     const apply = () => {
       const match = window.location.hash.match(
-        /^#\/(today|work|community|records|network|intelligence)(?:\/([A-Za-z0-9_-]+))?$/
+        /^#\/(today|work|community|records|intelligence)(?:\/([A-Za-z0-9_-]+))?$/
       );
       if (!match) return;
       setModuleId('operate');
@@ -464,7 +456,7 @@ export function App() {
           onExecuteCommand={handleExecuteCommand}
           onExitFieldMode={() => setFieldMode(false)}
         />
-        <div className="toast-stack">
+        <div className="toast-stack" aria-live="polite">
           {toasts.map((t) => (
             <div key={t.id} className={`toast ${t.tone === 'error' ? 'error' : ''}`}>
               <span>{t.message}</span>
@@ -526,7 +518,7 @@ export function App() {
               setModuleId('operate');
               setNavOpen(true);
             }}
-            title="Operate — 01 Commons · 02 Network · 03 Workbench · 04 Records · 05 Intelligence"
+            title="Operate — Today · My work · Community · Records · Intelligence"
           >
             <Layers size={17} strokeWidth={1.6} />
             <span className="rail-module-label">Operate</span>
@@ -576,7 +568,7 @@ export function App() {
           <button
             className={`rail-icon-btn ${advancedMode ? 'active' : ''}`}
             onClick={() => setAdvancedMode((v) => !v)}
-            title={advancedMode ? 'Lock advanced surfaces (Studio, Connect, Network, Intelligence, Onboard)' : 'Unlock advanced surfaces'}
+            title={advancedMode ? 'Lock advanced surfaces (Studio, Connect, Intelligence, Onboard)' : 'Unlock advanced surfaces'}
             aria-label={advancedMode ? 'Lock advanced surfaces' : 'Unlock advanced surfaces'}
             aria-pressed={advancedMode}
           >
@@ -690,19 +682,6 @@ export function App() {
                   {advancedMode && (
                     <>
                       <div className="nav-section-head" style={{ paddingTop: 10 }}><span>MORE TOOLS</span></div>
-                      <button
-                        className={`nav-item ${operateModule === 'network' ? 'active' : ''}`}
-                        onClick={() => setOperateModule('network')}
-                      >
-                        <span className="nav-item-left">
-                          <Network size={13.5} strokeWidth={1.6} />
-                          <span>Network</span>
-                        </span>
-                        <span className="nav-count">
-                          {data.human.opportunities.filter((o) => o.status === 'open').length}
-                        </span>
-                      </button>
-
                       <button
                         className={`nav-item ${operateModule === 'intelligence' ? 'active' : ''}`}
                         onClick={() => setOperateModule('intelligence')}
@@ -899,7 +878,7 @@ export function App() {
                 <Fragment key={`${seg}-${i}`}>
                   {i > 0 && <span className="crumb-sep">/</span>}
                   <span
-                    className={`${i === 0 ? 'crumb-module' : ''} ${i === breadcrumbSegments.length - 1 ? 'crumb-current' : ''}`.trim()}
+                    className={`${i === 0 ? 'crumb-module' : ''} ${i === breadcrumbSegments.length - 1 ? 'crumb-current' : ''} ${i >= 2 ? 'crumb-code' : ''}`.trim()}
                   >
                     {seg}
                   </span>
@@ -1013,9 +992,10 @@ export function App() {
               <button
                 className="btn btn-sm btn-ghost"
                 onClick={() => setPersonaPopover('none')}
+                aria-label="Close jurisdiction popover"
                 style={{ padding: 3 }}
               >
-                <X size={12} />
+                <X size={12} aria-hidden="true" />
               </button>
             </div>
             {data.actors

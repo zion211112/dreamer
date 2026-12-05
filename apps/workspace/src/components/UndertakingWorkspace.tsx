@@ -541,7 +541,7 @@ export function UndertakingWorkspace({
                     <label className="field-label">Formal Rationale (Rendered in Archival Serif &amp; Signed Ed25519)</label>
                     <textarea
                       className="textarea"
-                      placeholder="State legal/technical grounds, evidence considered, and resulting obligations..."
+                      placeholder="State legal/technical grounds, evidence considered, and resulting obligations…"
                       value={decRationale}
                       onChange={(e) => setDecRationale(e.currentTarget.value)}
                     />
@@ -670,7 +670,7 @@ export function UndertakingWorkspace({
                       className="textarea"
                       value={offerDeliverable}
                       onChange={(e) => setOfferDeliverable(e.currentTarget.value)}
-                      placeholder="Specify technical deliverables, certifications, and acceptance tests..."
+                      placeholder="Specify technical deliverables, certifications, and acceptance tests…"
                     />
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -1030,7 +1030,7 @@ export function UndertakingWorkspace({
                       className="textarea"
                       value={claimAssertion}
                       onChange={(e) => setClaimAssertion(e.currentTarget.value)}
-                      placeholder="State exact verifiable physical assertion..."
+                      placeholder="State exact verifiable physical assertion…"
                     />
                   </div>
                   <div className="field-group">
@@ -1511,7 +1511,7 @@ export function UndertakingWorkspace({
                   </div>
                   <div className="field-group">
                     <label className="field-label">Reusable Institutional Knowledge</label>
-                    <textarea className="textarea" value={knwSummary} onChange={(e) => setKnwSummary(e.currentTarget.value)} placeholder="Document verified engineering specs, failure modes, or scheduled maintenance triggers..." />
+                    <textarea className="textarea" value={knwSummary} onChange={(e) => setKnwSummary(e.currentTarget.value)} placeholder="Document verified engineering specs, failure modes, or scheduled maintenance triggers…" />
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button

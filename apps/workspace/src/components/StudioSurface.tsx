@@ -75,6 +75,13 @@ export function StudioSurface({
     setEditStages((prev) => prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
   };
 
+  // A Save button that never changes invites a second draft of an unchanged
+  // workflow. Publish is the only action when nothing has been edited.
+  const dirty = selectedWf
+    ? JSON.stringify(editStages) !== JSON.stringify(selectedWf.stages) ||
+      editChecklist !== selectedWf.mandatoryEvidenceChecklist.join('\n')
+    : false;
+
   if (studioTab === 'workflows') {
     return (
       <div className="canvas-scroll op-canvas">
@@ -108,10 +115,21 @@ export function StudioSurface({
               meta={`${selectedWf.code}@${selectedWf.version} · ${editStages.length} stages`}
               action={
                 <div className="op-section-tail">
-                  <EpistemicPill label={selectedWf.status} />
+                  <Chip
+                    label={selectedWf.status}
+                    tone={selectedWf.status === 'draft' ? 'contested' : 'verified'}
+                  />
                   <button
-                    className="btn btn-sm"
-                    disabled={!data.currentActor.permissions.includes('studio_author')}
+                    className="op-btn"
+                    disabled={
+                      !data.currentActor.permissions.includes('studio_author') ||
+                      (selectedWf.status === 'draft' && !dirty)
+                    }
+                    title={
+                      selectedWf.status === 'draft' && !dirty
+                        ? 'No changes to save'
+                        : undefined
+                    }
                     onClick={async () => {
                       const res = await onExecuteCommand('studio_save_draft', {
                         workflowId: selectedWf.id,
@@ -128,7 +146,7 @@ export function StudioSurface({
                     <Save size={11} /> {selectedWf.status === 'draft' ? 'Save Draft' : 'Branch New Draft'}
                   </button>
                   <button
-                    className="btn btn-sm"
+                    className="op-btn"
                     onClick={async () => {
                       const v = await api.validateWorkflow({
                         stages: editStages,
@@ -145,7 +163,8 @@ export function StudioSurface({
                   </button>
                   {selectedWf.status === 'draft' && (
                     <button
-                      className="btn btn-sm btn-verified"
+                      className="op-btn"
+                      data-variant="primary"
                       disabled={!data.currentActor.permissions.includes('studio_publish')}
                       onClick={() =>
                         onExecuteCommand('studio_publish_workflow', { workflowId: selectedWf.id })
@@ -190,7 +209,7 @@ export function StudioSurface({
               )}
 
               <div className="op-ledger-wrap" role="region" aria-label="Stage parameters, scrollable" tabIndex={0}>
-                <table className="op-ledger">
+                <table className="op-ledger op-ledger--stage">
                   <caption className="sr-only">Editable stage parameters</caption>
                   <colgroup>
                     <col style={{ width: 210 }} />
@@ -213,12 +232,14 @@ export function StudioSurface({
                 <tbody>
                   {editStages.map((s, idx) => (
                     <tr key={s.id}>
-                      <td>
+                      <td data-label="Stage">
                         <div style={{ fontWeight: 600 }}>{s.label}</div>
                         <div className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>{s.id}</div>
                       </td>
-                      <td className="mono" style={{ fontSize: 11 }}>{s.requiredAuthority}</td>
-                      <td>
+                      <td className="mono" data-label="Authority" style={{ fontSize: 11 }}>
+                        {s.requiredAuthority}
+                      </td>
+                      <td data-label="Artifacts">
                         <input
                           type="number"
                           min={0}
@@ -230,7 +251,7 @@ export function StudioSurface({
                           onChange={(e) => updateStage(idx, { minEvidenceArtifacts: Number(e.currentTarget.value) })}
                         />
                       </td>
-                      <td>
+                      <td data-label="SLA (hours)">
                         <input
                           type="number"
                           min={12}
@@ -242,7 +263,7 @@ export function StudioSurface({
                           onChange={(e) => updateStage(idx, { slaHours: Number(e.currentTarget.value) })}
                         />
                       </td>
-                      <td>
+                      <td data-label="SoD gate">
                         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 11.5 }}>
                           <input
                             type="checkbox"
@@ -252,7 +273,9 @@ export function StudioSurface({
                           <span className="mono">{s.enforceSeparationOfDuties ? 'HARD_ENFORCE' : 'OFF'}</span>
                         </label>
                       </td>
-                      <td style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{s.escalationTarget}</td>
+                      <td data-label="Escalation" style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                        {s.escalationTarget}
+                      </td>
                     </tr>
                   ))}
                   </tbody>
@@ -439,7 +462,8 @@ export function StudioSurface({
               publishes an apprenticeship and competency workflow.
             </p>
             <div className="op-ledger-wrap" role="region" aria-label="Foundry workflows, scrollable" tabIndex={0}>
-            <table className="op-ledger">
+            <table className="op-ledger op-ledger--foundry">
+              <caption className="sr-only">Studio training workflows published from the Productive Possibility Engine</caption>
               <thead>
                 <tr>
                   <th style={{ width: 220 }}>Studio Training Workflow</th>
@@ -458,22 +482,22 @@ export function StudioSurface({
                   )
                   .map((item) => (
                     <tr key={`${item.signalCode}-${item.id}`}>
-                      <td className="code-id" style={{ color: 'var(--ep-provisional)' }}>
+                      <td data-label="Workflow" className="code-id" style={{ color: 'var(--ep-provisional)' }}>
                         {item.studioTrainingModule}
                       </td>
-                      <td>
+                      <td data-label="Role">
                         <strong>{item.title}</strong>
                         <div style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>
                           {item.signalCode} · {item.signalTitle}
                         </div>
                       </td>
-                      <td className="mono" style={{ textAlign: 'right' }}>
+                      <td data-label="Headcount" className="mono" style={{ textAlign: 'right' }}>
                         {item.headcount}
                       </td>
-                      <td className="mono" style={{ textAlign: 'right', color: 'var(--ep-verified)' }}>
+                      <td data-label="Apprentices" className="mono" style={{ textAlign: 'right', color: 'var(--ep-verified)' }}>
                         +{item.apprenticeshipSlots}
                       </td>
-                      <td>
+                      <td data-label="Verification Gate">
                         <EpistemicPill label="EAQA / TVET SEAL" tone="verified" dot={false} />
                       </td>
                     </tr>
@@ -651,7 +675,11 @@ export function StudioSurface({
         eyebrow={<span>{data.currentInstitution.name}</span>}
         title={tabCopy.title}
         lead={tabCopy.lead}
-        aside={<span className="op-aside-line">{filteredExts.length} definitions in force</span>}
+        aside={
+            <span className="op-aside-line">
+              {filteredExts.length} {filteredExts.length === 1 ? 'definition' : 'definitions'} in force
+            </span>
+          }
       >
         {filteredExts.length === 0 ? (
           <Empty
