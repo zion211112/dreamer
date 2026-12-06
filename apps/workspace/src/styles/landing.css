@@ -26,7 +26,7 @@
   background: var(--lp-canvas);
   color: var(--lp-ink);
   font-family: var(--lp-sans);
-  font-size: 16px;
+  font-size: var(--text-md);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -99,7 +99,7 @@
   justify-self: start;
   background: none;
   border: 0;
-  padding: 6px 0;
+  padding: 8px 0;
   cursor: pointer;
   color: var(--lp-ink);
   transition: color 200ms ease;
@@ -107,7 +107,7 @@
 
 .lp .mark-word {
   font-family: var(--lp-serif);
-  font-size: 20px;
+  font-size: var(--text-lg);
   font-weight: 400;
   letter-spacing: 0.02em;
   line-height: 0.9;
@@ -128,7 +128,7 @@
   border: 1px solid transparent;
   border-radius: 6px;
   font-family: var(--lp-sans);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--lp-muted);
   background: transparent;
@@ -145,13 +145,13 @@
 .lp .enter {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   height: 38px;
-  padding: 0 18px;
+  padding: 0 20px;
   border: 1px solid var(--lp-ink);
   border-radius: 6px;
   font-family: var(--lp-sans);
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 500;
   color: var(--lp-canvas);
   background: var(--lp-ink);
@@ -184,9 +184,9 @@
 }
 
 .lp .eyebrow {
-  margin: 0 0 22px;
+  margin: 0 0 24px;
   font-family: var(--lp-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 500;
   letter-spacing: 0.3em;
   text-transform: uppercase;
@@ -214,7 +214,7 @@
 .lp .lede {
   margin: 24px 0 0;
   max-width: 46ch;
-  font-size: 17px;
+  font-size: var(--text-md);
   line-height: 1.55;
   color: var(--lp-muted);
   text-wrap: pretty;
@@ -223,7 +223,7 @@
 
 .lp .lede strong {
   display: block;
-  margin-top: 10px;
+  margin-top: 12px;
   font-weight: 500;
   color: var(--lp-ink);
   letter-spacing: 0.005em;
@@ -233,7 +233,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 30px;
+  margin-top: 32px;
   animation: lp-enter 800ms var(--lp-ease) 480ms both;
 }
 
@@ -241,12 +241,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
   height: 46px;
-  padding: 0 22px;
+  padding: 0 24px;
   border-radius: 6px;
   font-family: var(--lp-sans);
-  font-size: 13.5px;
+  font-size: var(--text-base);
   font-weight: 500;
   letter-spacing: 0.01em;
   text-decoration: none;
@@ -296,7 +296,7 @@
 .lp .hero-note {
   margin: 20px 0 0;
   font-family: var(--lp-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--lp-faint);
@@ -338,9 +338,9 @@
 .lp .artifact-dot:nth-child(3) { background: #a9cfad; }
 
 .lp .artifact-url {
-  margin-left: 10px;
+  margin-left: 12px;
   font-family: var(--lp-mono);
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
   color: var(--lp-faint);
 }
@@ -354,7 +354,7 @@
 .lp .artifact-side {
   border-right: 1px solid var(--lp-line);
   background: #f8f7f4;
-  padding: 18px 14px;
+  padding: 20px 16px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -374,10 +374,10 @@
 
 .lp .artifact-nav {
   font-family: var(--lp-sans);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--lp-muted);
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 6px;
 }
 
@@ -387,7 +387,7 @@
 }
 
 .lp .artifact-main {
-  padding: 20px 20px 22px;
+  padding: 20px 20px 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -404,7 +404,7 @@
 .lp .artifact-eyebrow {
   margin: 0 0 4px;
   font-family: var(--lp-mono);
-  font-size: 9.5px;
+  font-size: var(--text-2xs);
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -414,7 +414,7 @@
 .lp .artifact-title {
   margin: 0;
   font-family: var(--lp-serif);
-  font-size: 24px;
+  font-size: var(--text-xl);
   font-weight: 400;
   line-height: 1.05;
   letter-spacing: -0.02em;
@@ -424,9 +424,9 @@
 .lp .artifact-chip {
   flex-shrink: 0;
   font-family: var(--lp-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
-  padding: 4px 9px;
+  padding: 4px 8px;
   border: 1px solid var(--lp-line);
   border-radius: 999px;
   color: var(--lp-muted);
@@ -436,7 +436,7 @@
 .lp .artifact-card {
   border: 1px solid var(--lp-line);
   border-radius: 8px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -451,7 +451,7 @@
 
 .lp .artifact-card-tag {
   font-family: var(--lp-mono);
-  font-size: 9px;
+  font-size: var(--text-2xs);
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -460,7 +460,7 @@
 
 .lp .artifact-card-title {
   font-family: var(--lp-sans);
-  font-size: 13.5px;
+  font-size: var(--text-base);
   font-weight: 500;
   line-height: 1.35;
   color: var(--lp-ink);
@@ -468,7 +468,7 @@
 
 .lp .artifact-card-meta {
   font-family: var(--lp-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.04em;
   color: var(--lp-faint);
 }
@@ -482,7 +482,7 @@
   margin: 0 40px;
   border-top: 1px solid var(--lp-line);
   font-family: var(--lp-mono);
-  font-size: 9px;
+  font-size: var(--text-2xs);
   font-weight: 500;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -493,7 +493,7 @@
 .lp .floor-place {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   white-space: nowrap;
 }
 
@@ -520,7 +520,7 @@
   position: absolute;
   width: 1px;
   height: 1px;
-  margin: -1px;
+  margin: -1.0px;
   padding: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
@@ -542,7 +542,7 @@
 /* ---------- responsive ---------- */
 @media (max-width: 1240px) {
   .lp h1 {
-    font-size: 64px;
+    font-size: var(--text-3xl);
   }
 
   .lp .stage {
@@ -565,7 +565,7 @@
   }
 
   .lp h1 {
-    font-size: 56px;
+    font-size: var(--text-3xl);
   }
 
   .lp .artifact {
@@ -573,7 +573,7 @@
   }
 
   .lp .lede {
-    font-size: 15px;
+    font-size: var(--text-md);
   }
 
   .lp .nav {
@@ -591,11 +591,11 @@
   }
 
   .lp .nav {
-    padding: 0 18px;
+    padding: 0 20px;
   }
 
   .lp .mark-word {
-    font-size: 17px;
+    font-size: var(--text-md);
   }
 
   .lp .enter-ghost {
@@ -604,23 +604,23 @@
 
   .lp .enter {
     height: 36px;
-    padding: 0 14px;
-    font-size: 12px;
+    padding: 0 16px;
+    font-size: var(--text-sm);
   }
 
   .lp h1 {
-    font-size: 44px;
+    font-size: var(--text-2xl);
     line-height: 1.02;
   }
 
   .lp .lede {
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   .lp .actions {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 12px;
   }
 
   .lp .pill {
@@ -629,13 +629,13 @@
   }
 
   .lp .stage {
-    padding: 20px 18px 28px;
+    padding: 20px 20px 28px;
   }
 
   .lp .floor {
-    margin: 0 18px;
-    padding: 10px 0 14px;
-    font-size: 8px;
+    margin: 0 20px;
+    padding: 12px 0 16px;
+    font-size: var(--text-2xs);
     letter-spacing: 0.16em;
   }
 

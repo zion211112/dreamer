@@ -219,8 +219,11 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [paletteOpen]);
 
+  const [commandBusy, setCommandBusy] = useState(false);
+
   const handleExecuteCommand = useCallback(
     async (command: string, payload: Record<string, unknown>) => {
+      setCommandBusy(true);
       try {
         const res = await api.executeCommand(command, payload);
         await refreshAll(actorId);
@@ -229,6 +232,8 @@ export function App() {
       } catch (err: any) {
         pushToast(err.message || `Command ${command} rejected by runtime`, 'error');
         throw err;
+      } finally {
+        setCommandBusy(false);
       }
     },
     [actorId, pushToast, refreshAll]
@@ -367,6 +372,13 @@ export function App() {
       <a className="skip-link" href="#canvas">
         Skip to workspace
       </a>
+
+      {/* IN-FLIGHT LINE — liveness while a governed write is in the air. The
+          system is never silent: a moving hairline means "heard, working",
+          and it stops the moment the commit lands or is refused. */}
+      <div className="flight-line" data-active={commandBusy || undefined} aria-hidden="true">
+        <span />
+      </div>
 
       {/* MODULE RAIL */}
       <nav className="module-rail" aria-label="Workspace modules">

@@ -10,12 +10,12 @@
   gap: 24px;
 }
 
-.connect-head { display: flex; flex-direction: column; gap: 6px; }
+.connect-head { display: flex; flex-direction: column; gap: 8px; }
 
 .connect-eyebrow {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -25,7 +25,7 @@
 .connect-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 40px;
+  font-size: var(--text-2xl);
   font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.05;
@@ -34,7 +34,7 @@
 
 .connect-lead {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-md);
   line-height: 1.55;
   color: var(--ink-secondary);
   max-width: 56ch;
@@ -42,7 +42,7 @@
 
 .connect-tabs {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   padding: 4px;
   background: var(--bg-recessed);
   border: 1px solid var(--border-hairline);
@@ -55,11 +55,11 @@
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 0;
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--ink-secondary);
   background: transparent;
@@ -79,18 +79,18 @@
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
-  padding: 28px 30px;
+  padding: 28px 32px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .connect-host-status {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   letter-spacing: 0.04em;
   color: var(--ep-verified);
@@ -98,7 +98,7 @@
 
 .connect-host-note {
   margin: 0;
-  font-size: 14.5px;
+  font-size: var(--text-md);
   line-height: 1.6;
   color: var(--ink-secondary);
   max-width: 62ch;
@@ -110,11 +110,11 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .connect-host-list li {
-  font-size: 13.5px;
+  font-size: var(--text-base);
   line-height: 1.5;
   color: var(--ink-secondary);
   padding-left: 16px;
@@ -136,7 +136,7 @@
 
 @media (max-width: 760px) {
   .connect-surface { padding: 24px 20px 48px; }
-  .connect-title { font-size: 30px; }
+  .connect-title { font-size: var(--text-xl); }
   .connect-tabs { width: 100%; overflow-x: auto; }
   .connect-tab { flex: 1; justify-content: center; white-space: nowrap; }
 }
