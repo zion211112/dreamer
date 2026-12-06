@@ -49,13 +49,6 @@ export function LandingSurface({
       <main className="stage">
         <div className="hero">
           <p className="eyebrow">Productive capacity · African sovereignty</p>
-          <h1>
-            Build what <em>we need</em>.
-          </h1>
-          <p className="lede">
-            APT-LABS turns fragmented work into a shared, governed record.
-            <strong> Needs in, work out, proof kept.</strong>
-          </p>
 
           <div className="actions">
             <button className="pill pill-solid" type="button" onClick={onEnter}>
@@ -102,21 +95,31 @@ export function LandingSurface({
                 </div>
                 <div className="artifact-chip">1 open</div>
               </div>
+              {/* Cloaked by default: the surface shows structure, never
+                  someone's figures. A steady pointer lifts the veil for a
+                  beat — inspection is deliberate, not incidental. */}
               <div className="artifact-card">
                 <span className="artifact-card-tag">Open work</span>
                 <span className="artifact-card-title">BenbenOS Learning Shell — scheduling core</span>
-                <span className="artifact-card-meta">BenbenOS · KES 120,000</span>
+                <span className="artifact-card-meta">
+                  BenbenOS · <span data-cloak="value">KES 120,000</span>
+                </span>
               </div>
               <div className="artifact-card">
                 <span className="artifact-card-tag">Visions</span>
                 <span className="artifact-card-title">Visionaries raise what they believe in</span>
-                <span className="artifact-card-meta">Backed by the community</span>
+                <span className="artifact-card-meta">
+                  Backed by <span data-cloak="value">12 builders</span>
+                </span>
               </div>
               <div className="artifact-card">
                 <span className="artifact-card-tag">Skills</span>
                 <span className="artifact-card-title">Verify a skill to mint SBTS</span>
                 <span className="artifact-card-meta">Non-transferable · bound to you</span>
               </div>
+              <p className="artifact-veil-note" aria-hidden="true">
+                sealed until you hold the keys
+              </p>
             </div>
           </div>
         </div>

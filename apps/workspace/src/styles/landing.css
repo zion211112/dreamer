@@ -42,7 +42,10 @@
   background: var(--lp-canvas);
   color: var(--lp-ink);
   font-family: var(--lp-sans);
-  font-size: var(--text-md);
+  /* Marketing surfaces read at 16px; the 13px body size belongs to the
+     workspace, where density is the point. Here calm is the point. */
+  --lp-read: 16px;
+  font-size: var(--lp-read);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -112,6 +115,23 @@
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   animation: lp-enter var(--dur-slow) var(--lp-ease) 120ms both;
+  position: relative;
+}
+
+/* The woven edge — Agĩkũyũ ciondo geometry (alternating chevron weave in
+   ink, ochre and bone) runs the full width of the rail's top edge. It is
+   the page's one line of heritage: structural, not decorative — the same
+   hairline discipline the rest of the chrome keeps, carrying a pattern
+   instead of a colour. Static by nature; nothing animates it. */
+.lp .nav::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 7px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='7' viewBox='0 0 16 7'%3E%3Crect width='16' height='7' fill='%23f7f6f3'/%3E%3Cpath d='M0 7 L4 0.5 L8 7 Z' fill='%23111111'/%3E%3Cpath d='M8 7 L12 0.5 L16 7 Z' fill='%23111111'/%3E%3Cpath d='M4 7 L8 0.5 L12 7 Z' fill='%23956400'/%3E%3Cpath d='M0 7 L2 3.2 L4 7 Z' fill='%23956400' opacity='0.55'/%3E%3Cpath d='M12 7 L14 3.2 L16 7 Z' fill='%23956400' opacity='0.55'/%3E%3C/svg%3E") repeat-x left top / 16px 7px;
+  pointer-events: none;
 }
 
 .lp .mark {
@@ -194,16 +214,20 @@
   grid-row: 2;
   padding: 32px 0 40px;
   overflow: hidden;
+  /* A single-screen page centers its one composition in the living band:
+     the dead space below the actions was the old page's loudest flaw. */
+  align-content: center;
 }
 
 .lp .hero {
   grid-column: 2 / 8;
   grid-row: 1;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  max-width: 560px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .lp .eyebrow {
@@ -217,47 +241,17 @@
   animation: lp-enter var(--dur-slow) var(--lp-ease) 180ms both;
 }
 
-.lp h1 {
-  margin: 0;
-  font-family: var(--lp-serif);
-  font-weight: 400;
-  font-size: var(--text-hero);
-  line-height: 0.98;
-  letter-spacing: -0.03em;
-  color: var(--lp-ink);
-  animation: lp-enter var(--dur-slow) var(--lp-ease) 260ms both;
-}
 
-.lp h1 em {
-  font-style: italic;
-  letter-spacing: -0.035em;
-  color: var(--lp-accent);
-}
 
-.lp .lede {
-  margin: 24px 0 0;
-  max-width: 46ch;
-  font-size: var(--text-md);
-  line-height: 1.55;
-  color: var(--lp-muted);
-  text-wrap: pretty;
-  animation: lp-enter var(--dur-slow) var(--lp-ease) 380ms both;
-}
 
-.lp .lede strong {
-  display: block;
-  margin-top: 12px;
-  font-weight: 500;
-  color: var(--lp-ink);
-  letter-spacing: 0.005em;
-}
 
 .lp .actions {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 12px;
-  margin-top: 32px;
-  animation: lp-enter var(--dur-slow) var(--lp-ease) 480ms both;
+  margin-top: 24px;
+  animation: lp-enter var(--dur-slow) var(--lp-ease) 300ms both;
 }
 
 .lp .pill {
@@ -336,8 +330,12 @@
   background: var(--bg-panel);
   box-shadow: 0 24px 48px rgba(17, 17, 17, 0.06), 0 0 0 1px rgba(17, 17, 17, 0.03);
   overflow: hidden;
-  --lp-tilt: perspective(1600px) rotateY(-6deg) rotateX(2deg);
-  transform-origin: center left;
+  /* The tilt leans the card back into the screen with its origin on the
+     right: the near edge grows into the reserved gutter (track 8) instead
+     of projecting past the page's right content edge. The page's edges
+     stay equal; the depth is real and contained. */
+  --lp-tilt: perspective(1600px) rotateY(6deg) rotateX(2deg);
+  transform-origin: center right;
   animation: lp-artifact-in var(--dur-slow) var(--lp-ease) 340ms both;
 }
 
@@ -496,6 +494,52 @@
   font-size: var(--text-2xs);
   letter-spacing: 0.04em;
   color: var(--lp-faint);
+}
+
+/* ---------- the cloak ----------
+   Sensitive figures inside the artifact render as redaction bars: the
+   structure of the interface is public, the values are not. A steady
+   pointer over the artifact lifts the bars for one beat — inspection is
+   deliberate — and the veil settles again. Under reduced motion or on
+   touch the veil simply holds; nothing blurs, nothing flickers. */
+.lp .artifact [data-cloak='value'] {
+  position: relative;
+  display: inline-block;
+  color: transparent;
+  border-radius: 2px;
+  background: linear-gradient(var(--lp-ink) 0 0) no-repeat 0 62% / 100% 0.62em;
+  transition: filter var(--dur) var(--lp-ease);
+}
+
+.lp .artifact:hover [data-cloak='value'],
+.lp .artifact:focus-within [data-cloak='value'] {
+  color: var(--lp-faint);
+  background: none;
+  /* Reveal holds for a deliberate beat (~2.4s), then re-seals even under
+     a resting pointer: the surface returns to its cloaked state on its
+     own, without needing the visitor to look away. */
+  animation: cloak-hold 2400ms var(--lp-ease) var(--dur-slow) both;
+}
+
+@keyframes cloak-hold {
+  0%, 82% { color: var(--lp-faint); background: none; }
+  100% { color: transparent; background: linear-gradient(var(--lp-ink) 0 0) no-repeat 0 62% / 100% 0.62em; }
+}
+
+.lp .artifact-veil-note {
+  margin: 2px 0 0;
+  font-family: var(--lp-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--lp-faint);
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp .artifact [data-cloak='value'] { transition: none; }
+  .lp .artifact:hover [data-cloak='value'],
+  .lp .artifact:focus-within [data-cloak='value'] { animation: none; }
 }
 
 /* ---------- bottom rail ---------- */
