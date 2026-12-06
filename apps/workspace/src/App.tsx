@@ -15,6 +15,7 @@ import {
   X,
 } from './components/icons';
 import type { BootstrapPayload, VerifiableEvidenceBundle } from '../shared/types';
+import { applyOptimistic, rollbackOptimistic } from './operate/optimistic';
 import { AptLabsMark } from './components/AptLabsMark';
 import { EntrySurface } from './components/EntrySurface';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -224,19 +225,28 @@ export function App() {
   const handleExecuteCommand = useCallback(
     async (command: string, payload: Record<string, unknown>) => {
       setCommandBusy(true);
+      // Optimistic commit: show the write's known local effect immediately,
+      // fire with an idempotency key so a retry can never double-commit, and
+      // reconcile with kernel truth on settle. Unknown effects wait instead
+      // of pretending; a refused write rolls back to the pre-write snapshot.
+      const snapshot = data;
+      const preview = snapshot ? applyOptimistic(snapshot, command, payload, new Date().toISOString()) : null;
+      if (preview) setData(preview.data);
+      const idempotencyKey = `${command}-${crypto.randomUUID()}`;
       try {
-        const res = await api.executeCommand(command, payload);
+        const res = await api.executeCommand(command, payload, idempotencyKey);
         await refreshAll(actorId);
         pushToast(`Committed "${command}" · sealed to provenance chain.`);
         return res;
       } catch (err: any) {
+        if (snapshot && preview) setData(rollbackOptimistic(snapshot, preview.pendingIds));
         pushToast(err.message || `Command ${command} rejected by runtime`, 'error');
         throw err;
       } finally {
         setCommandBusy(false);
       }
     },
-    [actorId, pushToast, refreshAll]
+    [actorId, data, pushToast, refreshAll]
   );
 
   const handleOpenUndertaking = useCallback((undertakingId: string) => {

@@ -524,7 +524,7 @@
   flex: none;
   padding: 8px 0 12px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-bottom: 1px solid transparent;
   margin-bottom: -1.0px;
   background: none;
   font: inherit;
@@ -575,7 +575,7 @@
 .op-quote {
   margin: 0;
   padding-left: 16px;
-  border-left: 2px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
   font-size: var(--text-sm);
   line-height: 1.65;
   color: var(--ink-secondary);
@@ -755,7 +755,7 @@
   color: var(--ink-inverse);
 }
 
-.op-btn[data-variant='primary']:hover { background: #000000; }
+.op-btn[data-variant='primary']:hover { background: var(--ink-primary-hover); }
 
 .op-btn[data-variant='quiet'] { border-color: transparent; background: transparent; color: var(--ink-secondary); }
 .op-btn[data-variant='quiet']:hover { background: var(--bg-hover); color: var(--ink-primary); }

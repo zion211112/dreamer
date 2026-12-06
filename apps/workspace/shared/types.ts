@@ -309,6 +309,8 @@ export interface KnowledgeRecord {
   visibilityScope: VisibilityScope;
   reuseCount: number;
   createdAt: string;
+  /** Present only on an optimistic local preview before the kernel answers. */
+  pending?: boolean;
 }
 
 export interface WorkflowStageDef {
@@ -790,6 +792,8 @@ export interface WorkOpportunity {
   claimedByName: string | null;
   status: 'open' | 'claimed' | 'completed';
   createdAt: string;
+  /** Present only on an optimistic local preview before the kernel answers. */
+  pending?: boolean;
 }
 
 export interface AgentAutopilotRun {

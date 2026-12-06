@@ -5,8 +5,10 @@
    Alternate: [data-theme='slate'] flat matte obsidian for long sessions.
 
    Rules this file enforces for every surface:
-   - Borders are 1px #EAEAEA. No gradient decoration. No drop shadows above 0.06 alpha.
-   - Body ink is #111111, never #000000. Secondary #787774.
+   - Borders are 1px, drawn from the neutral ramp (--n3). 2px is legal only for
+     the .op-note left rule and focus rings. No gradient decoration. No drop
+     shadows above 0.06 alpha.
+   - Body ink is --n9 #111111, never #000000. Secondary --n8 #5f5d58.
    - Colour is semantic only: pastel wash + dark text, never a saturated fill.
    - Radii are crisp: 4 / 6 / 8 / 12. No pill shapes above 32px tall.
    ========================================================================== */
@@ -16,30 +18,71 @@
   /* Native chrome — scrollbars, autofill, pickers — follows the instrument. */
   color-scheme: light;
 
-  /* Paper */
-  --bg-rail: #f1efea;
-  --bg-nav: #f7f6f3;
-  --bg-canvas: #f7f6f3;
-  --bg-recessed: #f1efea;
-  --bg-panel: #ffffff;
-  --bg-surface: #ffffff;
-  --bg-elevated: #ffffff;
-  --bg-hover: rgba(17, 17, 17, 0.04);
-  --bg-selected: rgba(31, 108, 159, 0.07);
+  /* ------------------------------------------------------------------
+     NEUTRAL RAMP — one ladder for every gray, light theme ('mineral').
+     n0 is the brightest paper extreme, n9 the darkest ink extreme. Every
+     gray token below is a ramp step or an alpha of --n9; no other neutral
+     hex may appear in component CSS. n4–n6 are decoration/reserve steps:
+     as TEXT on paper n5 reads 2.34:1 (canvas) and n6 4.14:1 — the two
+     historical failures — so they are never legal text colours.
+       n0 #ffffff  paper: panel / surface / elevated; inverse ink
+       n1 #f7f6f3  canvas, nav
+       n2 #f1efea  rail, recessed
+       n3 #eaeaea  hairline borders (the one cool step: structure, not paper)
+       n4 #c9c6c1  reserved: disabled fills, decorative rules
+       n5 #a8a29a  decoration only — 2.34:1 as text (historical failure)
+       n6 #787774  decoration/large only — 4.14:1 canvas, 4.48:1 white
+       n7 #6d6b66  tertiary ink — 4.93 canvas / 5.32 surface / 4.63 recessed
+       n8 #5f5d58  secondary ink — 6.09 canvas / 6.58 surface / 5.72 recessed
+       n9 #111111  primary ink — never #000000
+     ------------------------------------------------------------------ */
+  --n0: #ffffff;
+  --n1: #f7f6f3;
+  --n2: #f1efea;
+  --n3: #eaeaea;
+  --n4: #c9c6c1;
+  --n5: #a8a29a;
+  --n6: #787774;
+  --n7: #6d6b66;
+  --n8: #5f5d58;
+  --n9: #111111;
+
+  /* Paper — derived from the ramp */
+  --bg-rail: var(--n2);
+  --bg-nav: var(--n1);
+  --bg-canvas: var(--n1);
+  --bg-recessed: var(--n2);
+  --bg-panel: var(--n0);
+  --bg-surface: var(--n0);
+  --bg-elevated: var(--n0);
+  --bg-hover: color-mix(in srgb, var(--n9) 4%, transparent);
+  --bg-selected: rgba(31, 108, 159, 0.07); /* semantic wash, not neutral */
 
   /* Structure — one pixel, always */
-  --border-hairline: #eaeaea;
-  --border-strong: rgba(17, 17, 17, 0.16);
-  --border-subtle: rgba(17, 17, 17, 0.06);
+  --border-hairline: var(--n3);
+  --border-strong: color-mix(in srgb, var(--n9) 16%, transparent);
+  --border-subtle: color-mix(in srgb, var(--n9) 6%, transparent);
 
-  /* Ink — off-black, never absolute */
-  --ink-primary: #111111;
-  /* Contrast (WCAG AA, 4.5:1 min on every paper tone):
-     secondary 6.09 canvas / 6.58 surface / 5.72 recessed
-     tertiary  4.93 / 5.32 / 4.63 — the old #787774 (4.14) and #a8a29a (2.34) failed. */
-  --ink-secondary: #5f5d58;
-  --ink-tertiary: #6d6b66;
-  --ink-inverse: #ffffff;
+  /* Ink — off-black, never absolute; every step is a ramp step.
+     Contrast (WCAG AA, 4.5:1 min on every paper tone):
+     secondary n8 6.09 canvas / 6.58 surface / 5.72 recessed
+     tertiary  n7 4.93 / 5.32 / 4.63 — the old #787774 (4.14 canvas) and
+     #a8a29a (2.34 canvas) failed and survive only as n5/n6 decoration. */
+  --ink-primary: var(--n9);
+  --ink-secondary: var(--n8);
+  --ink-tertiary: var(--n7);
+  --ink-inverse: var(--n0);
+
+  /* Fixed chrome — theme-independent by design, therefore NOT ramp steps:
+     the field-header plate stays dark and scrims stay dark over either
+     paper. --ink-plate-hover pins the light ladder's n2 value because the
+     plate never re-themes. */
+  --ink-plate: #151513;
+  --ink-plate-text: #fdfcf9;
+  --ink-plate-hover: #f1efea;
+  --ink-primary-hover: #333333; /* one step off the ink, both themes */
+  --scrim-soft: rgba(16, 16, 14, 0.34);
+  --scrim-strong: rgba(11, 13, 12, 0.68);
 
   /* Value — pale yellow, the only "gold" left */
   --gold: #956400;
@@ -68,9 +111,11 @@
   --ep-federated-bg: #f3efe9;
   --ep-federated-border: rgba(107, 91, 74, 0.22);
 
-  --ep-neutral: #787774;
-  --ep-neutral-bg: rgba(17, 17, 17, 0.04);
-  --ep-neutral-border: rgba(17, 17, 17, 0.10);
+  /* AA fix: #787774 read 4.48:1 on white and 4.07:1 on its own 4% wash — both
+     below 4.5. n7 passes everywhere (5.32 white / 4.84 wash / 4.93 canvas). */
+  --ep-neutral: var(--n7);
+  --ep-neutral-bg: color-mix(in srgb, var(--n9) 4%, transparent);
+  --ep-neutral-border: color-mix(in srgb, var(--n9) 10%, transparent);
 
   /* Typography — Geist-ish grotesque + Newsreader editorial + monospace meta */
   /* Families must match what index.html actually loads: Google names the
@@ -142,33 +187,65 @@
   --transition-fast: 130ms var(--ease-out);
 
   /* Elevation is almost illegal: hairline + 4% shadow, nothing more */
-  --shadow-popover: 0 8px 24px rgba(17, 17, 17, 0.05), 0 0 0 1px rgba(17, 17, 17, 0.04);
-  --shadow-modal: 0 16px 40px rgba(17, 17, 17, 0.05), 0 0 0 1px rgba(17, 17, 17, 0.04);
-  --shadow-luxury: 0 1px 2px rgba(17, 17, 17, 0.04);
+  --shadow-popover: 0 8px 24px color-mix(in srgb, var(--n9) 5%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--n9) 4%, transparent);
+  --shadow-modal: 0 16px 40px color-mix(in srgb, var(--n9) 5%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--n9) 4%, transparent);
+  --shadow-luxury: 0 1px 2px color-mix(in srgb, var(--n9) 4%, transparent);
 }
 
 /* Flat matte obsidian — the long-session alternate. Same geometry, no gradients. */
 [data-theme='slate'] {
   color-scheme: dark;
 
-  --bg-rail: #0b0d0c;
-  --bg-nav: #111413;
-  --bg-canvas: #141816;
-  --bg-recessed: #111413;
-  --bg-panel: #171b19;
-  --bg-surface: #1a1e1c;
-  --bg-elevated: #1f2422;
-  --bg-hover: rgba(242, 238, 230, 0.045);
-  --bg-selected: rgba(126, 184, 152, 0.10);
+  /* ------------------------------------------------------------------
+     NEUTRAL RAMP — the same ladder, reversed for dark: n0 is the darkest
+     floor extreme, n9 the brightest ink extreme. Roles track the ladder
+     ends: n0 = floor + inverse ink, n9 = primary ink, n8/n7 = secondary/
+     tertiary ink, n0–n5 = surfaces floor-up. n4–n6 mid-steps: as TEXT on
+     dark surfaces, n6 is the floor for tertiary ink (see the AA fix note).
+       n0 #0b0d0c  rail floor; inverse ink
+       n1 #111413  nav, recessed
+       n2 #141816  canvas
+       n3 #171b19  panel
+       n4 #1a1e1c  surface
+       n5 #1f2422  elevated
+       n6 #8f8c84  tertiary ink
+       n7 #a8a49a  secondary ink
+       n8 #cdc9c0  reserved: emphasis between secondary and primary ink
+       n9 #f2eee6  primary ink — never #ffffff
+     ------------------------------------------------------------------ */
+  --n0: #0b0d0c;
+  --n1: #111413;
+  --n2: #141816;
+  --n3: #171b19;
+  --n4: #1a1e1c;
+  --n5: #1f2422;
+  --n6: #8f8c84;
+  --n7: #a8a49a;
+  --n8: #cdc9c0;
+  --n9: #f2eee6;
 
-  --border-hairline: rgba(242, 238, 230, 0.09);
-  --border-strong: rgba(242, 238, 230, 0.18);
-  --border-subtle: rgba(242, 238, 230, 0.05);
+  --bg-rail: var(--n0);
+  --bg-nav: var(--n1);
+  --bg-canvas: var(--n2);
+  --bg-recessed: var(--n1);
+  --bg-panel: var(--n3);
+  --bg-surface: var(--n4);
+  --bg-elevated: var(--n5);
+  --bg-hover: color-mix(in srgb, var(--n9) 4.5%, transparent);
+  --bg-selected: rgba(126, 184, 152, 0.10); /* semantic wash, not neutral */
 
-  --ink-primary: #f2eee6;
-  --ink-secondary: #a8a49a;
-  --ink-tertiary: #8a877f; /* 4.99 on canvas — #707068 was 3.59 */
-  --ink-inverse: #0b0d0c;
+  --border-hairline: color-mix(in srgb, var(--n9) 9%, transparent);
+  --border-strong: color-mix(in srgb, var(--n9) 18%, transparent);
+  --border-subtle: color-mix(in srgb, var(--n9) 5%, transparent);
+
+  --ink-primary: var(--n9);
+  --ink-secondary: var(--n7);
+  /* AA fix: #8a877f read 4.39:1 on bg-elevated (n5) — below 4.5. n6 reads
+     4.69 there and 5.34 on canvas. The older #707068 was 3.59 on canvas. */
+  --ink-tertiary: var(--n6);
+  --ink-inverse: var(--n0);
 
   --gold: #d8b876;
   --gold-bg: rgba(216, 184, 118, 0.10);
@@ -195,7 +272,7 @@
   --ep-federated-bg: rgba(198, 159, 134, 0.10);
   --ep-federated-border: rgba(198, 159, 134, 0.24);
 
-  --ep-neutral: #a8a49a;
+  --ep-neutral: var(--n7); /* 6.4:1 on its own wash over canvas */
   --ep-neutral-bg: rgba(168, 164, 154, 0.08);
   --ep-neutral-border: rgba(168, 164, 154, 0.16);
 

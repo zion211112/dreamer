@@ -57,7 +57,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 1.5px solid var(--ep-authority);
+  outline: 2px solid var(--ep-authority);
   outline-offset: 1px;
 }
 
@@ -135,7 +135,7 @@ textarea:focus-visible {
 
 .skip-link:focus {
   left: 8px;
-  outline: 1.5px solid var(--ep-authority);
+  outline: 2px solid var(--ep-authority);
   outline-offset: 2px;
 }
 
@@ -974,7 +974,7 @@ textarea:focus-visible {
   line-height: 1.58;
   color: var(--ink-primary);
   padding: 4px 0 4px 20px;
-  border-left: 2px solid var(--ep-authority);
+  border-left: 1px solid var(--ep-authority);
   background: transparent;
   margin: 4px 0;
 }
@@ -1133,7 +1133,7 @@ textarea:focus-visible {
   font-weight: 450;
   color: var(--ink-tertiary);
   cursor: pointer;
-  border-bottom: 1.5px solid transparent;
+  border-bottom: 1px solid transparent;
   margin-bottom: -1.0px;
   display: inline-flex;
   align-items: center;
@@ -1270,7 +1270,7 @@ textarea:focus-visible {
   padding: 12px 16px;
   border-radius: var(--radius-xs);
   border: 1px solid var(--border-hairline);
-  border-left-width: 2.5px;
+  border-left-width: 1px;
   background: var(--bg-surface);
   display: flex;
   align-items: flex-start;
@@ -1451,14 +1451,14 @@ textarea:focus-visible {
   height: 5px;
   border-radius: 50%;
   background: var(--bg-nav);
-  border: 1.25px solid var(--ink-tertiary);
+  border: 1px solid var(--ink-tertiary);
 }
 
 /* Modal & Command Palette */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(16, 16, 14, 0.34);
+  background: var(--scrim-soft);
   backdrop-filter: blur(3px);
   display: flex;
   align-items: flex-start;
@@ -1545,7 +1545,7 @@ textarea:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-left: 2.5px solid var(--ep-verified);
+  border-left: 1px solid var(--ep-verified);
 }
 
 .toast.error {
@@ -1564,9 +1564,10 @@ textarea:focus-visible {
   gap: 8px 16px;
   padding: 12px 20px;
   /* A fixed ink plate, not --ink-primary: in the dark theme that token is the
-     light text colour, and the header would turn white with white type. */
-  background: #151513;
-  color: #fdfcf9;
+     light text colour, and the header would turn white with white type. The
+     plate is fixed chrome, so its tokens are theme-independent by design. */
+  background: var(--ink-plate);
+  color: var(--ink-plate-text);
 }
 
 .field-head.is-offline { background: var(--ep-contested); }
@@ -1602,7 +1603,7 @@ textarea:focus-visible {
 
 .field-head-ghost {
   background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  color: var(--ink-plate-text);
   border-color: rgba(255, 255, 255, 0.3);
 }
 
@@ -1612,14 +1613,14 @@ textarea:focus-visible {
 }
 
 .field-head-solid {
-  background: #fff;
-  color: #151513;
-  border-color: #fff;
+  background: var(--ink-plate-text);
+  color: var(--ink-plate);
+  border-color: var(--ink-plate-text);
 }
 
 .field-head-solid:hover:not(:disabled) {
-  background: #f1efea;
-  border-color: #f1efea;
+  background: var(--ink-plate-hover);
+  border-color: var(--ink-plate-hover);
 }
 
 @media (max-width: 620px) {
@@ -1647,7 +1648,7 @@ textarea:focus-visible {
 .field-mandate {
   margin: 0 0 20px;
   padding: 12px 16px;
-  border-left: 2px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
   background: var(--bg-recessed);
   color: var(--ink-secondary);
   font-size: var(--text-sm);
@@ -1779,7 +1780,7 @@ textarea:focus-visible {
   text-align: left;
   background: var(--bg-surface);
   border: none;
-  box-shadow: 0 0 0 1px var(--border-hairline), 0 1px 2px rgba(20, 20, 18, 0.03);
+  box-shadow: 0 0 0 1px var(--border-hairline), var(--shadow-luxury);
   border-radius: 4px;
   padding: 16px 16px;
   cursor: pointer;
@@ -1791,7 +1792,7 @@ textarea:focus-visible {
 
 .oma-entity-card:hover {
   background: var(--bg-elevated);
-  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 8px rgba(17, 17, 17, 0.04);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 8px color-mix(in srgb, var(--n9) 4%, transparent);
 }
 
 .oma-card-top {
@@ -1879,7 +1880,7 @@ textarea:focus-visible {
 /* Embedded Mini-Graph Constellation Cards */
 .oma-constellation-card {
   background: var(--bg-surface);
-  box-shadow: 0 0 0 1px var(--border-hairline), 0 1px 2px rgba(20, 20, 18, 0.03);
+  box-shadow: 0 0 0 1px var(--border-hairline), var(--shadow-luxury);
   border-radius: 4px;
   overflow: hidden;
   display: flex;
@@ -1888,7 +1889,7 @@ textarea:focus-visible {
 }
 
 .oma-constellation-card:hover {
-  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 8px rgba(17, 17, 17, 0.04);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 8px color-mix(in srgb, var(--n9) 4%, transparent);
 }
 
 .mini-graph-stage {
@@ -1912,7 +1913,7 @@ textarea:focus-visible {
   flex-direction: column;
   background: var(--bg-elevated);
   border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 8px rgba(17, 17, 17, 0.04);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 8px color-mix(in srgb, var(--n9) 4%, transparent);
   overflow: hidden;
 }
 
@@ -2381,7 +2382,7 @@ textarea:focus-visible {
 }
 
 .spatial-card.selected {
-  box-shadow: 0 0 0 1.5px var(--ep-verified), 0 8px 20px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 0 0 2px var(--ep-verified), 0 8px 20px rgba(0, 0, 0, 0.22);
 }
 
 .spatial-card-top {
@@ -3184,7 +3185,7 @@ textarea:focus-visible {
 }
 
 .btn-sublime-gold:hover:not(:disabled) {
-  background: #333333;
+  background: var(--ink-primary-hover);
 }
 
 .btn-sublime-gold:active:not(:disabled) {
@@ -3317,19 +3318,15 @@ textarea:focus-visible {
 }
 
 [data-theme='mineral'] .sublime-input:focus {
-  background: #ffffff;
+  background: var(--n0);
 }
 
 .sublime-progress-track {
   width: 100%;
   height: 5px;
   border-radius: 999px;
-  background: rgba(242, 238, 230, 0.08);
+  background: color-mix(in srgb, var(--n9) 8%, transparent);
   overflow: hidden;
-}
-
-[data-theme='mineral'] .sublime-progress-track {
-  background: rgba(22, 21, 18, 0.08);
 }
 
 .sublime-progress-fill {
@@ -3616,7 +3613,7 @@ h1 {
 /* A 2px lift and a barely-there shadow read as depth without noise. */
 .sublime-card:hover,
 .ds-card:hover {
-  box-shadow: 0 2px 10px rgba(17, 17, 17, 0.045);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--n9) 4.5%, transparent);
 }
 .sublime-card:active,
 .ds-card:active {
@@ -3686,7 +3683,7 @@ h1 {
     bottom: 0;
     left: var(--rail-w, 62px);
     z-index: 40;
-    box-shadow: 0 8px 24px rgba(17, 17, 17, 0.10);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--n9) 10%, transparent);
   }
 }
 
@@ -3698,8 +3695,8 @@ h1 {
   color: var(--bg-surface);
 }
 .btn-sublime-sage:hover {
-  background: #333333;
-  border-color: #333333;
+  background: var(--ink-primary-hover);
+  border-color: var(--ink-primary-hover);
 }
 
 /* (3) Tables allocate columns instead of letting prose choose. */
@@ -3920,7 +3917,7 @@ progress {
   cursor: pointer;
   transition: background var(--transition-fast), transform var(--transition-fast);
 }
-.entry-cta:hover:not(:disabled) { background: #333333; border-color: #333333; }
+.entry-cta:hover:not(:disabled) { background: var(--ink-primary-hover); border-color: var(--ink-primary-hover); }
 .entry-cta:active:not(:disabled) { transform: scale(0.985); }
 .entry-cta:disabled { opacity: 0.45; cursor: default; }
 .entry-cta-wide { width: 100%; margin-top: 20px; }
@@ -4414,7 +4411,7 @@ progress {
   color: var(--ink-tertiary);
   max-width: 52ch;
   padding-left: 12px;
-  border-left: 2px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
 }
 
 /* ==========================================================================
@@ -4800,7 +4797,7 @@ progress {
   display: grid;
   place-items: center;
   padding: clamp(16px, 3vw, 40px);
-  background: rgba(11, 13, 12, 0.68);
+  background: var(--scrim-strong);
   animation: brief-fade 180ms ease both;
 }
 
@@ -5155,16 +5152,18 @@ progress {
 /* Field header, unlayered on purpose. The form reset's `color: inherit` sits
    outside @layer components, so a layered colour loses to the header's white
    even at higher specificity; the solid button then read white on white. */
-.field-head .field-head-ghost { color: #fff; }
-.field-head .field-head-solid { color: #151513; }
+.field-head .field-head-ghost { color: var(--ink-plate-text); }
+.field-head .field-head-solid { color: var(--ink-plate); }
 
 
 /* Filled actions restate their ink outside every layer: the unlayered form
    reset (`button { color: inherit }`) otherwise outranks the layered button
-   primitive and leaves a solid black slab with no readable label. */
+   primitive and leaves a solid ink slab with no readable label. The inverse
+   is the active theme's paper colour, which also keeps the dark theme's
+   near-white primary legible (a literal #ffffff on it failed AA). */
 .btn-sublime-gold,
 .btn-sublime-sage {
-  color: #ffffff;
+  color: var(--ink-inverse);
 }
 
 /* SBTS — soulbound token display in the account panel */

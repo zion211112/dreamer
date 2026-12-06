@@ -2,27 +2,43 @@
    Landing surface — the outer door of the workspace.
    Editorial minimalism: warm paper, one accent, a live product artifact and
    one main action. One screen, no explanation.
+
+   Composition: one shared container grid. Every row (nav, stage, floor) is a
+   subgrid of the same 12 content columns, so the mark, the hero, the artifact
+   and the footer all sit on identical column lines:
+
+     [full-start] 40px [content-start] 12 columns [content-end] 40px [full-end]
+
+   Landing split: hero on content cols 1–6, col 7 left empty as the gutter,
+   the artifact on cols 8–12. Spacing between blocks comes from the column
+   plan, not from flex gaps.
    ========================================================================== */
 
 .lp {
-  --lp-canvas: #f7f6f3;
-  --lp-ink: #111111;
-  --lp-muted: #5f5d58;
-  --lp-faint: #6d6b66;
-  --lp-line: #eaeaea;
-  --lp-accent: #956400;
-  --lp-accent-soft: #fbf3db;
-  --lp-serif: 'Newsreader', 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
-  --lp-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, sans-serif;
-  --lp-mono: 'JetBrains Mono', 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
-  --lp-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --lp-canvas: var(--bg-canvas);
+  --lp-ink: var(--ink-primary);
+  --lp-muted: var(--ink-secondary);
+  --lp-faint: var(--ink-tertiary);
+  --lp-line: var(--border-hairline);
+  --lp-accent: var(--gold);
+  --lp-accent-soft: var(--gold-bg);
+  --lp-serif: var(--font-serif);
+  --lp-sans: var(--font-sans);
+  --lp-mono: var(--font-mono);
+  --lp-ease: var(--ease-out);
+
+  /* Shared container: the only source of left/right edges on this page. */
+  --lp-edge: 40px;
 
   position: fixed;
   inset: 0;
   z-index: 60;
   display: grid;
+  grid-template-columns:
+    [full-start] var(--lp-edge)
+    [content-start] repeat(12, minmax(0, 1fr)) [content-end]
+    var(--lp-edge) [full-end];
   grid-template-rows: 68px minmax(0, 1fr) 52px;
-  overflow: hidden;
   background: var(--lp-canvas);
   color: var(--lp-ink);
   font-family: var(--lp-sans);
@@ -43,6 +59,11 @@
   background: var(--lp-ink);
   color: var(--lp-canvas);
 }
+
+/* Column map (content lines):
+   2  = left content edge   8  = artifact start   14 = right content edge
+   2/8   = content cols 1–6        9/14  = content cols 8–12
+   Track 8 (content col 7) is reserved empty: the hero/artifact gutter. */
 
 /* ---------- atmosphere ---------- */
 .lp .atmos {
@@ -71,28 +92,30 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
 }
 
-/* ---------- chrome ---------- */
+/* ---------- chrome: three rows, one column plan ---------- */
 .lp .nav,
 .lp .stage,
 .lp .floor {
   position: relative;
   z-index: 1;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
 }
 
 .lp .nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 0 40px;
+  grid-row: 1;
+  gap: 0 24px;
   border-bottom: 1px solid var(--lp-line);
-  animation: lp-enter 700ms var(--lp-ease) 120ms both;
   background: rgba(247, 246, 243, 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  animation: lp-enter var(--dur-slow) var(--lp-ease) 120ms both;
 }
 
 .lp .mark {
+  grid-column: 2 / 8;
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -102,7 +125,7 @@
   padding: 8px 0;
   cursor: pointer;
   color: var(--lp-ink);
-  transition: color 200ms ease;
+  transition: color var(--dur) var(--lp-ease);
 }
 
 .lp .mark-word {
@@ -116,17 +139,18 @@
 }
 
 .lp .nav-actions {
+  grid-column: 8 / 14;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 12px;
-  justify-self: end;
 }
 
 .lp .enter-ghost {
   height: 36px;
   padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-family: var(--lp-sans);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -134,7 +158,7 @@
   background: transparent;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 200ms ease, background 200ms ease;
+  transition: color var(--dur) var(--lp-ease), background var(--dur) var(--lp-ease);
 }
 
 .lp .enter-ghost:hover {
@@ -149,7 +173,7 @@
   height: 38px;
   padding: 0 20px;
   border: 1px solid var(--lp-ink);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-family: var(--lp-sans);
   font-size: var(--text-base);
   font-weight: 500;
@@ -157,7 +181,7 @@
   background: var(--lp-ink);
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 200ms var(--lp-ease), background 200ms ease;
+  transition: transform var(--dur) var(--lp-ease), background var(--dur) var(--lp-ease);
 }
 
 .lp .enter:hover {
@@ -167,15 +191,14 @@
 
 /* ---------- stage ---------- */
 .lp .stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 56px;
-  padding: 32px 40px 40px;
+  grid-row: 2;
+  padding: 32px 0 40px;
   overflow: hidden;
 }
 
 .lp .hero {
+  grid-column: 2 / 8;
+  grid-row: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -191,18 +214,18 @@
   letter-spacing: 0.3em;
   text-transform: uppercase;
   color: var(--lp-accent);
-  animation: lp-enter 700ms var(--lp-ease) 180ms both;
+  animation: lp-enter var(--dur-slow) var(--lp-ease) 180ms both;
 }
 
 .lp h1 {
   margin: 0;
   font-family: var(--lp-serif);
   font-weight: 400;
-  font-size: 84px;
+  font-size: var(--text-hero);
   line-height: 0.98;
   letter-spacing: -0.03em;
   color: var(--lp-ink);
-  animation: lp-enter 800ms var(--lp-ease) 260ms both;
+  animation: lp-enter var(--dur-slow) var(--lp-ease) 260ms both;
 }
 
 .lp h1 em {
@@ -218,7 +241,7 @@
   line-height: 1.55;
   color: var(--lp-muted);
   text-wrap: pretty;
-  animation: lp-enter 800ms var(--lp-ease) 380ms both;
+  animation: lp-enter var(--dur-slow) var(--lp-ease) 380ms both;
 }
 
 .lp .lede strong {
@@ -234,7 +257,7 @@
   align-items: center;
   gap: 12px;
   margin-top: 32px;
-  animation: lp-enter 800ms var(--lp-ease) 480ms both;
+  animation: lp-enter var(--dur-slow) var(--lp-ease) 480ms both;
 }
 
 .lp .pill {
@@ -244,7 +267,7 @@
   gap: 12px;
   height: 46px;
   padding: 0 24px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-family: var(--lp-sans);
   font-size: var(--text-base);
   font-weight: 500;
@@ -252,10 +275,10 @@
   text-decoration: none;
   cursor: pointer;
   transition:
-    background 200ms ease,
-    border-color 200ms ease,
-    color 200ms ease,
-    transform 200ms var(--lp-ease);
+    background var(--dur) var(--lp-ease),
+    border-color var(--dur) var(--lp-ease),
+    color var(--dur) var(--lp-ease),
+    transform var(--dur) var(--lp-ease);
 }
 
 .lp .pill-solid {
@@ -265,7 +288,7 @@
 }
 
 .lp .pill-solid svg {
-  transition: transform 240ms var(--lp-ease);
+  transition: transform var(--dur) var(--lp-ease);
 }
 
 .lp .pill-solid:hover {
@@ -300,20 +323,22 @@
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--lp-faint);
-  animation: lp-enter 800ms var(--lp-ease) 520ms both;
+  animation: lp-enter var(--dur-slow) var(--lp-ease) 520ms both;
 }
 
-/* ---------- live artifact ---------- */
+/* ---------- live artifact: sits on content cols 8–12 ---------- */
 .lp .artifact {
+  grid-column: 9 / 14;
+  grid-row: 1;
   position: relative;
   border: 1px solid var(--lp-line);
-  border-radius: 10px;
-  background: #ffffff;
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
   box-shadow: 0 24px 48px rgba(17, 17, 17, 0.06), 0 0 0 1px rgba(17, 17, 17, 0.03);
   overflow: hidden;
-  animation: lp-enter 900ms var(--lp-ease) 340ms both;
-  transform: perspective(1600px) rotateY(-6deg) rotateX(2deg);
+  --lp-tilt: perspective(1600px) rotateY(-6deg) rotateX(2deg);
   transform-origin: center left;
+  animation: lp-artifact-in var(--dur-slow) var(--lp-ease) 340ms both;
 }
 
 .lp .artifact-bar {
@@ -323,7 +348,7 @@
   height: 40px;
   padding: 0 16px;
   border-bottom: 1px solid var(--lp-line);
-  background: #faf9f6;
+  background: var(--bg-nav);
 }
 
 .lp .artifact-dot {
@@ -353,7 +378,7 @@
 
 .lp .artifact-side {
   border-right: 1px solid var(--lp-line);
-  background: #f8f7f4;
+  background: var(--bg-recessed);
   padding: 20px 16px;
   display: flex;
   flex-direction: column;
@@ -366,7 +391,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--lp-ink);
   color: var(--lp-canvas);
   margin-bottom: 16px;
@@ -378,7 +403,7 @@
   font-weight: 500;
   color: var(--lp-muted);
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .lp .artifact-nav.active {
@@ -430,18 +455,18 @@
   border: 1px solid var(--lp-line);
   border-radius: 999px;
   color: var(--lp-muted);
-  background: #ffffff;
+  background: var(--bg-panel);
 }
 
 .lp .artifact-card {
   border: 1px solid var(--lp-line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 12px 16px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: #ffffff;
-  transition: border-color 200ms ease, transform 200ms var(--lp-ease);
+  background: var(--bg-panel);
+  transition: border-color var(--dur) var(--lp-ease), transform var(--dur) var(--lp-ease);
 }
 
 .lp .artifact-card:hover {
@@ -475,11 +500,8 @@
 
 /* ---------- bottom rail ---------- */
 .lp .floor {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin: 0 40px;
+  grid-row: 3;
+  gap: 0 24px;
   border-top: 1px solid var(--lp-line);
   font-family: var(--lp-mono);
   font-size: var(--text-2xs);
@@ -487,10 +509,11 @@
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--lp-faint);
-  animation: lp-enter 800ms var(--lp-ease) 620ms both;
+  animation: lp-enter var(--dur-slow) var(--lp-ease) 620ms both;
 }
 
 .lp .floor-place {
+  grid-column: 2 / 8;
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -506,6 +529,8 @@
 }
 
 .lp .floor-meta {
+  grid-column: 8 / 14;
+  justify-self: end;
   white-space: nowrap;
 }
 
@@ -513,14 +538,14 @@
 .lp a:focus-visible {
   outline: 1px solid var(--lp-ink);
   outline-offset: 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .lp .visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
-  margin: -1.0px;
+  margin: -1px;
   padding: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
@@ -528,6 +553,8 @@
   border: 0;
 }
 
+/* The entrance runs once on load. The artifact lands on its tilt, not on
+   transform: none — the shared keyframe used to erase the authored tilt. */
 @keyframes lp-enter {
   from {
     opacity: 0;
@@ -539,33 +566,41 @@
   }
 }
 
+@keyframes lp-artifact-in {
+  from {
+    opacity: 0;
+    transform: perspective(1600px) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: var(--lp-tilt);
+  }
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1240px) {
   .lp h1 {
     font-size: var(--text-3xl);
   }
 
-  .lp .stage {
-    gap: 32px;
-    padding: 28px 32px 36px;
-  }
-
   .lp .artifact {
-    transform: perspective(1600px) rotateY(-3deg);
+    --lp-tilt: perspective(1600px) rotateY(-3deg);
   }
 }
 
 @media (max-width: 1000px) {
-  .lp .stage {
-    grid-template-columns: 1fr;
-    align-content: start;
-    gap: 28px;
-    overflow-y: auto;
-    padding: 24px 24px 32px;
+  .lp {
+    --lp-edge: 24px;
   }
 
-  .lp h1 {
-    font-size: var(--text-3xl);
+  .lp .stage {
+    align-items: start;
+    overflow-y: auto;
+    padding: 24px 0 32px;
+  }
+
+  .lp .hero {
+    grid-column: 2 / 14;
   }
 
   .lp .artifact {
@@ -575,23 +610,12 @@
   .lp .lede {
     font-size: var(--text-md);
   }
-
-  .lp .nav {
-    padding: 0 24px;
-  }
-
-  .lp .floor {
-    margin: 0 24px;
-  }
 }
 
 @media (max-width: 760px) {
   .lp {
+    --lp-edge: 20px;
     grid-template-rows: 60px minmax(0, 1fr) auto;
-  }
-
-  .lp .nav {
-    padding: 0 20px;
   }
 
   .lp .mark-word {
@@ -629,17 +653,21 @@
   }
 
   .lp .stage {
-    padding: 20px 20px 28px;
+    padding: 20px 0 28px;
   }
 
   .lp .floor {
-    margin: 0 20px;
+    align-items: start;
     padding: 12px 0 16px;
     font-size: var(--text-2xs);
     letter-spacing: 0.16em;
   }
 
-  .lp .floor > span:last-child {
+  .lp .floor-place {
+    grid-column: 2 / 14;
+  }
+
+  .lp .floor-meta {
     display: none;
   }
 }

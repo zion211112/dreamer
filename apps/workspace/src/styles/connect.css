@@ -1,18 +1,29 @@
 /* ==========================================================================
    Connect — the host for integrations. One module, three integration classes.
+
+   Composition: the surface is a 12-column grid (24px column gutters, 24px
+   row rhythm). The head subgrids onto the same lines so the lead holds
+   content cols 1–8; the tab rail and each integration panel span the full
+   row. Space and the column plan do the separation — one box per module.
    ========================================================================= */
 .connect-surface {
   max-width: 880px;
   margin: 0 auto;
   padding: 32px 40px 64px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 24px;
 }
 
-.connect-head { display: flex; flex-direction: column; gap: 8px; }
+.connect-head {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  gap: 8px 24px;
+}
 
 .connect-eyebrow {
+  grid-column: 1 / -1;
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -23,6 +34,7 @@
 }
 
 .connect-title {
+  grid-column: 1 / -1;
   margin: 0;
   font-family: var(--font-serif);
   font-size: var(--text-2xl);
@@ -33,6 +45,7 @@
 }
 
 .connect-lead {
+  grid-column: 1 / 9;
   margin: 0;
   font-size: var(--text-md);
   line-height: 1.55;
@@ -41,13 +54,14 @@
 }
 
 .connect-tabs {
+  grid-column: 1 / -1;
+  justify-self: start;
   display: flex;
   gap: 8px;
   padding: 4px;
   background: var(--bg-recessed);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
-  width: fit-content;
 }
 
 .connect-tab {
@@ -64,7 +78,7 @@
   color: var(--ink-secondary);
   background: transparent;
   cursor: pointer;
-  transition: background 150ms ease, color 150ms ease;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .connect-tab:hover { color: var(--ink-primary); background: var(--bg-hover); }
@@ -76,10 +90,11 @@
 }
 
 .connect-host {
+  grid-column: 1 / -1;
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
-  padding: 28px 32px;
+  padding: 32px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -136,6 +151,7 @@
 
 @media (max-width: 760px) {
   .connect-surface { padding: 24px 20px 48px; }
+  .connect-lead { grid-column: 1 / -1; }
   .connect-title { font-size: var(--text-xl); }
   .connect-tabs { width: 100%; overflow-x: auto; }
   .connect-tab { flex: 1; justify-content: center; white-space: nowrap; }

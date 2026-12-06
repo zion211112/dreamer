@@ -2,6 +2,12 @@
    Sign-in — the inner door.
    Warm monochrome, one type moment, two faces (Instrument Serif, Geist) and a
    mono only for labels. Flat throughout: hairlines and paper, no shadows.
+
+   Composition: one shared container grid — 40px edge tracks and 12 content
+   columns; bar, main and foot are subgrids of the same lines. The editorial
+   column holds content cols 1–7 (max measure 470px), col 8 stays empty, and
+   the form occupies cols 9–12. The form is a single box; the old boxed tab
+   strip inside it is now flat underline tabs — no box in box.
    ========================================================================== */
 
 .au {
@@ -13,14 +19,21 @@
   --au-line: #e3ded3;
   --au-accent: #b07a2a;
   --au-serif: 'Instrument Serif', 'Newsreader', 'Iowan Old Style', Georgia, serif;
-  --au-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, sans-serif;
-  --au-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --au-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --au-sans: var(--font-sans);
+  --au-mono: var(--font-mono);
+  --au-ease: var(--ease-out);
+
+  /* Shared container: the only source of left/right edges on this page. */
+  --au-edge: 40px;
 
   position: fixed;
   inset: 0;
   z-index: 60;
   display: grid;
+  grid-template-columns:
+    [full-start] var(--au-edge)
+    [content-start] repeat(12, minmax(0, 1fr)) [content-end]
+    var(--au-edge) [full-end];
   grid-template-rows: 76px minmax(0, 1fr) 56px;
   overflow: hidden;
   background:
@@ -45,16 +58,24 @@
   color: var(--au-ink);
 }
 
+/* Column map (content lines):
+   2  = left content edge    10 = form start    14 = right content edge
+   2/9   = editorial, content cols 1–7
+   10/14 = form, content cols 9–12; track 9 (content col 8) stays empty. */
+
 /* ---------- bar ---------- */
 .au .au-bar {
-  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 40px;
   border-bottom: 1px solid var(--au-line);
 }
 
 .au .au-brand {
+  grid-column: 2 / 8;
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -67,26 +88,27 @@
 .au .au-brand img {
   width: 23px;
   height: 23px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 /* ---------- frame ---------- */
 .au .au-main {
+  grid-column: 1 / -1;
+  grid-row: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 384px;
+  grid-template-columns: subgrid;
+  grid-template-rows: auto;
   align-items: start;
   align-content: safe center;
-  gap: 96px;
-  width: 100%;
-  max-width: 1120px;
-  justify-self: center;
-  padding: 136px 40px 48px;
+  gap: 36px 24px;
+  padding: 136px 0 48px;
   overflow-y: auto;
 }
 
 .au .au-editorial {
+  grid-column: 2 / 9;
   max-width: 470px;
-  animation: au-enter 700ms var(--au-ease) 60ms both;
+  animation: au-enter var(--dur-slow) var(--au-ease) 60ms both;
 }
 
 .au .au-eyebrow {
@@ -102,7 +124,7 @@
 .au .au-title {
   margin: 0;
   font-family: var(--au-serif);
-  font-size: 128px;
+  font-size: var(--text-hero);
   font-weight: 400;
   line-height: 0.92;
   letter-spacing: -0.022em;
@@ -110,13 +132,14 @@
 
 /* ---------- form ---------- */
 .au .au-form {
+  grid-column: 10 / 14;
   display: flex;
   flex-direction: column;
   padding: 32px;
   border: 1px solid var(--au-line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--au-surface);
-  animation: au-enter 700ms var(--au-ease) 140ms both;
+  animation: au-enter var(--dur-slow) var(--au-ease) 140ms both;
 }
 
 .au .au-field {
@@ -139,15 +162,15 @@
   height: 46px;
   padding: 0 12px;
   border: 1px solid var(--au-line);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #fff;
   font-family: var(--au-sans);
   font-size: var(--text-md);
   letter-spacing: -0.002em;
   color: var(--au-ink);
   transition:
-    border-color 160ms ease,
-    background 160ms ease;
+    border-color var(--dur-fast) var(--au-ease),
+    background var(--dur-fast) var(--au-ease);
 }
 
 .au .au-input::placeholder {
@@ -169,14 +192,14 @@
 }
 
 .au .au-error {
-  margin: -2.0px 0 16px;
+  margin: -2px 0 16px;
   font-size: var(--text-sm);
   line-height: 1.5;
   color: #9f2f2d;
 }
 
 .au .au-notice {
-  margin: -2.0px 0 16px;
+  margin: -2px 0 16px;
   padding-left: 12px;
   border-left: 2px solid var(--au-accent);
   font-size: var(--text-sm);
@@ -188,7 +211,7 @@
   height: 46px;
   margin-top: 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--au-ink);
   color: #fcf9f2;
   font-family: var(--au-sans);
@@ -197,8 +220,8 @@
   letter-spacing: 0.008em;
   cursor: pointer;
   transition:
-    background 160ms ease,
-    transform 120ms ease;
+    background var(--dur-fast) var(--au-ease),
+    transform var(--dur-hit) var(--au-ease);
 }
 
 .au .au-submit:hover {
@@ -233,9 +256,9 @@
   color: var(--au-muted);
   cursor: pointer;
   transition:
-    color 160ms ease,
-    border-color 160ms ease,
-    background 160ms ease;
+    color var(--dur-fast) var(--au-ease),
+    border-color var(--dur-fast) var(--au-ease),
+    background var(--dur-fast) var(--au-ease);
 }
 
 .au .au-pill:hover {
@@ -289,10 +312,11 @@
 
 /* ---------- foot ---------- */
 .au .au-foot {
-  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 40px;
   border-top: 1px solid var(--au-line);
   font-family: var(--au-mono);
   font-size: var(--text-2xs);
@@ -306,7 +330,13 @@
   outline-color: var(--au-ink);
 }
 
+.au .au-foot > span {
+  grid-column: 2 / 8;
+}
+
 .au .au-back {
+  grid-column: 8 / 14;
+  justify-self: end;
   padding: 0;
   border: 0;
   background: none;
@@ -317,7 +347,7 @@
   text-transform: uppercase;
   color: var(--au-soft);
   cursor: pointer;
-  transition: color 160ms ease;
+  transition: color var(--dur-fast) var(--au-ease);
 }
 
 .au .au-back:hover {
@@ -341,19 +371,11 @@
     padding-top: 84px;
     padding-bottom: 36px;
   }
-
-  .au .au-title {
-    font-size: 112px;
-  }
 }
 
 @media (max-height: 620px) and (min-width: 1021px) {
   .au .au-main {
     padding-top: 44px;
-  }
-
-  .au .au-title {
-    font-size: 88px;
   }
 
   .au .au-form {
@@ -366,22 +388,25 @@
 }
 
 @media (max-width: 1020px) {
+  /* Below the break the frame stops subgridding and becomes one measured
+     column, centered like the original 460px door. */
   .au .au-main {
     grid-template-columns: minmax(0, 1fr);
-    gap: 36px;
+    grid-template-rows: none;
+    justify-self: center;
+    width: 100%;
     max-width: 460px;
+    gap: 36px 0;
     padding: 56px 24px 40px;
   }
 
   .au .au-editorial {
+    grid-column: auto;
     max-width: none;
   }
 
-  .au .au-title {
-    font-size: 88px;
-  }
-
   .au .au-form {
+    grid-column: auto;
     padding: 28px 24px;
   }
 }
@@ -395,12 +420,8 @@
 
 @media (max-width: 560px) {
   .au {
+    --au-edge: 20px;
     grid-template-rows: 62px minmax(0, 1fr) 48px;
-  }
-
-  .au .au-bar,
-  .au .au-foot {
-    padding: 0 20px;
   }
 
   .au .au-brand {
@@ -477,10 +498,12 @@
 
 /* ---------- browse link ---------- */
 .au .au-browse {
+  grid-column: 8 / 14;
+  justify-self: end;
   height: 36px;
   padding: 0 16px;
   border: 1px solid var(--au-line);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-family: var(--au-sans);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -488,7 +511,7 @@
   background: transparent;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 200ms ease, border-color 200ms ease, background 200ms ease;
+  transition: color var(--dur) var(--au-ease), border-color var(--dur) var(--au-ease), background var(--dur) var(--au-ease);
 }
 
 .au .au-browse:hover {
@@ -496,37 +519,36 @@
   border-color: var(--au-ink);
 }
 
-/* ---------- tabs ---------- */
+/* ---------- tabs: flat underline pair, no box around them ---------- */
 .au .au-tabs {
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  background: var(--au-canvas);
-  border: 1px solid var(--au-line);
-  border-radius: 8px;
+  gap: 24px;
   margin-bottom: 20px;
 }
 
 .au .au-tab {
-  flex: 1;
-  height: 34px;
+  flex: none;
+  height: 32px;
+  padding: 0 4px;
   border: 0;
-  border-radius: 6px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   font-family: var(--au-sans);
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--au-muted);
   background: transparent;
   cursor: pointer;
-  transition: background 150ms ease, color 150ms ease;
+  transition: color var(--dur-fast) var(--au-ease), border-color var(--dur-fast) var(--au-ease);
 }
 
 .au .au-tab:hover { color: var(--au-ink); }
 
 .au .au-tab.active {
-  background: var(--au-surface);
+  border-bottom-color: var(--au-ink);
   color: var(--au-ink);
-  box-shadow: 0 0 0 1px var(--au-line);
+  background: none;
+  box-shadow: none;
 }
 
 /* ---------- hint ---------- */

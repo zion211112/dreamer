@@ -9,16 +9,22 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'aptlabs.db');
 
 /**
- * On Vercel the deployment bundle is read-only; only /tmp is writable, and it is
- * per-instance. There is no curated demo database: the workspace starts empty
- * and real people create their own work.
+ * The kernel is serialized by construction (single process, one transaction per
+ * command, idempotency keys). That only holds when every instance reads and
+ * writes the SAME store. An ephemeral, per-instance location such as /tmp forks
+ * state between serverless instances and silently resets on cold start, so a
+ * serverless deployment without an explicit durable path is refused at boot
+ * instead of pretending a per-instance file is the kernel (B21).
  */
-const SERVERLESS_DB = process.env.APT_DB_PATH || '/tmp/aptlabs.db';
-
 function runtimeDbPath(): string {
   if (process.env.APT_DB_PATH) return process.env.APT_DB_PATH;
   if (!process.env.VERCEL) return DB_PATH;
-  return SERVERLESS_DB;
+  throw new Error(
+    'APT_DB_PATH is required on serverless deployments: the kernel must point at a durable, ' +
+      'instance-shared store (e.g. a file on a mounted volume). A per-instance default such as ' +
+      "/tmp would fork provenance-sealed state between instances and silently reset on cold start. " +
+      'Set APT_DB_PATH to a persistent path, or move the kernel to PostgreSQL/Drizzle (B12).',
+  );
 }
 
 let dbInstance: Database.Database | null = null;
