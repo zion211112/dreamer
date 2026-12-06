@@ -67,7 +67,7 @@ export function LandingSurface({
             </button>
           </div>
 
-          <p className="hero-note">Sign-in is required for work you own. Open work is free.</p>
+          <p className="hero-note">Sign-in is required for work you own.</p>
         </div>
 
         <div className="artifact" aria-label="A live view of the workspace">
