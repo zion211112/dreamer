@@ -1,19 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
+import { AptLabsMark } from './AptLabsMark';
 import '../styles/auth.css';
-
-/**
- * Published demo identity. It maps to a real person row in the auth layer and
- * to the kernel actor it appears as, so the shell and this screen agree. The
- * password is checked against the stored hash like any other.
- */
-const DEMO_EMAIL = 'nadia@demo.aptlabs.local';
-const DEMO_PASSWORD = 'PilotDemo!2026';
 
 type Props = {
   stage: 'landing' | 'access';
   onStage: (stage: 'landing' | 'access') => void;
   onEnter: (actorId: string) => void;
+  onUnlocked: () => void;
   /** Why the visitor was sent back here, when it was not their own choice. */
   notice?: string | null;
 };
@@ -21,22 +15,28 @@ type Props = {
 /**
  * The inner door.
  *
- * Credentials go to the auth layer, which issues an HttpOnly session; only the
- * kernel actor id leaves this screen. There is no sessionless door: entering
- * the workspace means holding a session, and the operator account is a real
- * account with a real password rather than a bypass.
+ * Credentials go to the auth layer, which issues an HttpOnly session. There is
+ * no shared operator key and no published demo account: a person signs in or
+ * creates their own account. Open work is still free — the unlocked door is
+ * offered alongside the form.
  */
-export function EntrySurface({ onStage, onEnter, notice }: Props) {
-  const [email, setEmail] = useState(DEMO_EMAIL);
-  const [password, setPassword] = useState(DEMO_PASSWORD);
+export function EntrySurface({ stage, onStage, onEnter, onUnlocked, notice }: Props) {
+  const [mode, setMode] = useState<'signin' | 'register'>('signin');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const enterWith = async (signIn: () => Promise<{ person: { kernelActorId: string | null } }>) => {
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const result = await signIn();
+      const result =
+        mode === 'signin'
+          ? await api.login(email.trim(), password)
+          : await api.register(name.trim(), email.trim(), password);
       if (!result.person.kernelActorId) {
         throw new Error('This account has no workspace identity.');
       }
@@ -47,33 +47,94 @@ export function EntrySurface({ onStage, onEnter, notice }: Props) {
     }
   };
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void enterWith(() => api.login(email.trim(), password));
-  };
-
   return (
     <div className="au">
       <header className="au-bar">
-        <span className="au-brand">
-          <img src="/aptlabs-mark.svg" alt="" width={23} height={23} />
+        <button className="au-brand" type="button" onClick={() => onStage('landing')}>
+          <AptLabsMark size={23} />
           APT—LABS
-        </span>
+        </button>
+        <button className="au-browse" type="button" onClick={onUnlocked}>
+          Browse open work
+        </button>
       </header>
 
       <main className="au-main">
         <section className="au-editorial">
           <p className="au-eyebrow">Identity</p>
           <h1 className="au-title">
-            Sign <em>in</em>.
+            {mode === 'signin' ? (
+              <>
+                Sign <em>in</em>.
+              </>
+            ) : (
+              <>
+                Join <em>the factory</em>.
+              </>
+            )}
           </h1>
           <p className="au-lede">
             The workspace acts as one named person. The session you open here decides what you can
-            see and what you may sign — there is no guest mode and no shared operator key.
+            see and what you may sign — open work is free for anyone, your own work is yours.
           </p>
+
+          <div className="au-flow" aria-label="What you get">
+            <div className="au-flow-item">
+              <span className="au-flow-num">01</span>
+              <span className="au-flow-text">See work posted by BenbenOS and the community</span>
+            </div>
+            <div className="au-flow-item">
+              <span className="au-flow-num">02</span>
+              <span className="au-flow-text">Claim work, post research, raise visions</span>
+            </div>
+            <div className="au-flow-item">
+              <span className="au-flow-num">03</span>
+              <span className="au-flow-text">Verify skills and mint SBTS — non-transferable, bound to you</span>
+            </div>
+          </div>
         </section>
 
         <form className="au-form" onSubmit={submit}>
+          <div className="au-tabs" role="tablist" aria-label="Sign in or create an account">
+            <button
+              className={`au-tab ${mode === 'signin' ? 'active' : ''}`}
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signin'}
+              onClick={() => setMode('signin')}
+            >
+              Sign in
+            </button>
+            <button
+              className={`au-tab ${mode === 'register' ? 'active' : ''}`}
+              type="button"
+              role="tab"
+              aria-selected={mode === 'register'}
+              onClick={() => setMode('register')}
+            >
+              Create account
+            </button>
+          </div>
+
+          {mode === 'register' ? (
+            <div className="au-field">
+              <label className="au-label" htmlFor="au-name">
+                Your name
+              </label>
+              <input
+                id="au-name"
+                className="au-input"
+                type="text"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                autoComplete="name"
+                spellCheck={false}
+                placeholder="e.g. Wanjiru Kamau"
+                required
+              />
+            </div>
+          ) : null}
+
           <div className="au-field">
             <label className="au-label" htmlFor="au-email">
               Email
@@ -101,10 +162,14 @@ export function EntrySurface({ onStage, onEnter, notice }: Props) {
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
               spellCheck={false}
+              minLength={10}
               required
             />
+            {mode === 'register' ? (
+              <p className="au-hint">At least 10 characters. Your password is never shown.</p>
+            ) : null}
           </div>
 
           {notice ? (
@@ -120,29 +185,18 @@ export function EntrySurface({ onStage, onEnter, notice }: Props) {
           ) : null}
 
           <button className="au-submit" type="submit" disabled={busy}>
-            {busy ? 'Signing in…' : 'Sign in'}
-          </button>
-
-          <button
-            className="au-pill"
-            type="button"
-            disabled={busy}
-            onClick={() => void enterWith(() => api.demo())}
-          >
-            <span className="au-dot" aria-hidden="true" />
-            Enter the demo workspace
+            {busy ? (mode === 'signin' ? 'Signing in…' : 'Creating account…') : mode === 'signin' ? 'Sign in' : 'Create account'}
           </button>
 
           <p className="au-note">
-            Seven demo accounts share the published password <code>PilotDemo!2026</code>. Each is an
-            ordinary member of its institution; only the named operator holds platform authority,
-            and that authority is recorded in the kernel, not assumed from this screen.
+            Sign-in is required for work you own. Open work — the community feed, open needs and
+            visions — is free for anyone.
           </p>
         </form>
       </main>
 
       <footer className="au-foot">
-        <span>Kirinyaga, Kenya</span>
+        <span>Kenya</span>
         <button className="au-back" type="button" onClick={() => onStage('landing')}>
           ← Back
         </button>

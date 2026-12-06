@@ -580,8 +580,37 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
 
   const actorRows = db.prepare('SELECT * FROM actors').all();
   const actors = actorRows.map((r) => mapActor(r, instMap));
-  const currentActor = actors.find((a) => a.id === actorId) ?? actors[0];
-  const currentInstitution = instMap.get(currentActor.institutionId)!;
+  // Factory-ready: a fresh build has no actors yet, so the current actor may
+  // be missing entirely. Fall back to a synthetic personal actor so the
+  // surface can render an honest empty state instead of crashing.
+  const currentActor =
+    actors.find((a) => a.id === actorId) ??
+    actors[0] ??
+    ({
+      id: actorId || 'ACT-NONE',
+      name: 'You',
+      role: 'Builder',
+      institutionId: '',
+      actorType: 'human' as const,
+      monogram: 'YO',
+      capabilities: [],
+      certifications: [],
+      permissions: [],
+      summary: '',
+    } as any);
+  const currentInstitution =
+    instMap.get(currentActor.institutionId) ??
+    institutions[0] ?? {
+      id: '',
+      code: 'PERSONAL',
+      name: 'Personal workspace',
+      kind: 'personal',
+      jurisdiction: 'Self-hosted',
+      publicKeyFingerprint: '',
+      accentRole: 'personal',
+      description: '',
+      publicKeyPem: '',
+    };
 
   const allUndertakings = db
     .prepare('SELECT * FROM undertakings ORDER BY updated_at DESC')

@@ -1,0 +1,142 @@
+/* ==========================================================================
+   Connect — the host for integrations. One module, three integration classes.
+   ========================================================================= */
+.connect-surface {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px 40px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.connect-head { display: flex; flex-direction: column; gap: 6px; }
+
+.connect-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.connect-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--ink-primary);
+}
+
+.connect-lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  max-width: 56ch;
+}
+
+.connect-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  width: fit-content;
+}
+
+.connect-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.connect-tab:hover { color: var(--ink-primary); background: var(--bg-hover); }
+
+.connect-tab.active {
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  box-shadow: 0 0 0 1px var(--border-hairline);
+}
+
+.connect-host {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  padding: 28px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.connect-host-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ep-verified);
+}
+
+.connect-host-note {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  max-width: 62ch;
+}
+
+.connect-host-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.connect-host-list li {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  padding-left: 16px;
+  position: relative;
+}
+
+.connect-host-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.connect-host-list strong { color: var(--ink-primary); font-weight: 550; }
+
+@media (max-width: 760px) {
+  .connect-surface { padding: 24px 20px 48px; }
+  .connect-title { font-size: 30px; }
+  .connect-tabs { width: 100%; overflow-x: auto; }
+  .connect-tab { flex: 1; justify-content: center; white-space: nowrap; }
+}

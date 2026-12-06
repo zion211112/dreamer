@@ -26,8 +26,8 @@ export function initHumanFlowSchema(db: Database.Database): void {
       name TEXT NOT NULL,
       tagline TEXT NOT NULL,
       category TEXT NOT NULL,
-      owner_actor_id TEXT NOT NULL,
-      owner_name TEXT NOT NULL,
+      owner_actor_id TEXT,
+      owner_name TEXT,
       version TEXT NOT NULL,
       progress_pct INTEGER NOT NULL,
       commits_count INTEGER NOT NULL,
@@ -80,7 +80,7 @@ export function initHumanFlowSchema(db: Database.Database): void {
       reward_kes INTEGER NOT NULL,
       commitment_type TEXT NOT NULL,
       description TEXT NOT NULL,
-      posted_by_actor_id TEXT NOT NULL,
+      posted_by_actor_id TEXT,
       claimed_by_actor_id TEXT,
       claimed_by_name TEXT,
       status TEXT NOT NULL,
@@ -121,124 +121,47 @@ function appendAutopilot(
 export function seedHumanFlowIfEmpty(db: Database.Database): void {
   initHumanFlowSchema(db);
 
-  // 1. Ensure flagship human institutions & personas (Kemoly + Christine) exist idempotently
-  const aptKeys = generateInstitutionKeypair();
-  const comKeys = generateInstitutionKeypair();
-
-  db.prepare(`
-    INSERT OR IGNORE INTO institutions (
-      id, code, name, kind, jurisdiction, public_key_fingerprint,
-      public_key_pem, private_key_pem, accent_role, description
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    'INST-APTLABS',
-    'APTLABS',
-    'APT-LABS Builders Studio',
-    'studio_collective',
-    'Nairobi & Kirinyaga, Kenya',
-    aptKeys.fingerprint,
-    aptKeys.publicKeyPem,
-    aptKeys.privateKeyPem,
-    'authority',
-    'Core software, operating-system, and productive asset engineering collective building BenbenOS and APT-LABS.'
-  );
-
-  db.prepare(`
-    INSERT OR IGNORE INTO institutions (
-      id, code, name, kind, jurisdiction, public_key_fingerprint,
-      public_key_pem, private_key_pem, accent_role, description
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    'INST-COMMONS',
-    'COMMONS',
-    'Civic Capital & Sociology Commons',
-    'civic_commons',
-    'East Africa',
-    comKeys.fingerprint,
-    comKeys.publicKeyPem,
-    comKeys.privateKeyPem,
-    'verified',
-    'Community capital backers, sociologists, and applied researchers funding and studying productive local enterprises.'
-  );
-
-  const fullBuilderPerms = JSON.stringify([
-    'authorise_undertaking',
-    'bind_commitment',
-    'resolve_encumbrance',
-    'resolve_sync_conflict',
-    'submit_claim',
-    'verify_claim',
-    'link_erp',
-    'publish_knowledge',
-    'studio_edit',
-    'studio_publish',
-    'connect_dispatch',
-    'create_intention',
-    'report_need',
-  ]);
-
-  db.prepare(`
-    INSERT OR IGNORE INTO actors (
-      id, name, role, institution_id, actor_type, monogram,
-      capabilities_json, certifications_json, permissions_json, summary
-    ) VALUES (?, ?, ?, ?, 'human', ?, ?, ?, ?, ?)
-  `).run(
-    'ACT-KEMOLY',
-    'Kemoly',
-    'Systems Builder & Founder',
-    'INST-APTLABS',
-    'KM',
-    JSON.stringify(['systems_architecture', 'benbenos_kernel', 'product_design', 'asset_minting']),
-    JSON.stringify(['APT-LABS Core Architect', 'BenbenOS Maintainer']),
-    fullBuilderPerms,
-    'Builds BenbenOS and the APT-LABS platform, ships verified commits, mints productive asset units, and collaborates across engineering & open work.'
-  );
-
-  db.prepare(`
-    INSERT OR IGNORE INTO actors (
-      id, name, role, institution_id, actor_type, monogram,
-      capabilities_json, certifications_json, permissions_json, summary
-    ) VALUES (?, ?, ?, ?, 'human', ?, ?, ?, ?, ?)
-  `).run(
-    'ACT-CHRISTINE',
-    'Christine',
-    'Capital Backer & Sociologist',
-    'INST-COMMONS',
-    'CH',
-    JSON.stringify(['sociology_research', 'impact_underwriting', 'community_governance', 'ethnography']),
-    JSON.stringify(['Applied Sociology Fellow', 'Verified Community Backer']),
-    fullBuilderPerms,
-    'Funds local software and industrial assets, stewards the Sociology Commons, and contributes research & field insight to community enterprises.'
-  );
-
   const now = new Date().toISOString();
 
-  // Backfill: intake runs through `submit_intention`, which requires `report_need`.
-  // Databases seeded before that rename only carry `create_intention`, so grant it idempotently.
-  for (const actorId of ['ACT-KEMOLY', 'ACT-CHRISTINE']) {
-    const row = db.prepare('SELECT permissions_json FROM actors WHERE id = ?').get(actorId) as
-      | { permissions_json: string }
-      | undefined;
-    if (!row) continue;
-    const perms: string[] = JSON.parse(row.permissions_json);
-    if (perms.includes('report_need')) continue;
-    db.prepare('UPDATE actors SET permissions_json = ? WHERE id = ?').run(
-      JSON.stringify([...perms, 'report_need']),
-      actorId
+  // BenbenOS — the one real undertaking. It exists as a real asset record with
+  // no fabricated owners, personas or invented commits: it is the collective
+  // that builds BenbenOS and the APT-LABS platform.
+  const assetCount = (db.prepare('SELECT COUNT(*) as c FROM builder_assets').get() as { c: number }).c;
+  if (assetCount === 0) {
+    db.prepare(`
+      INSERT INTO builder_assets (
+        id, code, name, tagline, category, owner_actor_id, owner_name, version,
+        progress_pct, commits_count, minted_units, unit_price_kes,
+        funding_goal_kes, funding_raised_kes, open_roles_json, collaborators_json,
+        latest_commit_msg, latest_commit_hash, linked_cell_id, status, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      'ASSET-BENBENOS',
+      'BENBEN-OS',
+      'BenbenOS',
+      'Minimalist sovereign operating system & composable micro-kernel for local builders.',
+      'software',
+      null,
+      'BenbenOS',
+      'v0.9.4',
+      0,
+      0,
+      0,
+      1250,
+      0,
+      0,
+      JSON.stringify([]),
+      JSON.stringify([]),
+      '',
+      '',
+      null,
+      'building',
+      now
     );
   }
 
-  // 2. Seed wallets
-  const insertWallet = db.prepare(`
-    INSERT OR IGNORE INTO user_wallets (actor_id, cash_kes, minted_units, invested_kes, updated_at)
-    VALUES (?, ?, ?, ?, ?)
-  `);
-  insertWallet.run('ACT-KEMOLY', 185000, 8200, 95000, now);
-  insertWallet.run('ACT-CHRISTINE', 620000, 420, 485000, now);
-  insertWallet.run('ACT-WANJIKU', 410000, 1150, 260000, now);
-
-  // Idempotent: keeps a claimable job that matches the learning-shell proposal open on
-  // both fresh and already-seeded databases (the block below returns early when assets exist).
+  // One open piece of work for BenbenOS — the only open work that ships with
+  // the build. Everything else is created by real people signing up.
   db.prepare(`
     INSERT OR IGNORE INTO work_opportunities (
       id, code, title, community, asset_id, asset_name, reward_kes,
@@ -254,336 +177,9 @@ export function seedHumanFlowIfEmpty(db: Database.Database): void {
     'BenbenOS',
     120000,
     'Sprint · 6 days',
-    'Ship the scheduling core of a learning shell: retrieval prompts on a forgetting curve, scaffold fading per skill, and one provenance entry per attempt. Pays KES 120,000 + 90 minted BenbenOS units on a verified completion claim.',
-    'ACT-KEMOLY',
-    new Date().toISOString()
-  );
-
-  const assetCount = (db.prepare('SELECT COUNT(*) as c FROM builder_assets').get() as { c: number }).c;
-  if (assetCount > 0) return;
-
-  // 3. Seed flagship builder & community assets (BenbenOS, APT-LABS, Cold-Chain Cell, Sociology Atlas)
-  const insertAsset = db.prepare(`
-    INSERT INTO builder_assets (
-      id, code, name, tagline, category, owner_actor_id, owner_name, version,
-      progress_pct, commits_count, minted_units, unit_price_kes,
-      funding_goal_kes, funding_raised_kes, open_roles_json, collaborators_json,
-      latest_commit_msg, latest_commit_hash, linked_cell_id, status, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  insertAsset.run(
-    'ASSET-BENBENOS',
-    'BENBEN-OS',
-    'BenbenOS',
-    'Minimalist sovereign operating system & composable micro-kernel for local builders.',
-    'software',
-    'ACT-KEMOLY',
-    'Kemoly',
-    'v0.9.4',
-    74,
-    142,
-    2400,
-    1250,
-    3000000,
-    1850000,
-    JSON.stringify(['Rust Window Compositor Engineer', 'Typography & Motion Designer']),
-    JSON.stringify([
-      { actorId: 'ACT-KEMOLY', name: 'Kemoly', role: 'Lead Architect' },
-      { actorId: 'ACT-PETER', name: 'Peter Kamau', role: 'Field Hardware Tester' },
-    ]),
-    'feat(compositor): sub-4ms frame pacing & golden-grid surface allocator',
-    sha256Hex('benbenos-commit-142'),
+    'Ship the scheduling core of a learning shell: retrieval prompts on a forgetting curve, scaffold fading per skill, and one provenance entry per attempt. Pays KES 120,000 + minted BenbenOS units on a verified completion claim.',
     null,
-    'building',
-    '2026-11-26T08:15:00Z'
-  );
-
-  insertAsset.run(
-    'ASSET-APTLABS',
-    'APTLABS-OS',
-    'APT-LABS Workspace',
-    'Productive power infrastructure turning ideas, verified commits, and capital into real assets.',
-    'platform',
-    'ACT-KEMOLY',
-    'Kemoly',
-    'v2.4.0',
-    88,
-    318,
-    5800,
-    1500,
-    5000000,
-    4200000,
-    JSON.stringify(['Applied Graph Economist', 'Community Onboarding Lead']),
-    JSON.stringify([
-      { actorId: 'ACT-KEMOLY', name: 'Kemoly', role: 'Founder & Builder' },
-      { actorId: 'ACT-CHRISTINE', name: 'Christine', role: 'Sociology & Capital Advisor' },
-      { actorId: 'ACT-WANJIKU', name: 'Dr. Wanjiku Njoroge', role: 'Institutional Pilot Lead' },
-    ]),
-    'feat(autopilot): silent Ed25519 receipting & one-tap commit minting flow',
-    sha256Hex('aptlabs-commit-318'),
-    null,
-    'funding',
-    '2026-11-26T09:05:00Z'
-  );
-
-  insertAsset.run(
-    'ASSET-COLDCHAIN',
-    'MK-CC500',
-    'Mt. Kenya Solar Cold-Chain Cell',
-    '500L solar-direct dairy & vaccine chillers built at 68% domestic value in Kirinyaga.',
-    'industrial',
-    'ACT-WANJIKU',
-    'Dr. Wanjiku Njoroge',
-    'v1.2.0',
-    68,
-    54,
-    3100,
-    2480,
-    14880000,
-    9200000,
-    JSON.stringify(['Solar Refrigeration Commissioning Tech', 'Cooperative Field Coordinator']),
-    JSON.stringify([
-      { actorId: 'ACT-WANJIKU', name: 'Dr. Wanjiku Njoroge', role: 'Cell Sponsor' },
-      { actorId: 'ACT-CHRISTINE', name: 'Christine', role: 'Impact Backer' },
-    ]),
-    'verify(eaqa): 4.0°C thermal pull-down certified on batch 01 prototype',
-    sha256Hex('coldchain-commit-54'),
-    'CELL-2026-01',
-    'funding',
-    '2026-11-25T16:40:00Z'
-  );
-
-  insertAsset.run(
-    'ASSET-SOCIO-ATLAS',
-    'SOCIO-EA',
-    'East Africa Sociology & Trust Atlas',
-    'Field sociology study mapping how cooperative ownership accelerates local prosperity.',
-    'research',
-    'ACT-CHRISTINE',
-    'Christine',
-    'v1.1.0',
-    62,
-    39,
-    980,
-    800,
-    900000,
-    480000,
-    JSON.stringify(['Rural Ethnography Fellow', 'Swahili & Kikuyu Qualitative Coder']),
-    JSON.stringify([
-      { actorId: 'ACT-CHRISTINE', name: 'Christine', role: 'Principal Sociologist' },
-    ]),
-    'publish(field-notes): 14 Kirinyaga dairy cooperative trust interviews synthesized',
-    sha256Hex('socio-atlas-commit-39'),
-    null,
-    'building',
-    '2026-11-26T07:30:00Z'
-  );
-
-  // 4. Seed initial investments (Christine's live portfolio)
-  const insertInv = db.prepare(`
-    INSERT INTO asset_investments (
-      id, asset_id, asset_name, investor_actor_id, investor_name,
-      amount_kes, units_allocated, tx_hash, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  insertInv.run(
-    'INV-2026-01',
-    'ASSET-BENBENOS',
-    'BenbenOS',
-    'ACT-CHRISTINE',
-    'Christine',
-    250000,
-    200,
-    sha256Hex('inv-christine-benbenos'),
-    '2026-11-22T11:20:00Z'
-  );
-  insertInv.run(
-    'INV-2026-02',
-    'ASSET-APTLABS',
-    'APT-LABS Workspace',
-    'ACT-CHRISTINE',
-    'Christine',
-    150000,
-    100,
-    sha256Hex('inv-christine-aptlabs'),
-    '2026-11-24T14:05:00Z'
-  );
-  insertInv.run(
-    'INV-2026-03',
-    'ASSET-COLDCHAIN',
-    'Mt. Kenya Solar Cold-Chain Cell',
-    'ACT-CHRISTINE',
-    'Christine',
-    85000,
-    34,
-    sha256Hex('inv-christine-coldchain'),
-    '2026-11-25T09:50:00Z'
-  );
-
-  // 5. Seed Commons Ideas & Sociology discussions
-  const insertIdea = db.prepare(`
-    INSERT INTO commons_ideas (
-      id, author_actor_id, author_name, author_role, community, title, body,
-      seeking_collaborators, votes, linked_asset_id, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  insertIdea.run(
-    'IDEA-01',
-    'ACT-KEMOLY',
-    'Kemoly',
-    'Systems Builder & Founder',
-    'Builders',
-    'BenbenOS v1.0: Zero-Bloat Local-First Shell for African Builders',
-    'We just cut BenbenOS frame latency under 4ms. Looking for one systems engineer and one interaction designer to co-author the modular app launcher. Verified commits automatically mint BenbenOS creator units.',
-    1,
-    19,
-    'ASSET-BENBENOS',
-    '2026-11-26T08:20:00Z'
-  );
-
-  insertIdea.run(
-    'IDEA-02',
-    'ACT-CHRISTINE',
-    'Christine',
-    'Capital Backer & Sociologist',
-    'Sociology',
-    'Why Community Ownership Beats Extractive Platforms in Rural Cooperatives',
-    'Across 14 field interviews in Kirinyaga and Nyeri, cooperatives adopt new technical tools 3.4× faster when royalty rights and data remain visibly owned by local creators rather than opaque external platforms.',
-    1,
-    27,
-    'ASSET-SOCIO-ATLAS',
-    '2026-11-25T18:10:00Z'
-  );
-
-  insertIdea.run(
-    'IDEA-03',
-    'ACT-CHRISTINE',
-    'Christine',
-    'Capital Backer & Sociologist',
-    'Sociology',
-    'Open Reading Circle: Social Capital, Trust Networks & Productive Commons',
-    'Inviting sociologists, community organizers, and builders to map informal trust practices (chamas, harambee, guild apprenticeships) so APT-LABS workflows reflect real human reciprocity rather than cold corporate bureaucracy.',
-    1,
-    15,
-    'ASSET-SOCIO-ATLAS',
-    '2026-11-24T15:30:00Z'
-  );
-
-  insertIdea.run(
-    'IDEA-04',
-    'ACT-KEMOLY',
-    'Kemoly',
-    'Systems Builder & Founder',
-    'Open Ideas',
-    'Let Background Agents Handle 90% of Ledger & Compliance Paperwork',
-    'Proposal: Builders should only click "Push Commit" and backers should only click "Back Project". Autonomous agents should quietly sign Ed25519 receipts, compute royalties, and keep all three authoritative ledgers reconciled.',
-    0,
-    31,
-    'ASSET-APTLABS',
-    '2026-11-26T09:10:00Z'
-  );
-
-  // 6. Seed Paid Work Opportunities (for Kemoly, Christine, and collaborators!)
-  const insertWork = db.prepare(`
-    INSERT INTO work_opportunities (
-      id, code, title, community, asset_id, asset_name, reward_kes,
-      commitment_type, description, posted_by_actor_id, claimed_by_actor_id,
-      claimed_by_name, status, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  insertWork.run(
-    'WRK-01',
-    'WORK-101',
-    'BenbenOS Modular Dock & Smooth Gesture Engine',
-    'Builders',
-    'ASSET-BENBENOS',
-    'BenbenOS',
-    85000,
-    'Milestone · 5 days',
-    'Implement fluid 60fps workspace dock transitions and keyboard-first launcher inside BenbenOS v0.9.5. Pays KES 85,000 + 60 minted BenbenOS units on merge.',
-    'ACT-KEMOLY',
-    null,
-    null,
-    'open',
-    '2026-11-25T10:00:00Z'
-  );
-
-  insertWork.run(
-    'WRK-02',
-    'WORK-102',
-    'Field Sociology Report: Youth Apprenticeships in Solar Cold-Chain',
-    'Sociology',
-    'ASSET-COLDCHAIN',
-    'Mt. Kenya Solar Cold-Chain Cell',
-    65000,
-    'Research Brief · 1 week',
-    'Interview 8 incoming TVET apprentices and dairy cooperative elders in Kirinyaga to identify retention barriers and social-support structures.',
-    'ACT-WANJIKU',
-    null,
-    null,
-    'open',
-    '2026-11-25T13:30:00Z'
-  );
-
-  insertWork.run(
-    'WRK-03',
-    'WORK-103',
-    'APT-LABS One-Tap Investor Onboarding & M-Pesa Rail UX',
-    'Builders',
-    'ASSET-APTLABS',
-    'APT-LABS Workspace',
-    95000,
-    'Sprint · 4 days',
-    'Refine instant deposit confirmation, clean portfolio receipt cards, and zero-jargon status messages for everyday backers.',
-    'ACT-CHRISTINE',
-    null,
-    null,
-    'open',
-    '2026-11-26T07:45:00Z'
-  );
-
-  insertWork.run(
-    'WRK-04',
-    'WORK-104',
-    'Community Ethics & Non-Extractive Royalty Charter (Plain Language)',
-    'Sociology',
-    'ASSET-SOCIO-ATLAS',
-    'East Africa Sociology & Trust Atlas',
-    45000,
-    'Editorial · 3 days',
-    'Translate our technical IP & royalty safeguards into a crystal-clear 1-page charter in English and Swahili for local creators.',
-    'ACT-CHRISTINE',
-    null,
-    null,
-    'open',
-    '2026-11-26T08:30:00Z'
-  );
-
-  // 7. Seed quiet background autopilot runs
-  appendAutopilot(
-    db,
-    'Ledger Sync Agent',
-    'BenbenOS commit #142',
-    'Signed Ed25519 receipt, minted +40 BenbenOS build units, and synced Production & Rights Ledger.',
-    18
-  );
-  appendAutopilot(
-    db,
-    'Capital Readiness Agent',
-    'Mt. Kenya Cold-Chain Cell',
-    'Compiled 5-point underwriting dossier & matched 3 cooperative lenders automatically.',
-    35
-  );
-  appendAutopilot(
-    db,
-    'Collaborator Match Agent',
-    'Sociology Commons · IDEA-02',
-    'Linked Christine’s cooperative trust study to Mt. Kenya Cold-Chain onboarding work.',
-    12
+    now
   );
 }
 
@@ -591,9 +187,6 @@ export function getHumanFlowBootstrapState(db: Database.Database, actorId: strin
   seedHumanFlowIfEmpty(db);
 
   const now = new Date().toISOString();
-  db.prepare(
-    'INSERT OR IGNORE INTO user_wallets (actor_id, cash_kes, minted_units, invested_kes, updated_at) VALUES (?, 150000, 100, 0, ?)'
-  ).run(actorId, now);
 
   const mapWallet = (r: any): UserWallet => ({
     actorId: r.actor_id,
@@ -603,7 +196,13 @@ export function getHumanFlowBootstrapState(db: Database.Database, actorId: strin
     updatedAt: r.updated_at,
   });
 
-  const walletRow = db.prepare('SELECT * FROM user_wallets WHERE actor_id = ?').get(actorId);
+  let walletRow = db.prepare('SELECT * FROM user_wallets WHERE actor_id = ?').get(actorId);
+  if (!walletRow) {
+    db.prepare(
+      'INSERT INTO user_wallets (actor_id, cash_kes, minted_units, invested_kes, updated_at) VALUES (?, 0, 0, 0, ?)'
+    ).run(actorId, now);
+    walletRow = db.prepare('SELECT * FROM user_wallets WHERE actor_id = ?').get(actorId);
+  }
   const allWallets = db.prepare('SELECT * FROM user_wallets').all().map(mapWallet);
 
   const assets: BuilderAsset[] = db

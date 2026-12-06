@@ -443,3 +443,96 @@
     transition-duration: 1ms;
   }
 }
+
+/* ---------- flow list (what you get) ---------- */
+.au .au-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid var(--au-line);
+}
+
+.au .au-flow-item {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.au .au-flow-num {
+  font-family: var(--au-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--au-accent);
+  min-width: 18px;
+}
+
+.au .au-flow-text {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--au-muted);
+}
+
+/* ---------- browse link ---------- */
+.au .au-browse {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--au-line);
+  border-radius: 6px;
+  font-family: var(--au-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--au-muted);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 200ms ease, border-color 200ms ease, background 200ms ease;
+}
+
+.au .au-browse:hover {
+  color: var(--au-ink);
+  border-color: var(--au-ink);
+}
+
+/* ---------- tabs ---------- */
+.au .au-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--au-canvas);
+  border: 1px solid var(--au-line);
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.au .au-tab {
+  flex: 1;
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  font-family: var(--au-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--au-muted);
+  background: transparent;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.au .au-tab:hover { color: var(--au-ink); }
+
+.au .au-tab.active {
+  background: var(--au-surface);
+  color: var(--au-ink);
+  box-shadow: 0 0 0 1px var(--au-line);
+}
+
+/* ---------- hint ---------- */
+.au .au-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--au-soft);
+}

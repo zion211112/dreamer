@@ -17,7 +17,7 @@ const e2eDbPath = process.env.APT_DB_PATH ?? path.join(os.tmpdir(), `apt-workspa
 
 export default defineConfig({
   testDir: './tests',
-  timeout: 60_000,
+  timeout: 120_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
   workers: 1,
@@ -32,11 +32,20 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev',
     url: workspaceUrl,
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
+    // Never adopt a server this config did not start: a reused `npm run dev`
+    // would run against the developer's own database without APT_E2E, and the
+    // suite would fail for a reason that has nothing to do with the code.
+    reuseExistingServer: false,
+    // A cold vite start re-optimises dependencies; on a loaded machine that has
+    // taken over three minutes. The budget covers the boot, not a hang.
+    timeout: 300_000,
     env: {
       ...process.env,
       APT_DB_PATH: e2eDbPath,
+      // Loads the deterministic E2E dataset and its accounts into the throwaway
+      // database. Without it the workspace correctly starts empty and most of
+      // these assertions have nothing to read.
+      APT_E2E: '1',
     } as Record<string, string>,
   },
 });

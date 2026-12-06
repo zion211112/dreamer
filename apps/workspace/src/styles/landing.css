@@ -1,20 +1,18 @@
 /* ============================================================================
    Landing surface — the outer door of the workspace.
-   Scoped entirely under .lp. Premium utilitarian minimalism: warm monochrome
-   canvas, editorial serif display, flat crisp components, generous macro-
-   whitespace. No heavy shadows, no gradients beyond a single ambient spot.
+   Editorial minimalism: warm paper, one accent, a live product artifact and
+   one main action. One screen, no explanation.
    ========================================================================== */
 
 .lp {
   --lp-canvas: #f7f6f3;
   --lp-ink: #111111;
-  --lp-muted: #787774;
-  --lp-faint: #726f6c; /* 4.6:1 on the canvas — 9px metadata has to be readable */
+  --lp-muted: #5f5d58;
+  --lp-faint: #6d6b66;
   --lp-line: #eaeaea;
   --lp-accent: #956400;
-  --lp-brass: #9a7b4f;
-  --lp-kemet: #5f8a80;
-  --lp-serif: 'Instrument Serif', 'Newsreader', 'Iowan Old Style', Georgia, serif;
+  --lp-accent-soft: #fbf3db;
+  --lp-serif: 'Newsreader', 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
   --lp-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, sans-serif;
   --lp-mono: 'JetBrains Mono', 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
   --lp-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -23,8 +21,7 @@
   inset: 0;
   z-index: 60;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 72px minmax(0, 1fr) 56px;
+  grid-template-rows: 68px minmax(0, 1fr) 52px;
   overflow: hidden;
   background: var(--lp-canvas);
   color: var(--lp-ink);
@@ -47,7 +44,7 @@
   color: var(--lp-canvas);
 }
 
-/* ---------- atmosphere: one warm spot + grain ---------- */
+/* ---------- atmosphere ---------- */
 .lp .atmos {
   position: absolute;
   inset: 0;
@@ -86,7 +83,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 48px;
+  gap: 24px;
+  padding: 0 40px;
   border-bottom: 1px solid var(--lp-line);
   animation: lp-enter 700ms var(--lp-ease) 120ms both;
   background: rgba(247, 246, 243, 0.72);
@@ -107,14 +105,6 @@
   transition: color 200ms ease;
 }
 
-.lp .mark img {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  opacity: 1;
-  box-shadow: 0 0 0 1px var(--lp-line);
-}
-
 .lp .mark-word {
   font-family: var(--lp-serif);
   font-size: 20px;
@@ -125,65 +115,76 @@
   white-space: nowrap;
 }
 
-.lp .mark-dash {
-  color: var(--lp-accent);
-  letter-spacing: 0;
-  padding: 0 2px;
-  opacity: 0.9;
-}
-
-.lp .mark:hover {
-  color: #111111;
-}
-
-
-.lp .enter {
-  justify-self: end;
-  display: inline-flex;
+.lp .nav-actions {
+  display: flex;
   align-items: center;
+  gap: 12px;
+  justify-self: end;
+}
+
+.lp .enter-ghost {
   height: 36px;
-  padding: 0 18px;
-  border: 1px solid var(--lp-line);
+  padding: 0 16px;
+  border: 1px solid transparent;
   border-radius: 6px;
   font-family: var(--lp-sans);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--lp-ink);
-  background: var(--lp-canvas);
+  color: var(--lp-muted);
+  background: transparent;
   cursor: pointer;
   white-space: nowrap;
-  transition:
-    background 200ms ease,
-    border-color 200ms ease,
-    color 200ms ease,
-    transform 200ms var(--lp-ease);
+  transition: color 200ms ease, background 200ms ease;
+}
+
+.lp .enter-ghost:hover {
+  color: var(--lp-ink);
+  background: var(--lp-accent-soft);
+}
+
+.lp .enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--lp-ink);
+  border-radius: 6px;
+  font-family: var(--lp-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lp-canvas);
+  background: var(--lp-ink);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 200ms var(--lp-ease), background 200ms ease;
 }
 
 .lp .enter:hover {
-  background: var(--lp-ink);
-  border-color: var(--lp-ink);
-  color: var(--lp-canvas);
+  background: #2a2a2a;
+  transform: translateY(-1px);
 }
 
-/* ---------- hero ---------- */
+/* ---------- stage ---------- */
 .lp .stage {
   display: grid;
-  place-items: center;
-  padding: 24px 48px 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 56px;
+  padding: 32px 40px 40px;
+  overflow: hidden;
 }
 
 .lp .hero {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  max-width: 920px;
-  padding-bottom: 24px;
+  align-items: flex-start;
+  text-align: left;
+  max-width: 560px;
 }
 
 .lp .eyebrow {
-  margin: 0 0 28px;
+  margin: 0 0 22px;
   font-family: var(--lp-mono);
   font-size: 10px;
   font-weight: 500;
@@ -197,12 +198,11 @@
   margin: 0;
   font-family: var(--lp-serif);
   font-weight: 400;
-  font-size: 128px;
-  line-height: 0.96;
+  font-size: 84px;
+  line-height: 0.98;
   letter-spacing: -0.03em;
-  white-space: nowrap;
   color: var(--lp-ink);
-  animation: lp-enter 900ms var(--lp-ease) 260ms both;
+  animation: lp-enter 800ms var(--lp-ease) 260ms both;
 }
 
 .lp h1 em {
@@ -212,41 +212,21 @@
 }
 
 .lp .lede {
-  margin: 28px 0 0;
-  max-width: 44ch;
-  font-size: 16px;
-  line-height: 1.6;
+  margin: 24px 0 0;
+  max-width: 46ch;
+  font-size: 17px;
+  line-height: 1.55;
   color: var(--lp-muted);
   text-wrap: pretty;
-  animation: lp-enter 900ms var(--lp-ease) 400ms both;
+  animation: lp-enter 800ms var(--lp-ease) 380ms both;
 }
 
 .lp .lede strong {
   display: block;
-  margin-top: 12px;
+  margin-top: 10px;
   font-weight: 500;
   color: var(--lp-ink);
   letter-spacing: 0.005em;
-}
-
-.lp .lede strong:first-child {
-  margin: 0 0 10px;
-  font-family: var(--lp-serif);
-  font-size: 28px;
-  font-weight: 400;
-  line-height: 1.15;
-  letter-spacing: 0.002em;
-  color: var(--lp-ink);
-}
-
-.lp .hero-note {
-  margin: 22px 0 0;
-  font-family: var(--lp-mono);
-  font-size: 10px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--lp-faint);
-  animation: lp-enter 900ms var(--lp-ease) 470ms both;
 }
 
 .lp .actions {
@@ -254,7 +234,7 @@
   align-items: center;
   gap: 12px;
   margin-top: 30px;
-  animation: lp-enter 900ms var(--lp-ease) 520ms both;
+  animation: lp-enter 800ms var(--lp-ease) 480ms both;
 }
 
 .lp .pill {
@@ -262,11 +242,11 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  height: 44px;
+  height: 46px;
   padding: 0 22px;
   border-radius: 6px;
   font-family: var(--lp-sans);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
   letter-spacing: 0.01em;
   text-decoration: none;
@@ -298,9 +278,199 @@
   transform: translateX(3px);
 }
 
+.lp .pill-ghost {
+  background: transparent;
+  border: 1px solid var(--lp-line);
+  color: var(--lp-ink);
+}
+
+.lp .pill-ghost:hover {
+  border-color: var(--lp-ink);
+  transform: translateY(-1px);
+}
 
 .lp .pill:active {
   transform: translateY(0) scale(0.98);
+}
+
+.lp .hero-note {
+  margin: 20px 0 0;
+  font-family: var(--lp-mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--lp-faint);
+  animation: lp-enter 800ms var(--lp-ease) 520ms both;
+}
+
+/* ---------- live artifact ---------- */
+.lp .artifact {
+  position: relative;
+  border: 1px solid var(--lp-line);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 24px 48px rgba(17, 17, 17, 0.06), 0 0 0 1px rgba(17, 17, 17, 0.03);
+  overflow: hidden;
+  animation: lp-enter 900ms var(--lp-ease) 340ms both;
+  transform: perspective(1600px) rotateY(-6deg) rotateX(2deg);
+  transform-origin: center left;
+}
+
+.lp .artifact-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--lp-line);
+  background: #faf9f6;
+}
+
+.lp .artifact-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e2dfda;
+}
+
+.lp .artifact-dot:nth-child(1) { background: #e5a4a2; }
+.lp .artifact-dot:nth-child(2) { background: #e8cf8a; }
+.lp .artifact-dot:nth-child(3) { background: #a9cfad; }
+
+.lp .artifact-url {
+  margin-left: 10px;
+  font-family: var(--lp-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--lp-faint);
+}
+
+.lp .artifact-body {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  min-height: 400px;
+}
+
+.lp .artifact-side {
+  border-right: 1px solid var(--lp-line);
+  background: #f8f7f4;
+  padding: 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lp .artifact-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--lp-ink);
+  color: var(--lp-canvas);
+  margin-bottom: 16px;
+}
+
+.lp .artifact-nav {
+  font-family: var(--lp-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--lp-muted);
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.lp .artifact-nav.active {
+  background: var(--lp-ink);
+  color: var(--lp-canvas);
+}
+
+.lp .artifact-main {
+  padding: 20px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.lp .artifact-row-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lp .artifact-eyebrow {
+  margin: 0 0 4px;
+  font-family: var(--lp-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--lp-accent);
+}
+
+.lp .artifact-title {
+  margin: 0;
+  font-family: var(--lp-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--lp-ink);
+}
+
+.lp .artifact-chip {
+  flex-shrink: 0;
+  font-family: var(--lp-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 4px 9px;
+  border: 1px solid var(--lp-line);
+  border-radius: 999px;
+  color: var(--lp-muted);
+  background: #ffffff;
+}
+
+.lp .artifact-card {
+  border: 1px solid var(--lp-line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: #ffffff;
+  transition: border-color 200ms ease, transform 200ms var(--lp-ease);
+}
+
+.lp .artifact-card:hover {
+  border-color: var(--lp-ink);
+  transform: translateY(-1px);
+}
+
+.lp .artifact-card-tag {
+  font-family: var(--lp-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lp-faint);
+}
+
+.lp .artifact-card-title {
+  font-family: var(--lp-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--lp-ink);
+}
+
+.lp .artifact-card-meta {
+  font-family: var(--lp-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--lp-faint);
 }
 
 /* ---------- bottom rail ---------- */
@@ -309,7 +479,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin: 0 48px;
+  margin: 0 40px;
   border-top: 1px solid var(--lp-line);
   font-family: var(--lp-mono);
   font-size: 9px;
@@ -317,7 +487,7 @@
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--lp-faint);
-  animation: lp-enter 900ms var(--lp-ease) 680ms both;
+  animation: lp-enter 800ms var(--lp-ease) 620ms both;
 }
 
 .lp .floor-place {
@@ -335,78 +505,8 @@
   background: var(--lp-accent);
 }
 
-.lp .floor-marks {
-  display: inline-flex;
-  align-items: center;
-  gap: 22px;
-}
-
-.lp .floor-divider {
-  width: 1px;
-  height: 18px;
-  background: var(--lp-line);
-}
-
 .lp .floor-meta {
   white-space: nowrap;
-}
-
-/* Benben: brass, serif wordmark. */
-.lp .floor-marks .partner-logo {
-  color: var(--lp-brass);
-  gap: 10px;
-  height: auto;
-  opacity: 0.9;
-  transition: opacity 200ms ease;
-}
-
-.lp .floor-marks .partner-logo:hover {
-  opacity: 1;
-}
-
-.lp .floor-marks .partner-word {
-  font-family: var(--lp-serif);
-  font-size: 14px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  color: var(--lp-brass);
-}
-
-.lp .floor-marks .partner-word-thin {
-  font-family: var(--lp-serif);
-  font-weight: 400;
-  opacity: 0.6;
-}
-
-/* Kemet Commons: patina, mono caps. */
-.lp .kemet-logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--lp-kemet);
-  opacity: 0.9;
-  transition: opacity 200ms ease;
-}
-
-.lp .kemet-logo:hover {
-  opacity: 1;
-}
-
-.lp .kemet-word {
-  font-family: var(--lp-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--lp-kemet);
-  white-space: nowrap;
-}
-
-.lp .kemet-word-thin {
-  color: var(--lp-ink);
-  font-weight: 400;
-  letter-spacing: 0.28em;
-  opacity: 0.5;
 }
 
 .lp button:focus-visible,
@@ -439,45 +539,49 @@
   }
 }
 
-/* ---- stepped sizes, no fluid clamp ---- */
+/* ---------- responsive ---------- */
 @media (max-width: 1240px) {
   .lp h1 {
-    font-size: 104px;
-  }
-
-  .lp .links {
-    gap: 26px;
+    font-size: 64px;
   }
 
   .lp .stage {
-    padding: 24px 32px 0;
+    gap: 32px;
+    padding: 28px 32px 36px;
+  }
+
+  .lp .artifact {
+    transform: perspective(1600px) rotateY(-3deg);
   }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1000px) {
+  .lp .stage {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 28px;
+    overflow-y: auto;
+    padding: 24px 24px 32px;
+  }
+
   .lp h1 {
-    font-size: 76px;
+    font-size: 56px;
+  }
+
+  .lp .artifact {
+    display: none;
+  }
+
+  .lp .lede {
+    font-size: 15px;
   }
 
   .lp .nav {
-    padding: 0 32px;
-  }
-
-  .lp .links {
-    gap: 20px;
-  }
-
-  .lp .links button {
-    font-size: 10.5px;
-    letter-spacing: 0.14em;
+    padding: 0 24px;
   }
 
   .lp .floor {
-    margin: 0 32px;
-  }
-
-  .lp .stage {
-    padding: 24px 32px 0;
+    margin: 0 24px;
   }
 }
 
@@ -487,126 +591,56 @@
   }
 
   .lp .nav {
-    padding: 0 20px;
-  }
-
-  .lp .mark {
-    gap: 9px;
-  }
-
-  .lp .mark img {
-    width: 20px;
-    height: 20px;
-    border-radius: 5px;
+    padding: 0 18px;
   }
 
   .lp .mark-word {
-    font-size: 16px;
+    font-size: 17px;
   }
 
-  .lp .enter {
-    height: 36px;
-    min-height: 36px;
-    padding: 0 14px;
-    font-size: 11px;
-  }
-
-  .lp .lede strong:first-child {
-    font-size: 22px;
-  }
-
-  .lp .floor-marks {
-    gap: 14px;
-  }
-
-  .lp .floor-marks .partner-word {
-    font-size: 12px;
-  }
-
-  .lp .kemet-word {
-    font-size: 9px;
-    letter-spacing: 0.18em;
-  }
-
-  .lp h1 {
-    font-size: 52px;
-    white-space: normal;
-    line-height: 1;
-  }
-
-  .lp .eyebrow {
-    margin-bottom: 22px;
-    font-size: 9px;
-    letter-spacing: 0.24em;
-  }
-
-  .lp .lede {
-    margin-top: 20px;
-    font-size: 14px;
-  }
-
-  .lp .hero-note {
-    margin-top: 16px;
-    font-size: 9px;
-    letter-spacing: 0.18em;
-  }
-
-  .lp .lede strong {
-    margin-top: 8px;
-  }
-
-  .lp .actions {
-    flex-direction: column;
-    width: 100%;
-    gap: 10px;
-    margin-top: 28px;
-  }
-
-  .lp .pill {
-    width: 100%;
-    height: 44px;
-  }
-
-  .lp .floor {
-    flex-direction: column;
-    align-items: center;
-    margin: 0 20px;
-    padding: 12px 0 16px;
-    font-size: 8px;
-    letter-spacing: 0.16em;
-    gap: 10px;
-    width: calc(100% - 40px);
-  }
-
-  .lp .floor > span:last-child {
+  .lp .enter-ghost {
     display: none;
   }
 
   .lp .enter {
-    height: 40px;
-    min-height: 40px;
+    height: 36px;
+    padding: 0 14px;
+    font-size: 12px;
   }
 
-  .lp .stage {
-    padding: 20px 20px 0;
-  }
-}
-
-@media (max-height: 700px) and (min-width: 761px) {
   .lp h1 {
-    font-size: 84px;
-  }
-
-  .lp .eyebrow {
-    margin-bottom: 20px;
+    font-size: 44px;
+    line-height: 1.02;
   }
 
   .lp .lede {
-    margin-top: 20px;
+    font-size: 14px;
   }
 
   .lp .actions {
-    margin-top: 24px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .lp .pill {
+    width: 100%;
+    height: 46px;
+  }
+
+  .lp .stage {
+    padding: 20px 18px 28px;
+  }
+
+  .lp .floor {
+    margin: 0 18px;
+    padding: 10px 0 14px;
+    font-size: 8px;
+    letter-spacing: 0.16em;
+  }
+
+  .lp .floor > span:last-child {
+    display: none;
   }
 }
 

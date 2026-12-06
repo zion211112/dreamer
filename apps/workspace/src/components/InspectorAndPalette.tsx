@@ -213,9 +213,9 @@ interface PaletteProps {
   data: BootstrapPayload;
   onClose: () => void;
   onOpenUndertaking: (id: string) => void;
-  onSwitchPersona: (actorId: string) => void;
-  onNavigateSurface: (surface: 'operate' | 'studio' | 'connect', tab: string) => void;
-  onEnterFieldMode: () => void;
+  onNavigateSurface: (surface: 'operate' | 'connect', tab: string) => void;
+  onSwitchPersona?: (actorId: string) => void;
+  onEnterFieldMode?: () => void;
 }
 
 export function CommandPalette({
@@ -223,8 +223,8 @@ export function CommandPalette({
   data,
   onClose,
   onOpenUndertaking,
-  onSwitchPersona,
   onNavigateSurface,
+  onSwitchPersona,
   onEnterFieldMode,
 }: PaletteProps) {
   const [query, setQuery] = useState('');
@@ -264,44 +264,27 @@ export function CommandPalette({
       });
     }
 
-    for (const a of data.actors.filter((x) => x.actorType !== 'ai_agent')) {
-      list.push({
-        id: `p-${a.id}`,
-        group: 'SWITCH PERSONA',
-        label: `${a.name} (${a.role})`,
-        sub: a.institutionName ?? a.institutionId,
-        run: () => onSwitchPersona(a.id),
-      });
-    }
-
     list.push(
       {
-        id: 'nav-studio-wf',
+        id: 'nav-operate',
         group: 'SURFACE',
-        label: 'Studio · Workflows',
-        sub: 'Draft, validate and publish workflows',
-        run: () => onNavigateSurface('studio', 'workflows'),
+        label: 'Operate · Today',
+        sub: 'What needs you next',
+        run: () => onNavigateSurface('operate', 'today'),
       },
       {
-        id: 'nav-connect-vc',
+        id: 'nav-community',
         group: 'SURFACE',
-        label: 'Connect · Credential verifier',
-        sub: 'Test Ed25519 signatures & SHA-256 payload integrity',
-        run: () => onNavigateSurface('connect', 'vc_verifier'),
+        label: 'Operate · Community',
+        sub: 'Open work and visions',
+        run: () => onNavigateSurface('operate', 'community'),
       },
       {
-        id: 'nav-intel',
+        id: 'nav-connect',
         group: 'SURFACE',
-        label: 'Operate · Governed Operational Graph Intelligence',
-        sub: 'Multi-hop analytical synthesis with clickable citations',
-        run: () => onNavigateSurface('operate', 'intelligence'),
-      },
-      {
-        id: 'nav-field',
-        group: 'FIELD MODE',
-        label: 'Enter Offline-First Field Mode Surface',
-        sub: 'Device SHA-256 capture, local offline outbox & sync conflicts',
-        run: onEnterFieldMode,
+        label: 'Connect · Government data',
+        sub: 'Free national APIs, school systems and external platforms',
+        run: () => onNavigateSurface('connect', 'government'),
       }
     );
 
@@ -310,7 +293,7 @@ export function CommandPalette({
     return list
       .filter((it) => `${it.group} ${it.label} ${it.sub}`.toLowerCase().includes(q))
       .slice(0, 14);
-  }, [data, query, onOpenUndertaking, onSwitchPersona, onNavigateSurface, onEnterFieldMode]);
+  }, [data, query, onOpenUndertaking, onNavigateSurface]);
 
   useEffect(() => {
     if (!open) return;
@@ -366,7 +349,7 @@ export function CommandPalette({
                 onClose();
               }
             }}
-            placeholder="Jump to undertaking, person or studio"
+            placeholder="Jump to undertaking, work or surface"
           />
           <span className="mono" style={{ fontSize: 10, color: 'var(--ink-tertiary)' }}>ESC</span>
         </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import type { BootstrapPayload } from '../../shared/types';
-import { User, Gear, Moon, Sun, Lock, LockOpen, SignOut, Globe } from '@phosphor-icons/react';
+import { User, Gear, Moon, Sun, Lock, SignOut, Globe, Medal } from '@phosphor-icons/react';
+import { api, type SbTToken } from '../api';
 
 type Tab = 'account' | 'settings';
 
@@ -8,11 +9,9 @@ interface ProfilePanelProps {
   data: BootstrapPayload | null;
   name: string;
   actorId: string;
-  advancedMode: boolean;
   theme: 'light' | 'slate';
   onClose: () => void;
   onToggleTheme: () => void;
-  onToggleAdvanced: () => void;
 }
 
 const TABS: { id: Tab; label: string; Icon: typeof User }[] = [
@@ -24,14 +23,17 @@ export function ProfilePanel({
   data,
   name,
   actorId,
-  advancedMode,
   theme,
   onClose,
   onToggleTheme,
-  onToggleAdvanced,
 }: ProfilePanelProps) {
   const [tab, setTab] = useState<Tab>('account');
+  const [sbts, setSbTs] = useState<SbTToken[]>([]);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    api.sbts().then((r) => setSbTs(r.tokens)).catch(() => setSbTs([]));
+  }, [actorId]);
 
   // Close on outside click. The rail trigger is ignored here because it toggles
   // the panel itself: closing on mousedown and letting the click reopen it
@@ -141,15 +143,42 @@ export function ProfilePanel({
               <div className="profile-row">
                 <span className="profile-row-icon"><Globe size={13} /></span>
                 <span className="profile-row-label">Jurisdiction</span>
-                <span className="profile-row-val mono" title={data?.currentInstitution?.jurisdiction ?? 'Demo'}>
-                  {data?.currentInstitution?.jurisdiction ?? 'Demo'}
+                <span className="profile-row-val mono" title={data?.currentInstitution?.jurisdiction ?? ''}>
+                  {data?.currentInstitution?.jurisdiction ?? '—'}
                 </span>
               </div>
               <div className="profile-row">
                 <span className="profile-row-icon"><Lock size={13} /></span>
-                <span className="profile-row-label">Mode</span>
-                <span className="profile-row-val">{advancedMode ? 'Unlocked' : 'Operate user'}</span>
+                <span className="profile-row-label">Role</span>
+                <span className="profile-row-val">{data?.currentActor?.role ?? '—'}</span>
               </div>
+            </div>
+
+            <div className="profile-section">
+              <div className="profile-subhead">
+                <Medal size={14} />
+                <span>SBTS — soulbound tokens</span>
+              </div>
+              {sbts.length === 0 ? (
+                <p className="profile-note">
+                  No SBTS yet. Verified skills and work are minted here, non-transferable, bound to you.
+                </p>
+              ) : (
+                <div className="profile-rows">
+                  {sbts.map((t) => (
+                    <div key={t.id} className="profile-row">
+                      <span className="profile-row-icon"><Medal size={13} /></span>
+                      <span className="profile-row-label">
+                        {t.title}
+                        <span className="profile-sub">{t.tokenCode} · {t.kind}</span>
+                      </span>
+                      <span className={`profile-row-val mono ${t.status === 'revoked' ? 'struck' : ''}`}>
+                        {t.status === 'revoked' ? 'Revoked' : 'Minted'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -163,16 +192,6 @@ export function ProfilePanel({
                 </span>
                 <span className="profile-row-label">Appearance</span>
                 <span className="profile-row-val">{theme === 'slate' ? 'Instrument' : 'Light'}</span>
-              </button>
-              <button
-                className={`profile-row clickable ${advancedMode ? 'active' : ''}`}
-                onClick={onToggleAdvanced}
-              >
-                <span className="profile-row-icon">
-                  {advancedMode ? <LockOpen size={13} /> : <Lock size={13} />}
-                </span>
-                <span className="profile-row-label">Advanced mode</span>
-                <span className="profile-row-val">{advancedMode ? 'On' : 'Off'}</span>
               </button>
             </div>
           </div>

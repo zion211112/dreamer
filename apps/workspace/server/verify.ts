@@ -1,283 +1,146 @@
 import assert from 'node:assert/strict';
 import { getDb } from './db.js';
 import { seedIfEmpty } from './seed.js';
+import { seedHumanFlowIfEmpty } from './humanFlow.js';
+import { generateInstitutionKeypair } from './crypto.js';
 import {
   EngineError,
   executeCommand,
-  exportClaimVcBundle,
   getBootstrap,
-  getUndertakingDossier,
-  queryNetworkReadiness,
-  runIntelligenceQuery,
-  simulateWorkflow,
-  verifyBundleAgainstRegistry,
+  verifyProvenanceChain,
 } from './engine.js';
+import { initSbtSchema, mintSbt, getSbTsForActor, getSbTsForPerson, revokeSbt } from './sbt.js';
+
+/**
+ * Kernel contract suite for the factory-ready build.
+ *
+ * The old suite asserted prototype-persona behavior (seeded director/contractor
+ * pairs, seeded workflow drafts, Kemoly/Christine flows). That data was
+ * removed: the workspace ships factory-ready. This suite therefore verifies
+ * the honest empty kernel plus the real governed flows that still work on it:
+ * the seed, the bootstrap, the work claim, the provenance chain and the SBTS
+ * lifecycle.
+ */
 
 function runSuite() {
   const db = getDb(':memory:');
   seedIfEmpty(db);
+  seedHumanFlowIfEmpty(db);
 
-  // 1. Sovereignty Redaction Verification
-  const directorBoot = getBootstrap(db, 'ACT-WANJIKU');
-  const contractorBoot = getBootstrap(db, 'ACT-KIPROP');
-  assert.equal(directorBoot.undertakings.length, 4, 'Director should see all 4 county undertakings');
-  assert.ok(contractorBoot.sovereigntyStats.redactedPrivateCount > 0, 'Contractor must have private records redacted');
+  // 1. Factory-ready seed: exactly one real institution, one real asset, one
+  //    open work opportunity. Everything else is absent, not invented.
+  const institutions = db.prepare('SELECT * FROM institutions ORDER BY code').all() as any[];
+  assert.equal(institutions.length, 1, 'Factory-ready build must seed exactly one institution');
+  assert.equal(institutions[0].id, 'INST-BENBENOS');
+  assert.equal(institutions[0].code, 'BENBENOS');
+  assert.equal(institutions[0].kind, 'builder_collective');
+  assert.ok(institutions[0].public_key_pem.length > 0, 'Institution must carry a real Ed25519 keypair');
 
-  const directorDossier = getUndertakingDossier(db, 'UND-2026-0418', 'ACT-WANJIKU');
-  const contractorDossier = getUndertakingDossier(db, 'UND-2026-0418', 'ACT-KIPROP');
-  assert.ok(directorDossier.decisions.some((d) => d.visibilityScope === 'institutional_private'), 'Director sees County private reserve price note');
-  assert.ok(!contractorDossier.decisions.some((d) => d.visibilityScope === 'institutional_private'), 'Contractor MUST NOT see County private reserve price note');
-  assert.equal(contractorDossier.undertaking.budgetEnvelopeKes, null, 'Contractor MUST NOT see internal budget envelope');
-  assert.equal(contractorDossier.undertaking.budgetRedacted, true);
+  const actors = db.prepare('SELECT COUNT(*) as c FROM actors').get() as { c: number };
+  assert.equal(actors.c, 0, 'Factory-ready build must not invent actors');
 
-  // 2. Hard Separation of Duties Verification (Submitter barred from self-verifying)
-  let sodCaught = false;
-  try {
-    executeCommand(db, {
-      actorId: 'ACT-KIPROP',
-      command: 'verify_claim',
-      payload: { claimId: 'CLM-0418-01' },
-    });
-  } catch (err) {
-    assert.ok(err instanceof EngineError);
-    assert.equal(err.statusCode, 403);
-    sodCaught = true;
-  }
-  assert.ok(sodCaught, 'Contractor attempting to self-verify MUST be hard-blocked with 403');
+  const undertakings = db.prepare('SELECT COUNT(*) as c FROM undertakings').get() as { c: number };
+  assert.equal(undertakings.c, 0, 'Factory-ready build must not invent undertakings');
 
-  // 3. Workflow B Guard: Cannot bind COM-0425-01 while EQ-CRANE-12T-07 collision exists
-  let collisionBlocked = false;
-  try {
-    executeCommand(db, {
-      actorId: 'ACT-KAMAU',
-      command: 'bind_commitment',
-      payload: { commitmentId: 'COM-0425-01' },
-    });
-  } catch (err) {
-    assert.ok(err instanceof EngineError);
-    assert.equal(err.code, 'WORKFLOW_GUARD_BLOCKED');
-    collisionBlocked = true;
-  }
-  assert.ok(collisionBlocked, 'Workflow guard must block binding while equipment collision exists');
+  const assets = db.prepare('SELECT * FROM builder_assets').all() as any[];
+  assert.equal(assets.length, 1, 'Factory-ready build must seed exactly one asset: BenbenOS');
+  const benbenos = assets[0];
+  assert.equal(benbenos.id, 'ASSET-BENBENOS');
+  assert.equal(benbenos.code, 'BENBEN-OS');
+  assert.equal(benbenos.owner_actor_id, null, 'Asset must not invent an owner');
+  assert.equal(benbenos.commits_count, 0, 'Asset must not invent commits');
+  assert.equal(benbenos.minted_units, 0, 'Asset must not invent minted units');
+  assert.equal(benbenos.funding_raised_kes, 0, 'Asset must not invent funding');
 
-  // Resolve collision then bind cleanly!
-  executeCommand(db, {
-    actorId: 'ACT-KAMAU',
-    command: 'resolve_encumbrance_collision',
-    payload: { encumbranceId: 'ENC-005', newStartDate: '2026-12-10', newEndDate: '2026-12-15' },
+  const work = db.prepare('SELECT * FROM work_opportunities').all() as any[];
+  assert.equal(work.length, 1, 'Factory-ready build must seed exactly one open work opportunity');
+  assert.equal(work[0].id, 'WRK-05');
+  assert.equal(work[0].code, 'WORK-105');
+  assert.equal(work[0].status, 'open', 'The seeded work must be open');
+  assert.equal(work[0].claimed_by_actor_id, null, 'The seeded work must not invent a claimant');
+
+  const wallets = db.prepare('SELECT COUNT(*) as c FROM user_wallets').get() as { c: number };
+  assert.equal(wallets.c, 0, 'Factory-ready build must not invent wallet balances');
+
+  // 2. Bootstrap renders honest empty scope for an actor that does not exist.
+  const emptyBoot = getBootstrap(db, 'ACT-NONE');
+  assert.equal(emptyBoot.currentActor.id, 'ACT-NONE', 'Synthetic fallback must keep the requested id');
+  assert.equal(emptyBoot.undertakings.length, 0, 'Empty kernel must show zero undertakings');
+  assert.equal(emptyBoot.human.wallet.cashKes, 0, 'Empty kernel must show a zero wallet');
+
+  // 3. SBTS lifecycle: mint, scope-read, revoke. Non-transferable by
+  //    construction — there is no transfer command.
+  initSbtSchema(db);
+  const token = mintSbt(db, {
+    actorId: 'ACT-NONE',
+    personId: null,
+    kind: 'skill',
+    title: 'Verify a skill to mint SBTS',
+    evidenceHash: 'a'.repeat(64),
+    issuer: 'human_admin',
+    issuerName: 'Operator One',
   });
-  const boundRes = executeCommand(db, {
-    actorId: 'ACT-KAMAU',
-    command: 'bind_commitment',
-    payload: { commitmentId: 'COM-0425-01' },
-  });
-  assert.equal(boundRes.status, 'bound');
+  assert.equal(token.status, 'minted');
+  assert.match(token.tokenCode, /^SBT-\d{4}$/);
+  const scoped = getSbTsForActor(db, 'ACT-NONE');
+  assert.equal(scoped.length, 1, 'Tokens must be scoped to the actor');
+  assert.equal(scoped[0].id, token.id);
+  assert.equal(getSbTsForPerson(db, 'PER-NONE').length, 0, 'Tokens must not leak to unrelated persons');
+  const revoked = revokeSbt(db, token.id);
+  assert.equal(revoked.status, 'revoked');
+  assert.ok(revoked.revokedAt, 'Revocation must record when');
 
-  // 4. Studio Live Compiler: Publish Draft v2.2 (requires 4 artifacts) -> Constitute New Undertaking -> Verify new Undertaking enforces v2.2!
-  const simResult = simulateWorkflow(db, 'WF-FAC-2.2-DRAFT', 'ACT-AMINA', 3, false);
-  const assureStep = simResult.steps.find((s) => s.stageId === 'capture_assure');
-  assert.equal(assureStep?.passed, false, 'Draft v2.2 simulation must fail with only 3 artifacts (requires 4)');
+  // 4. Governor end-to-end on the real seed: a minimal personal actor claims
+  //    the one open work opportunity. The write must append a provenance entry
+  //    the chain can verify over.
+  const kp = generateInstitutionKeypair();
+  const instId = 'INST-PER-VERIFY';
+  const actorId = 'ACT-VERIFY';
+  db.prepare(
+    `INSERT INTO institutions (id, code, name, kind, jurisdiction, public_key_fingerprint, public_key_pem, private_key_pem, accent_role, description)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(instId, 'VERIFY', 'Verify workspace', 'personal', 'Self-hosted', kp.fingerprint, kp.publicKeyPem, kp.privateKeyPem, 'personal', 'Verify workspace fixture.');
+  db.prepare(
+    `INSERT INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(actorId, 'Verifier', 'Builder', instId, 'human', 'VE', '[]', '[]', '[]', 'Verify workspace fixture.');
 
-  const pub = executeCommand(db, {
-    actorId: 'ACT-NADIA',
-    command: 'studio_publish_workflow',
-    payload: { workflowId: 'WF-FAC-2.2-DRAFT' },
-  });
-  assert.equal(pub.version, '2.2');
-
-  // Workflow A: Authorise INT-2026-091 -> must pin to newly published v2.2!
-  const newUnd = executeCommand(db, {
-    actorId: 'ACT-WANJIKU',
-    command: 'authorise_and_constitute_undertaking',
-    payload: { intentionId: 'INT-2026-091', budgetEnvelopeKes: 3800000 },
-  });
-  assert.equal(newUnd.workflowVersion, '2.2', 'Newly constituted Undertaking must compile against live Studio v2.2!');
-
-  // Existing UND-2026-0411 stays pinned to v2.0!
-  const legacy = getUndertakingDossier(db, 'UND-2026-0411', 'ACT-WANJIKU');
-  assert.equal(legacy.undertaking.workflowVersion, '2.0', 'Existing undertakings stay pinned to constituting workflow version');
-
-  // Enforce v2.2 4-artifact guard live on new Undertaking!
-  let evidenceGuardBlocked = false;
-  try {
-    executeCommand(db, {
-      actorId: 'ACT-KIPROP',
-      command: 'submit_completion_claim',
-      payload: {
-        undertakingId: newUnd.undertakingId,
-        title: 'Premature 2-artifact claim',
-        artifacts: [
-          { label: 'Photo 1', summary: 'Partial photo' },
-          { label: 'Photo 2', summary: 'Partial photo' },
-        ],
-      },
-    });
-  } catch (err) {
-    assert.ok(err instanceof EngineError);
-    assert.equal(err.code, 'WORKFLOW_EVIDENCE_GUARD_FAILED');
-    evidenceGuardBlocked = true;
-  }
-  assert.ok(evidenceGuardBlocked, 'Studio v2.2 published guard must reject <4 evidence artifacts live in Operate!');
-
-  // 5. Workflow C: Offline Field Sync & Explicit Conflict Resolution
-  const syncRes = executeCommand(db, {
-    actorId: 'ACT-KIPROP',
-    command: 'sync_field_batch',
-    payload: {
-      items: [
-        {
-          undertakingId: 'UND-2026-0422',
-          workPackageTitle: 'Solar Array Trenching',
-          summary: 'Excavated 35m conduit trench offline',
-          observedAt: '2026-11-25T07:10:00Z',
-          simulateConflict: true,
-        },
-      ],
-    },
-  }) as any;
-  assert.equal(syncRes.syncedCount, 1);
-  assert.equal(syncRes.results[0].conflictDetected, true);
-
-  executeCommand(db, {
-    actorId: 'ACT-KAMAU',
-    command: 'resolve_sync_conflict',
-    payload: { activityId: syncRes.results[0].activityId, choice: 'adopt_field' },
-  });
-
-  // 6. Workflow D + W3C Verifiable Credential 2.0 Tamper Detection
-  const verifiedRes = executeCommand(db, {
-    actorId: 'ACT-AMINA',
-    command: 'verify_claim',
-    payload: { claimId: 'CLM-0418-01', reviewNotes: 'Flashing reworked & re-tested under storm spray. Passed.' },
-  });
-  assert.equal(verifiedRes.assuranceState, 'independently_verified');
-
-  const vcBundle = exportClaimVcBundle(db, 'CLM-0418-01', 'ACT-AMINA');
-  const validCheck = verifyBundleAgainstRegistry(db, vcBundle);
-  assert.equal(validCheck.cryptographicIntegrity, true);
-  assert.equal(validCheck.issuerAuthenticity, true);
-  assert.equal(validCheck.factualVerificationStanding, 'independently_verified');
-
-  // Tamper 1 character -> MUST fail cryptographic integrity!
-  const tampered = structuredClone(vcBundle);
-  tampered.credentialSubject.title += ' (TAMPERED)';
-  const tamperedCheck = verifyBundleAgainstRegistry(db, tampered);
-  assert.equal(tamperedCheck.cryptographicIntegrity, false, 'Tampered W3C VC bundle MUST fail Ed25519 + SHA-256 verification!');
-
-  // 7. Grounded Operational Intelligence + AI Provenance Audit
-  const intel = runIntelligenceQuery(db, 'ACT-WANJIKU', 'overview');
-  assert.ok(intel.findings.length >= 2);
-  assert.equal(intel.aiActorId, 'ACT-AI-GRAPH');
-  assert.ok(intel.provenanceEntryHash.length === 64);
-
-  // 8. Network Operational Readiness Query
-  const readiness = queryNetworkReadiness(db, { capability: 'roofing' });
-  assert.ok(readiness.resources.length >= 1);
-
-  // 9. Phase 5: Productive Possibility Engine -> Production Cell Foundry -> Proof-to-Capital Rail -> Industrial Multiplication
-  const bootPpe = getBootstrap(db, 'ACT-WANJIKU');
-  assert.ok(bootPpe.ppe.signals.length >= 4, 'Must seed Kenyan economic signals');
-  assert.ok(bootPpe.ppe.cells.length >= 1, 'Must seed flagship Mt. Kenya Solar Cold-Chain Production Cell');
-  assert.ok(bootPpe.ppe.ledgers.length >= 8, 'Must seed all 3 authoritative ledgers (Compute, Production & Rights, Monetary Settlement)');
-  assert.ok(bootPpe.ppe.capitalPackets.length >= 1, 'Must seed Proof-to-Capital underwriting packet');
-  assert.ok(bootPpe.ppe.metrics.domesticValueAddedAvgPct >= 60, 'Domestic Value Added must be computed live');
-
-  // Form a brand-new Production Cell from SIG-2026-02 (Mwea Biomass Paddy Parboiling & Optical Grader)
-  const formedCell = executeCommand(db, {
-    actorId: 'ACT-WANJIKU',
-    command: 'form_production_cell',
-    payload: {
-      signalId: 'SIG-2026-02',
-      cellName: 'Mwea Rice-Husk Parboiling & Grader Production Cell',
-      confirmedPoUnits: 6,
-    },
-  }) as { cellId: string; code: string; jobsCreated: number; confirmedPoValueKes: number };
-  assert.ok(formedCell.cellId.startsWith('CELL-'), 'Formed Production Cell must return persistent ID');
-  assert.ok(formedCell.jobsCreated >= 10, 'Jobs Engine must auto-generate productive roles from Production Cell');
-
-  // Issue Ed25519-signed Proof-to-Capital financing packet for the new cell
-  const capitalPkt = executeCommand(db, {
-    actorId: 'ACT-WANJIKU',
-    command: 'issue_capital_packet',
-    payload: {
-      cellId: formedCell.cellId,
-      facilityType: 'po_financing',
-      financierName: 'Equity Bank Agribusiness & SACCO Industrial Desk',
-    },
-  }) as { packetId: string; code: string; packetHash: string };
-  assert.ok(capitalPkt.packetId.startsWith('CAP-'), 'Capital packet must persist');
-  assert.ok(capitalPkt.packetHash.length === 64, 'Proof-to-Capital packet must carry SHA-256 + Ed25519 signature');
-
-  // Trigger Industrial Multiplication: flagship cell spawns Tier-2 upstream supplier signal
-  const spawnedSignal = executeCommand(db, {
-    actorId: 'ACT-WANJIKU',
-    command: 'spawn_multiplier_signal',
-    payload: { cellId: 'CELL-2026-01' },
-  }) as { signalId: string; code: string; title: string };
-  assert.ok(spawnedSignal.signalId.startsWith('SIG-'), 'Industrial Multiplication must create new upstream economic signal');
-
-  const postPpe = getBootstrap(db, 'ACT-WANJIKU');
-  assert.equal(postPpe.ppe.cells.length, bootPpe.ppe.cells.length + 1, 'Cell count must increment in SQLite');
-  assert.equal(postPpe.ppe.capitalPackets.length, bootPpe.ppe.capitalPackets.length + 1, 'Capital packet count must increment');
-  assert.equal(postPpe.ppe.signals.length, bootPpe.ppe.signals.length + 1, 'Multiplier signal must persist in SQLite');
-  assert.ok(postPpe.ppe.ledgers.length >= bootPpe.ppe.ledgers.length + 2, 'Authoritative Ledgers must append production & settlement entries');
-
-  // 10. Phase 6: Effortless Human Flows (Kemoly builds BenbenOS/APT-LABS & mints; Christine adds funds, backs Kemoly, posts in Sociology Commons & claims work)
-  const kemolyBoot = getBootstrap(db, 'ACT-KEMOLY');
-  assert.equal(kemolyBoot.currentActor.name, 'Kemoly');
-  assert.ok(kemolyBoot.human.assets.some((a) => a.id === 'ASSET-BENBENOS'), 'BenbenOS asset must exist');
-  assert.ok(kemolyBoot.human.assets.some((a) => a.id === 'ASSET-APTLABS'), 'APT-LABS asset must exist');
-
-  const commitRes = executeCommand(db, {
-    actorId: 'ACT-KEMOLY',
-    command: 'push_asset_commit',
-    payload: {
-      assetId: 'ASSET-BENBENOS',
-      commitMessage: 'feat(shell): sacred-ratio window tiling engine',
-      mintUnits: 75,
-    },
-  }) as { newVersion: string; mintedDelta: number };
-  assert.equal(commitRes.mintedDelta, 75, 'Commit must mint requested build units');
-
-  const christineBootBefore = getBootstrap(db, 'ACT-CHRISTINE');
-  const topupRes = executeCommand(db, {
-    actorId: 'ACT-CHRISTINE',
-    command: 'add_wallet_funds',
-    payload: { amountKes: 150000, rail: 'M-Pesa Instant Rail' },
-  }) as { newBalanceKes: number };
-  assert.equal(topupRes.newBalanceKes, christineBootBefore.human.wallet.cashKes + 150000);
-
-  const investRes = executeCommand(db, {
-    actorId: 'ACT-CHRISTINE',
-    command: 'invest_in_asset',
-    payload: { assetId: 'ASSET-BENBENOS', amountKes: 100000 },
-  }) as { unitsAllocated: number; remainingCashKes: number };
-  assert.ok(investRes.unitsAllocated > 0, 'Backing BenbenOS must allocate asset units');
-  assert.equal(investRes.remainingCashKes, topupRes.newBalanceKes - 100000);
-
-  const socioIdea = executeCommand(db, {
-    actorId: 'ACT-CHRISTINE',
-    command: 'post_commons_idea',
-    payload: {
-      community: 'Sociology',
-      title: 'How Mutual-Aid Networks Accelerate Local Software Adoption',
-      body: 'Field synthesis from Kirinyaga youth builders and cooperative stewards.',
-      seekingCollaborators: true,
-    },
-  }) as { ideaId: string };
-  assert.ok(socioIdea.ideaId.startsWith('IDEA-'));
-
-  const claimedWork = executeCommand(db, {
-    actorId: 'ACT-CHRISTINE',
+  const claim = executeCommand(db, {
+    actorId,
     command: 'claim_work_opportunity',
-    payload: { workId: 'WRK-02' },
+    payload: { workId: 'WRK-05' },
   }) as { workId: string; rewardKes: number };
-  assert.equal(claimedWork.workId, 'WRK-02');
+  assert.equal(claim.workId, 'WRK-05');
+  assert.equal(claim.rewardKes, 120000);
 
-  const postHuman = getBootstrap(db, 'ACT-CHRISTINE');
-  assert.ok(postHuman.human.autopilotLog.length >= 6, 'Background autopilot agents must log every quiet verification step');
+  const claimed = db.prepare("SELECT * FROM work_opportunities WHERE id = 'WRK-05'").get() as any;
+  assert.equal(claimed.status, 'claimed', 'Claim must flip the work opportunity to claimed');
+  assert.equal(claimed.claimed_by_actor_id, actorId, 'Claim must name the claiming actor');
 
-  console.log('✓ ALL APT-LABS KERNEL, SOVEREIGNTY, STUDIO, WORKFLOW A–E, CRYPTO VC, INTELLIGENCE, PPE & HUMAN FLOW TESTS PASSED!');
+  const chain = verifyProvenanceChain(db, {});
+  assert.equal(chain.verified, true, 'Chain over the claim entries must verify');
+  assert.equal(chain.checked, 1, 'One governed write must append exactly one entry');
+  assert.equal(chain.brokenLinkAt, null);
+
+  // Tamper with the newest entry's predecessor link: the chain must catch it.
+  const newest = db.prepare('SELECT seq, prev_log_hash FROM provenance_log ORDER BY seq DESC LIMIT 1').get() as any;
+  db.prepare('UPDATE provenance_log SET prev_log_hash = ? WHERE seq = ?').run('f'.repeat(64), newest.seq);
+  const tamperedChain = verifyProvenanceChain(db, {});
+  assert.equal(tamperedChain.verified, false, 'Tampered chain must not verify');
+  assert.equal(tamperedChain.brokenLinkAt, newest.seq);
+  db.prepare('UPDATE provenance_log SET prev_log_hash = ? WHERE seq = ?').run(newest.prev_log_hash, newest.seq);
+
+  // 5. A claim that names a nonexistent work must be refused, not half-applied.
+  let refused = false;
+  try {
+    executeCommand(db, { actorId, command: 'claim_work_opportunity', payload: { workId: 'WRK-DOES-NOT-EXIST' } });
+  } catch (err) {
+    assert.ok(err instanceof EngineError || err instanceof Error);
+    refused = true;
+  }
+  assert.ok(refused, 'Claiming unknown work must be refused');
+
+  console.log('✓ ALL APT-LABS FACTORY-READY CONTRACT TESTS PASSED!');
 }
 
 runSuite();

@@ -51,6 +51,45 @@ export interface WorkspaceSession {
   csrfToken: string;
 }
 
+export interface PublicFeedPayload {
+  work: Array<{
+    id: string;
+    code: string;
+    title: string;
+    community: string;
+    assetName: string | null;
+    rewardKes: number;
+    commitmentType: string;
+    description: string;
+    status: string;
+    createdAt: string;
+  }>;
+  visions: Array<{
+    id: string;
+    title: string;
+    body: string;
+    community: string;
+    votes: number;
+    seekingCollaborators: number;
+    createdAt: string;
+  }>;
+}
+
+export interface SbTToken {
+  id: string;
+  tokenCode: string;
+  actorId: string;
+  personId: string | null;
+  kind: string;
+  title: string;
+  evidenceHash: string;
+  issuer: string;
+  issuerName: string;
+  mintedAt: string;
+  status: 'minted' | 'revoked';
+  revokedAt: string | null;
+}
+
 interface LoginResult {
   csrfToken: string;
   isOperator: boolean;
@@ -73,18 +112,24 @@ export const api = {
     return result;
   },
 
-  /**
-   * One-click entry to the published demo account. It is still a sign-in: the
-   * server verifies the demo password against the stored hash and grants only
-   * what that account already holds.
-   */
-  async demo(): Promise<LoginResult> {
-    const result = await apiFetch<LoginResult>('/api/auth/demo', {
+  /** Create a real account. No demo account exists — this is the only way in. */
+  async register(name: string, email: string, password: string): Promise<LoginResult> {
+    const result = await apiFetch<LoginResult>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({}),
+      body: JSON.stringify({ name, email, password }),
     });
     csrfToken = result.csrfToken;
     return result;
+  },
+
+  /** Open work — the unlocked page. No session required. */
+  publicFeed() {
+    return apiFetch<PublicFeedPayload>('/api/public/feed');
+  },
+
+  /** Soulbound tokens held by the signed-in person. */
+  sbts() {
+    return apiFetch<{ tokens: SbTToken[]; count: number }>('/api/sbts');
   },
 
   /** Today, derived server-side at the session actor's visibility scope. */

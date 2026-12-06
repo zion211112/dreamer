@@ -1,20 +1,18 @@
 import { expect, type Page, test } from '@playwright/test';
 
+// The workspace has no demo door: entry is a real sign-in. These credentials
+// belong to the operator account the E2E fixture creates in the throwaway
+// database (apps/workspace/server/fixtures/e2e-accounts.ts).
+const E2E_EMAIL = 'operator@e2e.aptlabs.local';
+const E2E_PASSWORD = 'PilotE2E!2026';
+
 async function enterWorkspace(page: Page) {
   await page.goto('/');
-  // A visitor meets the landing first, then the access step, then the door.
-  await page.getByRole('button', { name: 'Start building', exact: true }).click();
-  const demo = page.getByRole('button', { name: 'Enter the demo workspace' });
-  await demo.waitFor();
-  // The access card enters over ~840ms. Clicking mid-animation makes the
-  // actionability check chase a moving box; let the animations settle first.
-  await page.evaluate(async () => {
-    await Promise.race([
-      Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
-      new Promise((resolve) => setTimeout(resolve, 1200)),
-    ]);
-  });
-  await demo.click();
+  // A visitor meets the landing first, then the access step, then the workspace.
+  await page.getByRole('button', { name: 'Enter the workspace', exact: true }).click();
+  await page.locator('#au-email').fill(E2E_EMAIL);
+  await page.locator('#au-password').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.locator('.op-title')).toBeVisible();
 }
 
@@ -228,27 +226,6 @@ test.describe('operator workspace', () => {
     await expect(page.locator('.context-nav')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('.context-nav')).toBeVisible();
-  });
-
-  test('opens field mode at phone width and leaves it from the header', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await enterWorkspace(page);
-    await page.getByLabel('Open offline-first field mode').click();
-    await expect(page.locator('.field-head-title')).toContainText('APT-LABS FIELD SURFACE');
-    // The demo mandate governs workflows, not field capture: the surface says
-    // so and never offers a capture action this session cannot complete.
-    await expect(page.locator('.field-mandate')).toContainText('View only under this mandate');
-    await expect(page.getByRole('button', { name: /Capture, Hash/ })).toHaveCount(0);
-    // The header's actions wrap under the title instead of pushing it into a
-    // one-word column, and the page never scrolls sideways.
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(0);
-    const exit = page.getByRole('button', { name: 'Exit Field Mode' });
-    await expect(exit).toBeInViewport();
-    await exit.click();
-    await expect(page.locator('.op-title')).toHaveText('Today');
   });
 
   test('keeps the publish form inside the phone column', async ({ page }) => {

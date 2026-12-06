@@ -5,20 +5,11 @@
  */
 import type Database from 'better-sqlite3';
 import crypto from 'node:crypto';
+import { generateInstitutionKeypair } from './crypto.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export const SESSION_COOKIE = 'apt_pilot_session';
 
-/**
- * The demo build publishes one account so a reviewer can look at real kernel
- * state without an identity provider. B20 accepts a shared demo password for
- * synthetic records and for nothing else: this account is an ordinary member
- * of the county desk, never an operator, and the sign-in still goes through
- * the same verification path as every other account.
- */
-export const DEMO_EMAIL = 'nadia@demo.aptlabs.local';
-export const DEMO_NAME = 'Nadia Osei';
-export const DEMO_PASSWORD = 'PilotDemo!2026';
 
 export interface WorkspaceIdentity {
   personId: string;
@@ -103,45 +94,6 @@ export function initAuthSchema(db: Database.Database): void {
   `);
 }
 
-/**
- * Fresh databases have no identities at all, so a clone could not sign in. These
- * synthetic accounts are the ones the kernel already knows by actor id; each is
- * an ordinary member of the institution they appear as (Nadia is the seeded
- * platform operator, and B20 lets an operator take a read-only "view as" lens).
- */
-const DEMO_ACCOUNTS: { email: string; name: string; actorId: string; operator?: boolean }[] = [
-  { email: DEMO_EMAIL, name: DEMO_NAME, actorId: 'ACT-NADIA', operator: true },
-  { email: 'wanjiku@demo.aptlabs.local', name: 'Dr. Wanjiku Njoroge', actorId: 'ACT-WANJIKU' },
-  { email: 'kamau@demo.aptlabs.local', name: 'Eng. David Kamau', actorId: 'ACT-KAMAU' },
-  { email: 'amina@demo.aptlabs.local', name: 'Eng. Amina Odhiambo', actorId: 'ACT-AMINA' },
-  { email: 'kiprop@demo.aptlabs.local', name: 'Samuel Kiprop', actorId: 'ACT-KIPROP' },
-  { email: 'muthoni@demo.aptlabs.local', name: 'Grace Muthoni', actorId: 'ACT-MUTHONI' },
-  { email: 'mwangi@demo.aptlabs.local', name: 'Peter Mwangi', actorId: 'ACT-MWANGI' },
-];
-
-export function ensureDemoAccounts(db: Database.Database): void {
-  const count = db.prepare('SELECT COUNT(*) AS c FROM pilot_persons').get() as { c: number };
-  if (count.c > 0) return;
-  const insert = db.prepare(
-    `INSERT INTO pilot_persons
-       (id, email, display_name, password_hash, kernel_actor_id, status, is_operator, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`
-  );
-  for (const account of DEMO_ACCOUNTS) {
-    const now = nowIso();
-    insert.run(
-      newId('PER'),
-      account.email,
-      account.name,
-      hashPassword(DEMO_PASSWORD),
-      account.actorId,
-      account.operator ? 1 : 0,
-      now,
-      now
-    );
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Session helpers
 // ---------------------------------------------------------------------------
@@ -168,9 +120,8 @@ function nowIso(): string {
 
 // ---------------------------------------------------------------------------
 // Passwords — scrypt with a per-password salt and self-describing parameters.
-// Rows seeded by the earlier pilot service already use this exact format, so
-// restoring it lets every published demo account sign in again. A stored hash
-// is always required: an empty hash rejects the login, it never bypasses it.
+// A stored hash is always required: an empty hash rejects the login, it never
+// bypasses it.
 // ---------------------------------------------------------------------------
 
 const SCRYPT_N = 16384;
@@ -494,32 +445,100 @@ export function createAuthRouter(db: Database.Database): express.Router {
     });
   });
 
-  // POST /api/auth/demo — one-click entry to the published demo account.
-  // It is a sign-in, not a bypass: the shared demo password is verified against
-  // the stored scrypt hash exactly as /login would, and no privilege is granted
-  // or invented on the way in.
-  router.post('/demo', (req, res) => {
+  // POST /api/auth/register — create a real account. No demo account exists;
+  // this is the only way into the workspace. Creates a personal institution
+  // and a kernel actor so the person is a real member of the network.
+  router.post('/register', (req, res) => {
+    const name = String(req.body?.name ?? '').trim();
+    const email = String(req.body?.email ?? '').toLowerCase().trim();
+    const password = String(req.body?.password ?? '');
     const userAgent = String(req.headers['user-agent'] ?? '');
-    const row = db.prepare('SELECT * FROM pilot_persons WHERE email = ?').get(DEMO_EMAIL) as any;
-    if (!row || row.status !== 'active' || !verifyPassword(DEMO_PASSWORD, row.password_hash)) {
-      res.status(503).json({
-        error: 'The demo account is not seeded on this build.',
-        code: 'DEMO_UNAVAILABLE',
-      });
+    if (!name || name.length < 2) {
+      res.status(400).json({ error: 'Your name is required.' });
       return;
     }
-    db.prepare('UPDATE pilot_persons SET last_login_at = ? WHERE id = ?').run(nowIso(), row.id);
-    const session = issueSession(db, row.id, userAgent, req.ip ?? '');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      res.status(400).json({ error: 'Enter a valid email address.' });
+      return;
+    }
+    if (password.length < 10) {
+      res.status(400).json({ error: 'Password must be at least 10 characters.' });
+      return;
+    }
+    const existing = db.prepare('SELECT id FROM pilot_persons WHERE email = ?').get(email) as any;
+    if (existing) {
+      res.status(409).json({ error: 'An account with this email already exists. Sign in instead.', code: 'EMAIL_TAKEN' });
+      return;
+    }
+    const throttleKey = `register:${email}:${req.ip ?? 'unknown'}`;
+    const throttle = loginThrottle(db, throttleKey);
+    if (throttle.blocked) {
+      res.status(429).json({ error: 'Too many attempts. Try again shortly.', code: 'THROTTLED' });
+      return;
+    }
+
+    // Personal institution + actor: a person is not an institution, but the
+    // kernel requires a member institution, so each person gets a personal one.
+    const personId = newId('PER');
+    const personEmail = email;
+    const now = nowIso();
+    // The first account to join is the platform operator — the human who
+    // reviews agents and mints SBTS. Everyone after them is a builder.
+    const existingCount = db.prepare('SELECT COUNT(*) AS c FROM pilot_persons').get() as { c: number };
+    const isOperator = existingCount.c === 0 ? 1 : 0;
+    const kp = generateInstitutionKeypair();
+    const instId = `INST-PER-${personId.replace('PER-', '').slice(0, 8)}`;
+    const actorId = `ACT-${personId.replace('PER-', '').slice(0, 8)}`;
+    const code = `PER-${personId.replace('PER-', '').slice(0, 6)}`;
+    const monogram = name.split(/\s+/).map((w) => w[0]).join('').toUpperCase().slice(0, 2);
+
+    db.prepare(
+      `INSERT INTO institutions (id, code, name, kind, jurisdiction, public_key_fingerprint, public_key_pem, private_key_pem, accent_role, description)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      instId,
+      code,
+      `Personal workspace — ${name}`,
+      'personal',
+      'Self-hosted',
+      kp.fingerprint,
+      kp.publicKeyPem,
+      kp.privateKeyPem,
+      'personal',
+      `Personal workspace for ${name}.`
+    );
+    db.prepare(
+      `INSERT INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      actorId,
+      name,
+      'Builder',
+      instId,
+      'human',
+      monogram,
+      JSON.stringify([]),
+      JSON.stringify([]),
+      JSON.stringify([]),
+      `Personal workspace for ${name}.`
+    );
+    db.prepare(
+      `INSERT INTO pilot_persons (id, email, display_name, password_hash, kernel_actor_id, status, is_operator, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`
+    ).run(personId, personEmail, name, hashPassword(password), actorId, isOperator, now, now);
+
+    clearLoginFailures(db, throttleKey);
+    db.prepare('UPDATE pilot_persons SET last_login_at = ? WHERE id = ?').run(nowIso(), personId);
+    const session = issueSession(db, personId, userAgent, req.ip ?? '');
     setSessionCookie(res, session.token, 30 * 24 * 60 * 60, isSecureRequest(req));
-    const person = fetchPerson(db, row.id)!;
+    const person = fetchPerson(db, personId)!;
     res.json({
       person: {
         kernelActorId: person.kernelActorId,
         displayName: person.displayName,
         email: person.email,
-        isOperator: person.isOperator,
       },
-      memberships: fetchMemberships(db, row.id),
+      memberships: fetchMemberships(db, personId),
       csrfToken: session.csrfToken,
     });
   });

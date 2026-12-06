@@ -10,23 +10,14 @@ const DB_PATH = path.join(DATA_DIR, 'aptlabs.db');
 
 /**
  * On Vercel the deployment bundle is read-only; only /tmp is writable, and it is
- * per-instance. The curated demo database ships inside the function and each
- * instance opens its own copy, so writes made during a walkthrough are accepted.
- * State is therefore per-instance and resets on a cold start: this is a demo
- * surface, not durable storage.
+ * per-instance. There is no curated demo database: the workspace starts empty
+ * and real people create their own work.
  */
 const SERVERLESS_DB = process.env.APT_DB_PATH || '/tmp/aptlabs.db';
-const BUNDLED_DB = path.resolve(process.cwd(), 'apps/workspace/data/demo-snapshot.db');
 
 function runtimeDbPath(): string {
   if (process.env.APT_DB_PATH) return process.env.APT_DB_PATH;
   if (!process.env.VERCEL) return DB_PATH;
-  if (!fs.existsSync(SERVERLESS_DB) && fs.existsSync(BUNDLED_DB)) {
-    // Copy then rename: a half-written file must never be opened as the kernel.
-    const staging = `${SERVERLESS_DB}.copying`;
-    fs.copyFileSync(BUNDLED_DB, staging);
-    fs.renameSync(staging, SERVERLESS_DB);
-  }
   return SERVERLESS_DB;
 }
 

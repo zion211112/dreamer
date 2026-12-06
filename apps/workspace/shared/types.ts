@@ -43,11 +43,11 @@ export interface Institution {
   id: string;
   code: string;
   name: string;
-  kind: 'county_department' | 'school' | 'contractor' | 'verifier' | 'treasury' | 'cooperative';
+  kind: 'county_department' | 'school' | 'contractor' | 'verifier' | 'treasury' | 'cooperative' | 'builder_collective' | 'personal' | 'studio' | 'civic_commons';
   jurisdiction: string;
   publicKeyFingerprint: string;
   publicKeyPem: string;
-  accentRole: 'authority' | 'institution' | 'federated' | 'verifier' | 'treasury';
+  accentRole: 'authority' | 'institution' | 'federated' | 'verifier' | 'treasury' | 'personal';
   description: string;
 }
 

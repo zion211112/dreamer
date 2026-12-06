@@ -3,9 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getDb } from './db.js';
 import { seedIfEmpty } from './seed.js';
+import { seedHumanFlowIfEmpty } from './humanFlow.js';
+import { ensureE2eAccounts } from './fixtures/e2e-accounts.js';
+import { seedE2eDataset } from './fixtures/e2e-dataset.js';
 import {
   createAuthRouter,
-  ensureDemoAccounts,
   readCookie,
   resolveSession,
   SESSION_COOKIE,
@@ -13,6 +15,7 @@ import {
   type WorkspaceIdentity,
 } from './auth.js';
 import { getToday } from './today.js';
+import { initSbtSchema, mintSbt, getSbTsForActor, getSbTsForPerson, revokeSbt } from './sbt.js';
 import {
   EngineError,
   executeCommand,
@@ -29,8 +32,17 @@ import {
 } from './engine.js';
 
 const db = getDb();
-seedIfEmpty(db);
-ensureDemoAccounts(db);
+initSbtSchema(db);
+// The browser suite needs a deterministic world to assert against; the shipped
+// workspace starts empty. APT_E2E is set only by playwright.config.ts, and the
+// suite already runs on a throwaway database.
+if (process.env.APT_E2E === '1') {
+  ensureE2eAccounts(db);
+  seedE2eDataset(db);
+} else {
+  seedIfEmpty(db);
+}
+seedHumanFlowIfEmpty(db);
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -41,7 +53,7 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // A request that establishes a session cannot present one, so these three are
 // public by design. Everything else that changes state must carry the caller's
 // per-session CSRF token as well as the session cookie.
-const PUBLIC_WRITES = new Set(['/api/auth/login', '/api/auth/demo', '/api/auth/logout']);
+const PUBLIC_WRITES = new Set(['/api/auth/login', '/api/auth/register', '/api/auth/logout']);
 
 app.use((req, res, next) => {
   if (!MUTATING_METHODS.has(req.method)) return next();
@@ -122,10 +134,11 @@ app.get('/api/bootstrap', (req, res) => {
   try {
     const identity = requireIdentity(req, res);
     if (!identity) return;
-    // Read-only demo lens: an authenticated person may view another actor's
-    // scoped perspective. Writes always use the session identity below.
+    // Read-only view-as lens: only a platform operator may read another actor's
+    // scoped perspective. Everyone else is pinned to their own actor.
     const requested = req.query.actorId ? String(req.query.actorId) : '';
-    res.json(getBootstrap(db, requested || identity.actorId));
+    const viewAs = requested && identity.isOperator ? requested : identity.actorId;
+    res.json(getBootstrap(db, viewAs));
   } catch (err) {
     handleError(res, err);
   }
@@ -185,7 +198,8 @@ app.get('/api/undertakings/:id', (req, res) => {
     const identity = requireIdentity(req, res);
     if (!identity) return;
     const requested = req.query.actorId ? String(req.query.actorId) : '';
-    res.json(getUndertakingDossier(db, req.params.id, requested || identity.actorId));
+    const viewAs = requested && identity.isOperator ? requested : identity.actorId;
+    res.json(getUndertakingDossier(db, req.params.id, viewAs));
   } catch (err) {
     handleError(res, err);
   }
@@ -289,6 +303,103 @@ app.post('/api/intelligence/query', (req, res) => {
     if (!identity) return;
     const { query } = req.body ?? {};
     res.json(runIntelligenceQuery(db, identity.actorId, String(query || 'overview')));
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Public feed — the unlocked page. No session required: open work and visions
+// are free for anyone. Nothing else is readable without a session.
+// ---------------------------------------------------------------------------
+app.get('/api/public/feed', (_req, res) => {
+  try {
+    const opportunities = db
+      .prepare("SELECT * FROM work_opportunities WHERE status = 'open' ORDER BY created_at DESC LIMIT 12")
+      .all() as any[];
+    const ideas = db
+      .prepare('SELECT * FROM commons_ideas ORDER BY created_at DESC LIMIT 12')
+      .all() as any[];
+    res.json({
+      work: opportunities.map((o) => ({
+        id: o.id,
+        code: o.code,
+        title: o.title,
+        community: o.community,
+        assetName: o.asset_name,
+        rewardKes: o.reward_kes,
+        commitmentType: o.commitment_type,
+        description: o.description,
+        status: o.status,
+        createdAt: o.created_at,
+      })),
+      visions: ideas.map((i) => ({
+        id: i.id,
+        title: i.title,
+        body: i.body,
+        community: i.community,
+        votes: i.votes,
+        seekingCollaborators: Boolean(i.seeking_collaborators),
+        createdAt: i.created_at,
+      })),
+    });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// SBTS — soulbound tokens. Non-transferable, person-bound, issuer-vouched.
+// ---------------------------------------------------------------------------
+app.get('/api/sbts', (req, res) => {
+  try {
+    const identity = requireIdentity(req, res);
+    if (!identity) return;
+    const tokens = getSbTsForActor(db, identity.actorId);
+    res.json({ tokens, count: tokens.length });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Mint an SBTS. Only an operator (human admin) may mint one: agents propose,
+// humans decide. The issuer is the operator's session, recorded honestly.
+app.post('/api/sbts/mint', (req, res) => {
+  try {
+    const identity = requireIdentity(req, res);
+    if (!identity) return;
+    if (!identity.isOperator) {
+      throw new EngineError(403, 'AUTHORITY_DENIED', 'Only an operator may mint SBTS. Agents propose; humans decide.');
+    }
+    const { actorId, kind, title, evidenceHash } = req.body ?? {};
+    if (!actorId || !kind || !title) {
+      throw new EngineError(400, 'MISSING_FIELDS', 'actorId, kind and title are required.');
+    }
+    const token = mintSbt(db, {
+      actorId: String(actorId),
+      personId: identity.personId,
+      kind: String(kind) as any,
+      title: String(title),
+      evidenceHash: String(evidenceHash ?? ''),
+      issuer: 'human_admin',
+      issuerName: identity.displayName,
+    });
+    res.json({ ok: true, token });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Revoke an SBTS (operator only). Revocation is how a soulbound token is removed — never transfer.
+app.delete('/api/sbts/:id', (req, res) => {
+  try {
+    const identity = requireIdentity(req, res);
+    if (!identity) return;
+    if (!identity.isOperator) {
+      throw new EngineError(403, 'AUTHORITY_DENIED', 'Only an operator may revoke SBTS.');
+    }
+    const token = revokeSbt(db, req.params.id);
+    res.json({ ok: true, token });
   } catch (err) {
     handleError(res, err);
   }
