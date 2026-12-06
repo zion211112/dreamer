@@ -27,19 +27,21 @@
   --lp-mono: var(--font-mono);
   --lp-ease: var(--ease-out);
 
-  /* The weave, in two voices. The fine weft runs the whole rail at
-     whisper contrast — a texture you notice at arm's length, not a
-     banner. The selvage at the top edge is the one loud thread: true
-     interlace, ink chevrons up meeting ochre chevrons down on a shared
-     baseline. Both are theme-aware: the URIs carry literal pigments, so
-     each theme gets its own dye lot below. */
+  /* The weave, in two registers from two traditions: the Agĩkũyũ
+     diamond weft (ink up, ochre down, one baseline) and the Adinkra
+     Nkonsonkonson chain of linked rings running its baselines. Both
+     dyed soft and dissolved downward through masks — the lattice
+     fades first, the connection holds a beat longer. Theme-aware:
+     the URIs carry literal pigments, so each theme dyes its own cloth. */
   /* Fabric: two rows of the diamond row, dyed soft. Two-tone diamonds —
      ink points up, ochre points down, sharing one baseline — repeat into
      visible chevron cloth. 16px pitch keeps it off moiré at 1.8x displays. */
-  --lp-weave-fine: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='24'%3E%3Cpath d='M0 8 L4 0 L8 8 Z' fill='%23111111' fill-opacity='0.14'/%3E%3Cpath d='M8 8 L12 0 L16 8 Z' fill='%23956400' fill-opacity='0.30'/%3E%3Cpath d='M0 8 L4 16 L8 8 Z' fill='%23956400' fill-opacity='0.30'/%3E%3Cpath d='M8 8 L12 16 L16 8 Z' fill='%23111111' fill-opacity='0.14'/%3E%3Cpath d='M0 16 L4 24 L8 16 Z' fill='%23111111' fill-opacity='0.14'/%3E%3Cpath d='M8 16 L12 24 L16 16 Z' fill='%23956400' fill-opacity='0.30'/%3E%3C/svg%3E");
-  /* Selvage: the same diamond row at full dye — the fabric's first row,
-       spoken at full strength where the rail meets the screen's edge. */
-  --lp-weave-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12'%3E%3Cpath d='M0 6 L4 0 L8 6 Z' fill='%23111111'/%3E%3Cpath d='M0 6 L4 12 L8 6 Z' fill='%23956400'/%3E%3Cpath d='M8 6 L12 0 L16 6 Z' fill='%23956400'/%3E%3Cpath d='M8 6 L12 12 L16 6 Z' fill='%23111111'/%3E%3C/svg%3E");
+  --lp-weave-fine: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='24'%3E%3Cpath d='M0 8 L4 0 L8 8 Z' fill='%23111111' fill-opacity='0.12'/%3E%3Cpath d='M8 8 L12 0 L16 8 Z' fill='%23956400' fill-opacity='0.26'/%3E%3Cpath d='M0 8 L4 16 L8 8 Z' fill='%23956400' fill-opacity='0.26'/%3E%3Cpath d='M8 8 L12 16 L16 8 Z' fill='%23111111' fill-opacity='0.12'/%3E%3Cpath d='M0 16 L4 24 L8 16 Z' fill='%23111111' fill-opacity='0.12'/%3E%3Cpath d='M8 16 L12 24 L16 16 Z' fill='%23956400' fill-opacity='0.26'/%3E%3C/svg%3E");
+  /* Nkonsonkonson — the Adinkra chain of linked rings, the geometry of
+     interconnection. It runs the diamonds' baselines: one row per cloth
+     row, ochre ring and ink ring alternating, so the community lattice
+     carries a bond through it. */
+  --lp-weave-chain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='24'%3E%3Ccircle cx='4' cy='8' r='4.2' fill='none' stroke='%23956400' stroke-opacity='0.42' stroke-width='1'/%3E%3Ccircle cx='12' cy='8' r='4.2' fill='none' stroke='%23111111' stroke-opacity='0.24' stroke-width='1'/%3E%3C/svg%3E");
 
   /* Shared container: the only source of left/right edges on this page. */
   --lp-edge: 40px;
@@ -81,8 +83,8 @@
    theme re-dyes them: pale thread on dark ground, the ochre cooled to
    the slate gold. */
 [data-theme='slate'] .lp {
+  --lp-weave-chain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='24'%3E%3Ccircle cx='4' cy='8' r='4.2' fill='none' stroke='%23d8b876' stroke-opacity='0.45' stroke-width='1'/%3E%3Ccircle cx='12' cy='8' r='4.2' fill='none' stroke='%23f2eee6' stroke-opacity='0.22' stroke-width='1'/%3E%3C/svg%3E");
   --lp-weave-fine: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='24'%3E%3Cpath d='M0 8 L4 0 L8 8 Z' fill='%23f2eee6' fill-opacity='0.12'/%3E%3Cpath d='M8 8 L12 0 L16 8 Z' fill='%23d8b876' fill-opacity='0.28'/%3E%3Cpath d='M0 8 L4 16 L8 8 Z' fill='%23d8b876' fill-opacity='0.28'/%3E%3Cpath d='M8 8 L12 16 L16 8 Z' fill='%23f2eee6' fill-opacity='0.12'/%3E%3Cpath d='M0 16 L4 24 L8 16 Z' fill='%23f2eee6' fill-opacity='0.12'/%3E%3Cpath d='M8 16 L12 24 L16 16 Z' fill='%23d8b876' fill-opacity='0.28'/%3E%3C/svg%3E");
-  --lp-weave-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12'%3E%3Cpath d='M0 6 L4 0 L8 6 Z' fill='%23f2eee6'/%3E%3Cpath d='M0 6 L4 12 L8 6 Z' fill='%23d8b876'/%3E%3Cpath d='M8 6 L12 0 L16 6 Z' fill='%23d8b876'/%3E%3Cpath d='M8 6 L12 12 L16 6 Z' fill='%23f2eee6'/%3E%3C/svg%3E");
 }
 
 /* Column map (content lines):
@@ -133,8 +135,6 @@
   grid-row: 1;
   gap: 0 24px;
   border-bottom: 1px solid var(--lp-line);
-  background-image: var(--lp-weave-fine);
-  background-size: 16px 24px;
   background-color: rgba(247, 246, 243, 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -142,15 +142,24 @@
   position: relative;
 }
 
-/* The selvage — the woven edge the whole rail hangs from. */
+/* The cloth — two traditions, one band, two dissolves. Background
+   layers pair with mask layers in order: the Kikuyu lattice is woven
+   strongest at the edge and fades by mid-rail; the Ubuntu chain holds
+   a beat longer before it too gives way. The structure dissolves; the
+   connection remains. Static by nature. */
 .lp .nav::before {
   content: '';
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 12px;
-  background: var(--lp-weave-edge) repeat-x left top / 16px 12px;
+  bottom: 0;
+  background-image: var(--lp-weave-chain), var(--lp-weave-fine);
+  background-size: 16px 24px, 16px 24px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0px, #000 34px, transparent 60px),
+    linear-gradient(to bottom, #000 0px, #000 18px, transparent 44px);
+  mask-image: linear-gradient(to bottom, #000 0px, #000 34px, transparent 60px),
+    linear-gradient(to bottom, #000 0px, #000 18px, transparent 44px);
   pointer-events: none;
 }
 
