@@ -27,6 +27,15 @@
   --lp-mono: var(--font-mono);
   --lp-ease: var(--ease-out);
 
+  /* The weave, in two voices. The fine weft runs the whole rail at
+     whisper contrast — a texture you notice at arm's length, not a
+     banner. The selvage at the top edge is the one loud thread: true
+     interlace, ink chevrons up meeting ochre chevrons down on a shared
+     baseline. Both are theme-aware: the URIs carry literal pigments, so
+     each theme gets its own dye lot below. */
+  --lp-weave-fine: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath d='M0 10 L5 0 L10 10' fill='none' stroke='%23111111' stroke-opacity='0.07' stroke-width='1.3'/%3E%3Cpath d='M0 0 L5 10 L10 0' fill='none' stroke='%23956400' stroke-opacity='0.15' stroke-width='1'/%3E%3C/svg%3E");
+  --lp-weave-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 4 L3 0 L6 4 Z M6 4 L9 0 L12 4 Z' fill='%23111111'/%3E%3Cpath d='M0 8 L3 4 L6 8 Z M6 8 L9 4 L12 8 Z' fill='%23956400' fill-opacity='0.92'/%3E%3C/svg%3E");
+
   /* Shared container: the only source of left/right edges on this page. */
   --lp-edge: 40px;
 
@@ -61,6 +70,14 @@
 .lp ::selection {
   background: var(--lp-ink);
   color: var(--lp-canvas);
+}
+
+/* Dark dye lot — the weave URIs carry literal pigments, so the obsidian
+   theme re-dyes them: pale thread on dark ground, the ochre cooled to
+   the slate gold. */
+[data-theme='slate'] .lp {
+  --lp-weave-fine: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath d='M0 10 L5 0 L10 10' fill='none' stroke='%23f2eee6' stroke-opacity='0.09' stroke-width='1.3'/%3E%3Cpath d='M0 0 L5 10 L10 0' fill='none' stroke='%23d8b876' stroke-opacity='0.18' stroke-width='1'/%3E%3C/svg%3E");
+  --lp-weave-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 4 L3 0 L6 4 Z M6 4 L9 0 L12 4 Z' fill='%23f2eee6'/%3E%3Cpath d='M0 8 L3 4 L6 8 Z M6 8 L9 4 L12 8 Z' fill='%23d8b876' fill-opacity='0.9'/%3E%3C/svg%3E");
 }
 
 /* Column map (content lines):
@@ -111,26 +128,24 @@
   grid-row: 1;
   gap: 0 24px;
   border-bottom: 1px solid var(--lp-line);
-  background: rgba(247, 246, 243, 0.72);
+  background-image: var(--lp-weave-fine);
+  background-size: 10px 10px;
+  background-color: rgba(247, 246, 243, 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   animation: lp-enter var(--dur-slow) var(--lp-ease) 120ms both;
   position: relative;
 }
 
-/* The woven edge — Agĩkũyũ ciondo geometry (alternating chevron weave in
-   ink, ochre and bone) runs the full width of the rail's top edge. It is
-   the page's one line of heritage: structural, not decorative — the same
-   hairline discipline the rest of the chrome keeps, carrying a pattern
-   instead of a colour. Static by nature; nothing animates it. */
+/* The selvage — the woven edge the whole rail hangs from. */
 .lp .nav::before {
   content: '';
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 7px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='7' viewBox='0 0 16 7'%3E%3Crect width='16' height='7' fill='%23f7f6f3'/%3E%3Cpath d='M0 7 L4 0.5 L8 7 Z' fill='%23111111'/%3E%3Cpath d='M8 7 L12 0.5 L16 7 Z' fill='%23111111'/%3E%3Cpath d='M4 7 L8 0.5 L12 7 Z' fill='%23956400'/%3E%3Cpath d='M0 7 L2 3.2 L4 7 Z' fill='%23956400' opacity='0.55'/%3E%3Cpath d='M12 7 L14 3.2 L16 7 Z' fill='%23956400' opacity='0.55'/%3E%3C/svg%3E") repeat-x left top / 16px 7px;
+  height: 8px;
+  background: var(--lp-weave-edge) repeat-x left top / 12px 8px;
   pointer-events: none;
 }
 
