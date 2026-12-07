@@ -68,30 +68,9 @@ export function EntrySurface({ stage, onStage, onEnter, onUnlocked, notice }: Pr
                 Sign <em>in</em>.
               </>
             ) : (
-              <>
-                Join <em>the factory</em>.
-              </>
+              <>Join <em>the factory</em>.</>
             )}
           </h1>
-          <p className="au-lede">
-            The workspace acts as one named person. The session you open here decides what you can
-            see and what you may sign — open work is free for anyone, your own work is yours.
-          </p>
-
-          <div className="au-flow" aria-label="What you get">
-            <div className="au-flow-item">
-              <span className="au-flow-num">01</span>
-              <span className="au-flow-text">See work posted by BenbenOS and the community</span>
-            </div>
-            <div className="au-flow-item">
-              <span className="au-flow-num">02</span>
-              <span className="au-flow-text">Claim work, post research, raise visions</span>
-            </div>
-            <div className="au-flow-item">
-              <span className="au-flow-num">03</span>
-              <span className="au-flow-text">Verify skills and mint SBTS — non-transferable, bound to you</span>
-            </div>
-          </div>
         </section>
 
         <form className="au-form" onSubmit={submit}>
