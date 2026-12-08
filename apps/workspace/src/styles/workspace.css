@@ -484,6 +484,20 @@ textarea:focus-visible {
   gap: 1.0px;
 }
 
+/* A quiet line of context under a nav group — a count, or the one sentence
+   that tells the reader what this module is and is not. */
+.nav-group-note {
+  margin: 0;
+  padding: 6px 10px 10px;
+  font-size: var(--text-2xs);
+  line-height: 1.55;
+  color: var(--ink-tertiary);
+}
+
+.nav-group-note + .nav-group-note {
+  padding-top: 0;
+}
+
 .nav-divider {
   height: 1px;
   background: var(--border-hairline);

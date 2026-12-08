@@ -9,11 +9,12 @@ import type {
 import { api } from '../api';
 import { CommunitySurface } from './Community';
 import { MyWorkSurface } from './MyWork';
+import { NetworkSurface } from './Network';
 import type { Strata } from './Undertaking';
 import { RecordsSurface, type RecordsLens } from './Records';
 import { TodaySurface } from './Today';
 
-export type OperateModule = 'today' | 'work' | 'community' | 'records';
+export type OperateModule = 'today' | 'work' | 'community' | 'records' | 'network';
 
 /**
  * Owns the reads the four surfaces share. Today and the dossier are fetched at
@@ -24,6 +25,7 @@ export type OperateModule = 'today' | 'work' | 'community' | 'records';
 export function OperateSurface({
   data,
   module,
+  theme,
   onNavigate,
   onRefresh,
   notify,
@@ -33,6 +35,8 @@ export function OperateSurface({
 }: {
   data: BootstrapPayload;
   module: OperateModule;
+  /** The active theme, so the graph canvas can re-skin with the instrument. */
+  theme: 'slate' | 'mineral';
   onNavigate: (module: OperateModule) => void;
   onRefresh: () => Promise<void> | void;
   notify: (message: string, tone?: 'ok' | 'error') => void;
@@ -271,6 +275,28 @@ export function OperateSurface({
         publishing={publishing}
         flash={flash}
         flashTone={flashTone}
+      />
+    );
+  }
+
+  // Network is the relationship and capacity lens. It opens a dossier or the
+  // ledger in place of a new screen: the work it points at already has a home.
+  if (module === 'network') {
+    return (
+      <NetworkSurface
+        data={data}
+        theme={theme}
+        notify={notify}
+        onOpenUndertaking={(undertakingId) => {
+          setFocusStrata(undefined);
+          setDossierOrigin('work');
+          setSelectedId(undertakingId);
+          onNavigate('work');
+        }}
+        onOpenRecords={() => {
+          setRecordsLens('ledger');
+          onNavigate('records');
+        }}
       />
     );
   }

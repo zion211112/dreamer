@@ -10,10 +10,12 @@ import {
   Layers,
   Lock,
   Moon,
+  Network,
   PanelLeft,
   PanelLeftClose,
   Search,
   Sun,
+  Workflow,
   X,
 } from './components/icons';
 import type { BootstrapPayload, VerifiableEvidenceBundle } from '../shared/types';
@@ -25,14 +27,15 @@ import { api, type PublicFeedPayload } from './api';
 import { LandingSurface } from './components/LandingSurface';
 import { OperateSurface } from './operate/OperateSurface';
 import { ConnectSurface, type ConnectTab } from './components/ConnectModule';
+import { StudioSurface } from './components/StudioModule';
 import './operate/operate.css';
 import './styles/connect.css';
 import './styles/unlocked.css';
 import { CommandPalette } from './components/InspectorAndPalette';
 import { ProfilePanel } from './components/ProfilePanel';
 
-type ModuleId = 'operate' | 'connect';
-type OperateModule = 'today' | 'work' | 'community' | 'records';
+type ModuleId = 'operate' | 'connect' | 'studio';
+type OperateModule = 'today' | 'work' | 'community' | 'records' | 'network';
 
 interface ToastItem {
   id: number;
@@ -43,6 +46,7 @@ interface ToastItem {
 const MODULE_META: Record<ModuleId, { title: string; tag: string }> = {
   operate: { title: 'Operate', tag: '' },
   connect: { title: 'Connect', tag: 'INTEGRATE' },
+  studio: { title: 'Studio', tag: 'AUTHOR' },
 };
 
 const OPERATE_LABEL: Record<OperateModule, string> = {
@@ -50,7 +54,11 @@ const OPERATE_LABEL: Record<OperateModule, string> = {
   work: 'My work',
   community: 'Community',
   records: 'Records',
+  network: 'Network',
 };
+
+/** Studio owns its own sub-views, so the crumb names the module alone. */
+const STUDIO_LABEL = 'Studio';
 
 const CONNECT_LABEL: Record<ConnectTab, string> = {
   government: 'Government data',
@@ -60,6 +68,10 @@ const CONNECT_LABEL: Record<ConnectTab, string> = {
 
 function normalizeOperateSlug(slug: string): OperateModule {
   switch (slug) {
+    case 'network':
+    case 'graph':
+    case 'capacity':
+      return 'network';
     case 'commons':
     case 'explore':
     case 'community':
@@ -190,6 +202,12 @@ export function App() {
         return nav(
           'records',
           `Records holds ${ctx.records} captured item${ctx.records === 1 ? '' : 's'} for you. I've opened Records — you can add a new record there.`
+        );
+      }
+      if (/\b(network|graph|capacity|connect|relationship|who knows|supplier|facility|workshop)\b/.test(t)) {
+        return nav(
+          'network',
+          'Network is the relationship and capacity lens. I have opened it on Explore — pick an entity to read its standing, its connections and what you may do next. A capability match there means possibly relevant, nothing stronger.'
         );
       }
       if (/\b(people|team|member|who|partner|community|opportunity|idea)\b/.test(t)) {
@@ -334,7 +352,7 @@ export function App() {
     if (entryStage !== 'workspace' || !hasData) return;
     const apply = () => {
       const match = window.location.hash.match(
-        /^#\/(today|work|community|records)(?:\/([A-Za-z0-9_-]+))?$/
+        /^#\/(today|work|community|records|network)(?:\/([A-Za-z0-9_-]+))?$/
       );
       if (!match) return;
       setModuleId('operate');
@@ -447,8 +465,10 @@ export function App() {
   const breadcrumbSegments: string[] = [MODULE_META[moduleId].title.toUpperCase()];
   if (moduleId === 'operate') {
     breadcrumbSegments.push(OPERATE_LABEL[operateModule]);
-  } else {
+  } else if (moduleId === 'connect') {
     breadcrumbSegments.push(CONNECT_LABEL[connectTab]);
+  } else {
+    breadcrumbSegments.push(STUDIO_LABEL);
   }
 
   return (
@@ -497,6 +517,20 @@ export function App() {
           >
             <Globe size={17} strokeWidth={1.6} />
             <span className="rail-module-label">Connect</span>
+          </button>
+
+          <button
+            aria-current={moduleId === 'studio' ? 'page' : undefined}
+            data-module="studio"
+            className={`rail-module-btn ${moduleId === 'studio' ? 'active' : ''}`}
+            onClick={() => {
+              setModuleId('studio');
+              setNavOpen(true);
+            }}
+            title="Studio — Workflows · Domain packs · Assay"
+          >
+            <Workflow size={17} strokeWidth={1.6} />
+            <span className="rail-module-label">Studio</span>
           </button>
         </nav>
 
@@ -572,6 +606,9 @@ export function App() {
                   <span className="nav-item-left"><Briefcase size={13.5} strokeWidth={1.6} /> My work</span>
                   <span className="nav-count">{data.undertakings.length}</span>
                 </button>
+                <button className={`nav-item ${operateModule === 'network' ? 'active' : ''}`} onClick={() => setOperateModule('network')}>
+                  <span className="nav-item-left"><Network size={13.5} strokeWidth={1.6} /> Network</span>
+                </button>
                 <button className={`nav-item ${operateModule === 'community' ? 'active' : ''}`} onClick={() => setOperateModule('community')}>
                   <span className="nav-item-left"><BookOpen size={13.5} strokeWidth={1.6} /> Community</span>
                   <span className="nav-count">{data.human.opportunities.filter((o) => o.status === 'open').length}</span>
@@ -593,6 +630,19 @@ export function App() {
                 <button className={`nav-item ${connectTab === 'external' ? 'active' : ''}`} onClick={() => setConnectTab('external')}>
                   <span className="nav-item-left"><Globe size={13.5} strokeWidth={1.6} /> External platforms</span>
                 </button>
+              </div>
+            )}
+
+            {moduleId === 'studio' && (
+              <div className="nav-group">
+                <p className="nav-group-note">
+                  {data.workflows.length} workflow definition{data.workflows.length === 1 ? '' : 's'} ·{' '}
+                  {data.studioExtensions.length} domain pack{data.studioExtensions.length === 1 ? '' : 's'}
+                </p>
+                <p className="nav-group-note">
+                  Studio reads the stage machine the engine runs. It does not fork identity, authority or
+                  record history.
+                </p>
               </div>
             )}
           </div>
@@ -637,6 +687,7 @@ export function App() {
               <OperateSurface
                 data={data}
                 module={operateModule}
+                theme={theme}
                 onNavigate={(next) => setOperateModule(next)}
                 onRefresh={async () => {
                   await refreshAll(actorId);
@@ -651,6 +702,10 @@ export function App() {
 
           {moduleId === 'connect' && (
             <ConnectSurface tab={connectTab} onTab={setConnectTab} />
+          )}
+
+          {moduleId === 'studio' && (
+            <StudioSurface data={data} notify={pushToast} />
           )}
         </ErrorBoundary>
 
