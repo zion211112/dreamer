@@ -1,8 +1,10 @@
 import { Fragment } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   BookOpen,
   Briefcase,
+  Cpu,
   Database,
   Globe,
   Layers,
@@ -152,6 +154,78 @@ export function App() {
     },
     [actorId]
   );
+
+  // Agent deck: a working assistant thread that grounds replies in the live session.
+  const [agentDockOpen, setAgentDockOpen] = useState(true);
+  interface AgentMsg {
+    id: number;
+    from: 'user' | 'agent';
+    text: string;
+  }
+  const [agentMessages, setAgentMessages] = useState<AgentMsg[]>([
+    {
+      id: 1,
+      from: 'agent',
+      text: 'Ask about your work, records, or people — or tell me what to do next.',
+    },
+  ]);
+  const [agentDraft, setAgentDraft] = useState('');
+  const agentMsgSeq = useRef(1);
+
+  const replyFromAgent = useCallback(
+    (input: string, ctx: { actor: string; module: string; openWork: number; records: number; openOpps: number }) => {
+      const t = input.toLowerCase();
+      const nav = (m: OperateModule, steer = '') => {
+        setModuleId('operate');
+        setOperateModule(m);
+        return steer;
+      };
+      if (/\b(work|undertak|task|open|queue|desk|today)\b/.test(t)) {
+        return nav(
+          'work',
+          `You have ${ctx.openWork} open item${ctx.openWork === 1 ? '' : 's'} on your desk right now. I've switched to My work — press J/K to step through them, or tell me which one to open.`
+        );
+      }
+      if (/\b(record|note|knowledge|learn|entry|capture)\b/.test(t)) {
+        return nav(
+          'records',
+          `Records holds ${ctx.records} captured item${ctx.records === 1 ? '' : 's'} for you. I've opened Records — you can add a new record there.`
+        );
+      }
+      if (/\b(people|team|member|who|partner|community|opportunity|idea)\b/.test(t)) {
+        return nav(
+          'community',
+          `Community surfaces ${ctx.openOpps} open opportunit${ctx.openOpps === 1 ? 'y' : 'ies'} across your organisations. I've opened it — switch between People, Opportunities and Knowledge with the tabs.`
+        );
+      }
+      if (/\b(what|who|status|where|how)\b/.test(t)) {
+        return `As ${ctx.actor}, you're in ${ctx.module}. ${ctx.openWork} open item${ctx.openWork === 1 ? '' : 's'} on your desk and ${ctx.records} record${ctx.records === 1 ? '' : 's'} in Records. Tell me where to focus and I'll move there.`;
+      }
+      return `Got it. I can steer you across Today, My work, Community and Records, or open a specific item. Say "my open work" to see your desk, "add a record" to capture something, or "who's in the network" for people.`;
+    },
+    []
+  );
+
+  const sendAgentMessage = useCallback(() => {
+    const text = agentDraft.trim();
+    if (!text) return;
+    const seq = () => {
+      agentMsgSeq.current += 1;
+      return agentMsgSeq.current;
+    };
+    const userMsg: AgentMsg = { id: seq(), from: 'user', text };
+    const ctx = {
+      actor: data?.currentActor?.name ?? 'you',
+      module: MODULE_META[moduleId].title,
+      openWork: data?.undertakings?.length ?? 0,
+      records: data?.knowledge?.length ?? 0,
+      openOpps: data?.human?.opportunities?.filter((o) => o.status === 'open').length ?? 0,
+    };
+    const reply = replyFromAgent(text, ctx);
+    const agentMsg: AgentMsg = { id: seq(), from: 'agent', text: reply };
+    setAgentMessages((m) => [...m, userMsg, agentMsg].slice(-24));
+    setAgentDraft('');
+  }, [agentDraft, data, moduleId, replyFromAgent]);
 
   // Resume a signed-in session on load; the workspace is not shown without one.
   useEffect(() => {
@@ -457,6 +531,15 @@ export function App() {
           >
             <span className="profile-mini-avatar-inline mono">{monotonicActorId}</span>
           </button>
+          <button
+            className="rail-icon-btn agent-dock-trigger"
+            onClick={() => setAgentDockOpen((v) => !v)}
+            title={agentDockOpen ? 'Close Agent Deck' : 'Open Agent Deck'}
+            aria-label={agentDockOpen ? 'Close Agent Deck' : 'Open Agent Deck'}
+            aria-expanded={agentDockOpen}
+          >
+            <Cpu size={15} strokeWidth={1.6} />
+          </button>
         </div>
       </nav>
 
@@ -570,6 +653,47 @@ export function App() {
             <ConnectSurface tab={connectTab} onTab={setConnectTab} />
           )}
         </ErrorBoundary>
+
+        {/* BOTTOM LANE — slim agent rail spanning the canvas, persistent across all modules */}
+        {agentDockOpen && (
+          <div className="agent-rail" role="region" aria-label="Assistant">
+            <div className="agent-rail-row">
+              <Cpu size={13} strokeWidth={1.6} className="agent-rail-icon" />
+              <div className="agent-rail-composer">
+                <input
+                  className="agent-rail-input"
+                  aria-label="Message assistant"
+                  placeholder="Ask about work, records, people…"
+                  value={agentDraft}
+                  onChange={(e) => setAgentDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      sendAgentMessage();
+                    }
+                  }}
+                />
+                <button
+                  className="agent-rail-send"
+                  aria-label="Send"
+                  title="Send"
+                  onClick={sendAgentMessage}
+                  disabled={!agentDraft.trim()}
+                >
+                  <ArrowRight size={13} strokeWidth={2} />
+                </button>
+              </div>
+              <button
+                className="agent-rail-close"
+                onClick={() => setAgentDockOpen(false)}
+                aria-label="Close Assistant"
+                title="Close"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          </div>
+        )}
       </main>
 
       {/* COMMAND PALETTE (⌘K) */}
@@ -605,6 +729,7 @@ export function App() {
           onToggleTheme={() => setTheme((t) => (t === 'slate' ? 'mineral' : 'slate'))}
         />
       )}
+
     </div>
   );
 }

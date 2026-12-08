@@ -301,203 +301,117 @@ textarea:focus-visible {
   margin-top: 8px;
 }
 
-/* Assistant shares the navigator pane and stays below its scrollable links. */
-.agent-dock {
-  flex: 0 0 min(38vh, 300px);
-  min-height: 220px;
+/* ─── Agent Rail: slim single-row bottom lane across the canvas pane ─── */
+
+.agent-rail {
+  flex: 0 0 auto;
   width: 100%;
-  background: var(--bg-panel);
-  border-top: 1px solid var(--border-hairline);
+  height: 40px;
+  min-height: 40px;
+  background: #EAF4EC;
+  border-top: 1px solid rgba(0,0,0,0.06);
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
 }
 
-.agent-dock-head {
-  min-height: 42px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--border-hairline);
+.agent-rail-row {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  flex-shrink: 0;
+  width: min(480px, 100%);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 14px;
+  gap: 10px;
+  justify-content: center;
 }
 
-.agent-dock-title {
-  color: var(--ink-primary);
-  font-size: var(--text-sm);
-  font-weight: 550;
-  letter-spacing: -0.01em;
+.agent-rail-icon {
+  flex: 0 0 auto;
+  color: var(--ink-secondary);
 }
 
-.agent-dock-status {
+.agent-rail-composer {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
-  color: var(--ink-secondary);
-  font-size: var(--text-2xs);
-}
-
-.agent-dock-status-dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-radius: 50%;
-  background: var(--ink-tertiary);
-}
-
-.agent-dock-thread {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-}
-
-.agent-dock-notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-tertiary);
-  text-align: center;
-  font-size: var(--text-xs);
-  line-height: 1.4;
-}
-
-.agent-dock-composer {
-  position: relative;
-  padding: 8px 12px 12px;
-  flex-shrink: 0;
-}
-
-.agent-dock-input {
-  display: block;
-  width: 100%;
+  flex: 0 0 auto;
   min-width: 0;
-  min-height: 42px;
-  max-height: 68px;
-  resize: none;
-  padding: 12px 44px 12px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
+}
+
+.agent-rail-input {
+  width: 200px;
+  max-width: 320px;
+  min-width: 80px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(0,0,0,0.08);
+  border-radius: 6px;
   background: var(--bg-surface);
   color: var(--ink-primary);
   font: inherit;
-  font-size: var(--text-sm);
-  line-height: 1.5;
-  transition: border-color var(--transition-fast);
+  font-size: var(--text-xs);
+  line-height: 1;
+  transition: border-color 120ms ease;
 }
 
-.agent-dock-input::placeholder {
+.agent-rail-input::placeholder {
   color: var(--ink-tertiary);
-  opacity: 1;
 }
 
-.agent-dock-input:disabled {
-  cursor: not-allowed;
+.agent-rail-input:focus-visible {
+  outline: none;
+  border-color: var(--gold);
 }
 
-.agent-dock-input:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
-}
-
-.agent-dock-send {
-  position: absolute;
-  right: 17px;
-  bottom: 17px;
-  width: 26px;
-  height: 26px;
-  padding: 0;
+.agent-rail-send {
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: var(--radius-md);
-  background: var(--ink-primary);
-  color: var(--bg-surface);
-  opacity: 0.36;
-  cursor: not-allowed;
+  border-radius: 6px;
+  background: #2D5E3A;
+  color: #FFFFFF;
+  cursor: pointer;
+  opacity: 0.32;
+  transition: opacity 120ms ease;
 }
 
-/* Agent deck: bottom-center overlay (nuanced, not pinned to a corner). */
-.agent-dock-center {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 18px;
-  z-index: 80;
-  width: min(560px, calc(100vw - 220px));
-  min-height: 0;
+.agent-rail-send:not(:disabled) {
+  opacity: 1;
+}
+
+.agent-rail-send:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.agent-rail-close {
   flex: 0 0 auto;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-tertiary);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
 }
 
-.agent-dock-center .agent-dock-head {
-  justify-content: space-between;
-}
-
-.agent-dock-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.agent-dock-title-row .agent-dock-title {
-  font-size: var(--text-sm);
-  font-weight: 550;
-}
-
-.agent-dock-title-row .agent-dock-status {
-  margin-left: 4px;
-}
-
-.agent-dock-status-live {
-  background: var(--accent, var(--gold));
-}
-
-.agent-dock-center .agent-dock-thread {
-  align-items: stretch;
-  justify-content: flex-start;
-  padding: 12px 12px;
-  gap: 8px;
-  max-height: 168px;
-}
-
-.agent-dock-msg {
-  max-width: 86%;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-}
-
-.agent-dock-user {
-  align-self: flex-end;
-  background: var(--ink-primary);
-  color: var(--bg-surface);
-}
-
-.agent-dock-agent {
-  align-self: flex-start;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-hairline);
+.agent-rail-close:hover {
+  background: var(--bg-hover);
   color: var(--ink-primary);
 }
 
-.agent-dock-center .agent-dock-input:disabled {
-  cursor: default;
-}
-
-.agent-dock-center .agent-dock-send:disabled {
-  opacity: 0.36;
+@media (prefers-reduced-motion: reduce) {
+  .agent-rail-send,
+  .agent-rail-close,
+  .agent-rail-input {
+    transition: none;
+  }
 }
 
 /* ---------- Plane 1: Recursive Context Navigator ---------- */
