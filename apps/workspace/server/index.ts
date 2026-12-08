@@ -520,6 +520,19 @@ if (!process.env.VERCEL && !process.env.VITEST) {
     console.log(`APT-LABS Productive Workspace Kernel listening on http://${HOST}:${PORT}`);
   });
 
+  // A port already in use is an environment failure, not a code one. Name the
+  // port and stop, rather than letting a proxy silently point at whoever holds
+  // it — that is how a suite ends up failing at sign-in against the wrong
+  // database.
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`[apt-labs] port ${PORT} is already in use — not starting.`);
+      console.error('[apt-labs] free it, or set PORT (and APT_API_PORT for the Vite proxy).');
+      process.exit(1);
+    }
+    throw err;
+  });
+
   // Graceful shutdown: stop accepting, drain in-flight responses, then close
   // the store. WAL means the database file is always consistent even on a
   // hard kill — this path exists so a rolling restart never drops a response

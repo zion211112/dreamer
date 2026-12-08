@@ -264,7 +264,15 @@ function runSuite() {
   const chain2 = verifyProvenanceChain(db, {});
   assert.equal(chain2.verified, true, 'The chain must verify over personal and shared work');
 
-  console.log('✓ ALL APT-LABS FACTORY-READY CONTRACT TESTS PASSED!');
+  // The old line claimed "FACTORY-READY". A passing SQLite contract suite is
+  // evidence about the kernel's rules, not about a deployment: it says nothing
+  // about authenticated tenant isolation, production identity, or operations.
+  // Name what was proven so nobody reads more into it than is there.
+  console.log('✓ Kernel contract suite passed (prototype SQLite).');
+  console.log('  Proven: the kernel commands, the provenance hash chain, stage gates and');
+  console.log('  separation of duties over seeded records.');
+  console.log('  Not proven: production identity, tenant isolation, or deployment readiness.');
+  console.log('  See AGENTS.md — do not treat this suite as a production gate.');
 }
 
 runSuite();

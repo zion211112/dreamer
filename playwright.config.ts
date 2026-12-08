@@ -1,19 +1,19 @@
-import os from 'node:os';
-import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_WEB_URL } from './tests/e2e-env';
 
 /**
- * One browser against the running workspace. These tests cover the doors and
- * the four task surfaces an operator actually touches: the demo sign-in, Today,
- * My work into a dossier, Community's publish flow, and the Records ledger.
- * They run against a throwaway SQLite file so a local `npm run dev` on the
- * demo database is never the thing under test.
+ * Browser suite for the workspace.
+ *
+ * Coverage, stated honestly: the landing door, the sign-in, and the four task
+ * surfaces an operator touches — Today, My work into a dossier, Community's
+ * publish flow, and the Records ledger. Operate's remaining surfaces, Network
+ * and Studio are NOT covered here yet; that is tracked work, not a claim.
+ *
+ * The suite owns its own ports and its own disposable database, and it refuses
+ * to adopt a server it did not start. A developer's `npm run dev` on 3000/5173
+ * is never the thing under test, and nothing here stops a running process.
  */
-const workspaceUrl = process.env.WORKSPACE_URL ?? 'http://127.0.0.1:5173';
-
-// A per-run database. Reusing one file meant a run inherited the previous run's
-// writes — a suite that passes because of leftover state is not a test.
-const e2eDbPath = process.env.APT_DB_PATH ?? path.join(os.tmpdir(), `apt-workspace-e2e-${process.pid}.db`);
+const workspaceUrl = process.env.WORKSPACE_URL ?? E2E_WEB_URL;
 
 export default defineConfig({
   testDir: './tests',
@@ -30,8 +30,12 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'npm run dev',
-    url: workspaceUrl,
+    // The bootstrap script owns the suite's ports, its disposable database and
+    // its shutdown. It checks the ports are free before anything binds them and
+    // refuses to start if not, so a collision reads as a collision instead of
+    // as fourteen sign-in failures.
+    command: 'node scripts/e2e-dev.ts',
+    url: E2E_WEB_URL,
     // Never adopt a server this config did not start: a reused `npm run dev`
     // would run against the developer's own database without APT_E2E, and the
     // suite would fail for a reason that has nothing to do with the code.
@@ -39,13 +43,5 @@ export default defineConfig({
     // A cold vite start re-optimises dependencies; on a loaded machine that has
     // taken over three minutes. The budget covers the boot, not a hang.
     timeout: 300_000,
-    env: {
-      ...process.env,
-      APT_DB_PATH: e2eDbPath,
-      // Loads the deterministic E2E dataset and its accounts into the throwaway
-      // database. Without it the workspace correctly starts empty and most of
-      // these assertions have nothing to read.
-      APT_E2E: '1',
-    } as Record<string, string>,
   },
 });

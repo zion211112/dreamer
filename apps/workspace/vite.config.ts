@@ -3,6 +3,15 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+// The dev server and the API it proxies to are both configurable, because the
+// browser suite must not share ports with a developer's `npm run dev`. Without
+// this the suite's Vite would proxy /api to whichever kernel already holds
+// 3000 — the developer's database — and every sign-in would fail for a reason
+// that has nothing to do with the code under test.
+const webPort = Number(process.env.APT_WEB_PORT) || 5173;
+const apiPort = Number(process.env.APT_API_PORT) || 3000;
+const apiTarget = process.env.APT_API_URL || `http://127.0.0.1:${apiPort}`;
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Two node_modules trees exist (repo root + this workspace). Without dedupe the
@@ -12,7 +21,10 @@ export default defineConfig({
   },
   server: {
     host: '127.0.0.1',
-    port: 5173,
+    port: webPort,
+    // A taken port must stop the run, not silently become port + 1: the suite
+    // would then test a server nothing is pointing at.
+    strictPort: true,
     allowedHosts: true,
     watch: {
       // Atomic-save editors on Windows stage the new file in a sibling temp
@@ -22,7 +34,7 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:3000',
+        target: apiTarget,
         // Preserve the browser's Host header so the kernel's same-origin and
         // CSRF checks see the origin the user is actually on.
         changeOrigin: false,
