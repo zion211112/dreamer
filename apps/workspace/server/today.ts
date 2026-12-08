@@ -4,6 +4,12 @@ import type { TodayItem, TodayPayload, TodaySeverity } from '../shared/types.js'
 
 const DAY_MS = 86_400_000;
 
+const KES = new Intl.NumberFormat('en-KE', { maximumFractionDigits: 0 });
+
+function formatKes(amount: number): string {
+  return `KES ${KES.format(Math.abs(amount))}`;
+}
+
 function rank(severity: TodaySeverity): number {
   if (severity === 'critical') return 0;
   if (severity === 'attention') return 1;
@@ -72,6 +78,7 @@ export function getToday(
           : canAdjudicate
             ? 'Adjudicate account'
             : 'Open the account',
+        target: { surface: 'work', undertakingId: claim.undertakingId, stratum: 'claims' },
       });
       continue;
     }
@@ -88,6 +95,7 @@ export function getToday(
         undertakingCode: undertaking?.code ?? null,
         entityId: claim.id,
         actionLabel: canVerify ? 'Review evidence' : 'Open the account',
+        target: { surface: 'work', undertakingId: claim.undertakingId, stratum: 'claims' },
       });
     }
   }
@@ -117,6 +125,7 @@ export function getToday(
         undertakingCode: undertaking?.code ?? null,
         entityId: commitment.id,
         actionLabel: canVerify ? 'Resolve obligation' : 'Open the obligation',
+        target: { surface: 'work', undertakingId: commitment.undertakingId, stratum: 'commitments' },
       });
     } else if (days <= 14) {
       items.push({
@@ -132,6 +141,7 @@ export function getToday(
         actionLabel: canVerify || actor.permissions.includes('log_field_activity')
           ? 'Confirm progress'
           : 'Open the commitment',
+        target: { surface: 'work', undertakingId: commitment.undertakingId, stratum: 'commitments' },
       });
     }
   }
@@ -156,6 +166,7 @@ export function getToday(
       actionLabel: actor.permissions.includes('resolve_encumbrance')
         ? 'Resolve collision'
         : 'Open the collision',
+      target: { surface: 'work', undertakingId: encumbrance.undertakingId, stratum: 'commitments' },
     });
   }
 
@@ -176,6 +187,7 @@ export function getToday(
       actionLabel: actor.permissions.includes('resolve_sync_conflict')
         ? 'Reconcile record'
         : 'Open the conflict',
+      target: { surface: 'work', undertakingId: activity.undertakingId, stratum: 'claims' },
     });
   }
 
@@ -196,6 +208,64 @@ export function getToday(
       undertakingCode: null,
       entityId: null,
       actionLabel: actor.permissions.includes('connect_dispatch') ? 'Open outbox' : 'Open records',
+      target: { surface: 'records', lens: 'outbox' },
+    });
+  }
+
+  // ---- Money that has been sent but not confirmed. A pending top-up is the
+  // reader's own money in limbo; it outranks ordinary context because silence
+  // here reads as a lost payment.
+  for (const movement of boot.human.movements) {
+    if (movement.status !== 'pending') continue;
+    items.push({
+      id: `payment:${movement.id}`,
+      kind: 'payment_pending',
+      severity: 'attention',
+      title: `Top-up of ${formatKes(movement.amountKes)} awaiting confirmation`,
+      detail: `${movement.note}. It is held in pending until the ${movement.rail} rail confirms, then it becomes spendable.`,
+      meta: `${movement.id} · ${movement.rail}`,
+      undertakingId: null,
+      undertakingCode: null,
+      entityId: movement.id,
+      actionLabel: 'Open the money ledger',
+      target: { surface: 'records', lens: 'money' },
+    });
+  }
+
+  // ---- Team decisions the reader owes, and their own requests still open.
+  for (const request of boot.human.teamRequests) {
+    if (request.status !== 'pending') continue;
+    const asset = boot.human.assets.find((a) => a.id === request.assetId);
+    items.push({
+      id: `team:${request.id}`,
+      kind: 'team_request',
+      severity: 'attention',
+      title: `${request.actorName} asked to join ${asset?.name ?? request.assetId}`,
+      detail: request.note || `Requested role: ${request.role}.`,
+      meta: `${request.id} · ${request.role}`,
+      undertakingId: null,
+      undertakingCode: null,
+      entityId: request.id,
+      actionLabel: 'Open Community',
+      target: { surface: 'community' },
+    });
+  }
+
+  // ---- Agent work that needs a human decision before anything is written.
+  for (const proposal of boot.human.proposals) {
+    if (proposal.status !== 'awaiting_approval') continue;
+    items.push({
+      id: `proposal:${proposal.id}`,
+      kind: 'proposal',
+      severity: 'attention',
+      title: proposal.title,
+      detail: `${proposal.agentName} drafted this for ${proposal.target}. Nothing is written until you approve it.`,
+      meta: `${proposal.id} · ${proposal.agentKind}`,
+      undertakingId: null,
+      undertakingCode: null,
+      entityId: proposal.id,
+      actionLabel: 'Review the draft',
+      target: { surface: 'community' },
     });
   }
 
@@ -213,6 +283,7 @@ export function getToday(
       undertakingCode: null,
       entityId: null,
       actionLabel: 'Understand scope',
+      target: { surface: 'records', lens: null },
     });
   }
 

@@ -79,10 +79,23 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  font-family: var(--au-serif);
-  font-size: var(--text-md);
-  letter-spacing: 0.03em;
   line-height: 1;
+}
+
+/* Same wordmark plate as the landing: spaced caps, accent on the join. */
+.au .au-brand-word {
+  font-family: var(--au-sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  margin-right: -0.26em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.au .au-brand-dash {
+  color: var(--gold);
 }
 
 .au .au-brand img {
@@ -424,8 +437,10 @@
     grid-template-rows: 62px minmax(0, 1fr) 48px;
   }
 
-  .au .au-brand {
-    font-size: var(--text-md);
+  .au .au-brand-word {
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    margin-right: -0.2em;
   }
 
   .au .au-brand img {
@@ -502,21 +517,22 @@
   justify-self: end;
   height: 36px;
   padding: 0 16px;
-  border: 1px solid var(--au-line);
+  border: 1px solid var(--forest-border);
   border-radius: var(--radius-sm);
   font-family: var(--au-sans);
   font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--au-muted);
-  background: transparent;
+  color: var(--forest);
+  background: var(--forest-bg);
   cursor: pointer;
   white-space: nowrap;
   transition: color var(--dur) var(--au-ease), border-color var(--dur) var(--au-ease), background var(--dur) var(--au-ease);
 }
 
 .au .au-browse:hover {
-  color: var(--au-ink);
-  border-color: var(--au-ink);
+  color: var(--ink-inverse);
+  background: var(--forest-hover);
+  border-color: var(--forest-hover);
 }
 
 /* ---------- tabs: flat underline pair, no box around them ---------- */

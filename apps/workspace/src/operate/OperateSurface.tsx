@@ -106,25 +106,38 @@ export function OperateSurface({
     onFocusConsumed?.();
   }, [focusUndertakingId, onFocusConsumed]);
 
-  function strataFor(item: TodayItem): Strata | undefined {
-    if (item.kind.startsWith('claim_')) return 'claims';
-    if (item.kind.startsWith('commitment_')) return 'commitments';
-    if (item.kind === 'encumbrance_conflict') return 'commitments';
-    if (item.kind === 'scope_notice') return 'authority';
-    return undefined;
-  }
-
+  // The server decides where a row leads, because only the server knows which
+  // lens (or which dossier stratum) can actually explain the item. The client
+  // follows that instruction instead of re-deriving a route from the item kind.
   function openItem(item: TodayItem) {
-    if (item.kind === 'outbox_pending' || item.kind === 'sync_conflict') {
-      setRecordsLens(item.kind === 'outbox_pending' ? 'outbox' : 'ledger');
-      onNavigate('records');
-      return;
-    }
-    if (item.undertakingId) {
-      setFocusStrata(strataFor(item));
-      setDossierOrigin('today');
-      setSelectedId(item.undertakingId);
-      onNavigate('work');
+    const target = item.target;
+    // A stale server (or a cached payload from before routes were explicit)
+    // leaves the row unopenable rather than guessing a destination.
+    if (!target) return;
+    switch (target.surface) {
+      case 'work': {
+        if (!target.undertakingId) return;
+        setFocusStrata(target.stratum ?? undefined);
+        setDossierOrigin('today');
+        setSelectedId(target.undertakingId);
+        onNavigate('work');
+        return;
+      }
+      case 'records': {
+        setRecordsLens(target.lens ?? 'ledger');
+        onNavigate('records');
+        return;
+      }
+      case 'wallet': {
+        setRecordsLens('money');
+        onNavigate('records');
+        return;
+      }
+      case 'community':
+      case 'assets': {
+        onNavigate('community');
+        return;
+      }
     }
   }
 
@@ -140,6 +153,17 @@ export function OperateSurface({
     } finally {
       setDispatchingId(null);
     }
+  }
+
+  async function declareBaseline(
+    undertakingId: string,
+    input: { capability: string; asset: string; need: string }
+  ) {
+    await api.executeCommand('declare_baseline', { undertakingId, ...input });
+    notify('Declared. The undertaking moves to Mobilise.', 'ok');
+    await onRefresh();
+    await loadDossier(undertakingId);
+    await loadToday();
   }
 
   async function publish(payload: Record<string, unknown>) {
@@ -205,6 +229,7 @@ export function OperateSurface({
         }}
         actor={actor}
         initialStrata={focusStrata}
+        onDeclareBaseline={declareBaseline}
       />
     );
   }

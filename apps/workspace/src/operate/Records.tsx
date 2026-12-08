@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BootstrapPayload, ChainVerification, Claim, ProvenanceEntry } from '../../shared/types';
 import { api } from '../api';
-import { Chip, Empty, SearchField, Segmented, Section, Stats, Surface, clockTime, shortDate } from './ui';
+import { Chip, Empty, SearchField, Segmented, Section, Stats, Surface, clockTime, money, shortDate } from './ui';
 
-export type RecordsLens = 'ledger' | 'claims' | 'outbox';
+export type RecordsLens = 'ledger' | 'claims' | 'outbox' | 'money';
 type Lens = RecordsLens;
 
 function matches(entry: ProvenanceEntry, query: string): boolean {
@@ -107,6 +107,13 @@ export function RecordsSurface({
   );
   const outbox = data.outbox.filter((event) =>
     query ? (event.eventType + ' ' + event.aggregateId).toLowerCase().includes(query.toLowerCase()) : true
+  );
+  const movements = data.human.movements.filter((movement) =>
+    query
+      ? (movement.kind + ' ' + movement.note + ' ' + movement.rail + ' ' + movement.id + ' ' + movement.status)
+          .toLowerCase()
+          .includes(query.toLowerCase())
+      : true
   );
   const pending = data.outbox.filter((event) => event.deliveryStatus !== 'delivered').length;
   const settled = data.claims.filter((claim) => claim.assuranceState === 'independently_verified').length;
@@ -223,6 +230,7 @@ export function RecordsSurface({
             { value: 'ledger', label: 'Ledger' },
             { value: 'claims', label: 'Claims' },
             { value: 'outbox', label: 'Outbox' },
+            { value: 'money', label: 'Money' },
           ]}
         />
         <SearchField
@@ -489,6 +497,80 @@ export function RecordsSurface({
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+      ) : null}
+
+      {lens === 'money' ? (
+        <Section title="Money ledger" meta={movements.length + ' movements'}>
+          <Stats
+            items={[
+              { label: 'Spendable', value: money(data.human.wallet.cashKes), hint: 'Settled balance' },
+              {
+                label: 'Pending',
+                value: money(data.human.wallet.pendingKes),
+                hint: 'Sent to a rail, not yet confirmed',
+                tone: data.human.wallet.pendingKes > 0 ? 'attention' : undefined,
+              },
+              { label: 'Invested', value: money(data.human.wallet.investedKes), hint: 'Committed to assets' },
+            ]}
+          />
+          {movements.length === 0 ? (
+            <Empty
+              title="No movements yet."
+              hint="A deposit, an investment and a payout each append a line here. A balance with no lines is not a balance — it is a claim."
+              action={
+                query ? (
+                  <button className="op-btn" type="button" onClick={() => setQuery('')}>
+                    Clear search
+                  </button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="op-ledger-wrap" role="region" aria-label="Money movements, scrollable" tabIndex={0}>
+              <table className="op-ledger op-ledger--outbox">
+                <caption className="sr-only">Wallet movements and their settlement state</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Movement</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Rail</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Reference</th>
+                    <th scope="col">Recorded</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {movements.map((movement) => (
+                    <tr key={movement.id}>
+                      <td>
+                        <span className="op-mono">{movement.kind.replace(/_/g, ' ')}</span>
+                        <span className="op-quiet" style={{ display: 'block' }}>
+                          {movement.note}
+                        </span>
+                      </td>
+                      <td className="op-mono">{money(movement.amountKes)}</td>
+                      <td className="op-quiet">{movement.rail}</td>
+                      <td>
+                        <Chip
+                          label={movement.status}
+                          tone={
+                            movement.status === 'settled'
+                              ? 'verified'
+                              : movement.status === 'failed'
+                                ? 'breach'
+                                : 'contested'
+                          }
+                        />
+                      </td>
+                      <td className="op-quiet">{movement.referenceId ?? '—'}</td>
+                      <td className="op-quiet">{shortDate(movement.createdAt)}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

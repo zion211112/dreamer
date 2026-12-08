@@ -22,6 +22,7 @@ import {
   executePostCommonsIdea,
   executePushAssetCommit,
   executeVoteCommonsIdea,
+  executeSettleWalletMovement,
   getHumanFlowBootstrapState,
   seedHumanFlowIfEmpty,
 } from './humanFlow.js';
@@ -770,6 +771,8 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
       ? 'Independent Verifier · Evidence & Attestation Scoped'
       : currentActor.institutionId === 'INST-KRY-FIN'
       ? 'Treasury Authority · Bilateral Financial + Reconciliation Scoped'
+      : currentInstitution.kind === 'personal'
+      ? 'Personal scope · your own records + the commons'
       : 'Institutional Custodian · Facility-Scoped + Commons';
 
   return {
@@ -1113,6 +1116,21 @@ function computeUndertakingCommands(ctx: {
   );
   const assureStage = workflow?.stages.find((s) => s.id === 'capture_assure');
   const minArtifacts = assureStage?.minEvidenceArtifacts ?? 3;
+
+  // 0. Declare the personal baseline — the first act available to its holder
+  if (undertaking.currentStage === 'declare' && undertaking.accountableActorId === actor.id) {
+    gates.push({
+      command: 'declare_baseline',
+      label: 'Declare your baseline',
+      allowed: true,
+      reasonIfBlocked: null,
+      sodStatus: 'clear',
+      requiredAuthority: 'the person who holds this baseline',
+      consequence:
+        'Writes the capability, the asset and the need onto the record, satisfies the three acceptance criteria, and moves the undertaking to Mobilise.',
+      targetId: undertaking.id,
+    });
+  }
 
   // 1. Bind proposed commitment
   if (proposedCommitment) {
@@ -1914,6 +1932,89 @@ export function executeCommand(
         });
 
         return { commitmentId: code };
+      }
+
+      case 'declare_baseline': {
+        // The first act of a personal sovereignty baseline: the holder names a
+        // capability, an asset and a need. Nobody else may write it, and it only
+        // happens while the undertaking is still at Declare.
+        const undertakingId = String(payload.undertakingId ?? '');
+        const row = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId) as
+          | Record<string, any>
+          | undefined;
+        if (!row) {
+          throw new EngineError(404, 'UNDERTAKING_NOT_FOUND', `Undertaking ${undertakingId} not found.`);
+        }
+        if (row.accountable_actor_id !== actor.id) {
+          throw new EngineError(
+            403,
+            'NOT_YOUR_BASELINE',
+            `Only ${row.accountable_actor_id} holds this baseline; ${actor.name} cannot declare it.`
+          );
+        }
+        if (row.current_stage !== 'declare') {
+          throw new EngineError(
+            409,
+            'ALREADY_DECLARED',
+            `This baseline is already past Declare (it stands at ${row.current_stage}).`
+          );
+        }
+
+        const capability = String(payload.capability ?? '').trim();
+        const asset = String(payload.asset ?? '').trim();
+        const need = String(payload.need ?? '').trim();
+        if (capability.length < 2 || asset.length < 2 || need.length < 2) {
+          throw new EngineError(
+            400,
+            'INCOMPLETE_DECLARATION',
+            'All three answers are required: the capability, the asset, and the need.'
+          );
+        }
+
+        const answers: Record<string, string> = { capability, asset, need };
+        const criteria = (JSON.parse(row.acceptance_criteria_json) as Array<Record<string, any>>).map(
+          (criterion) =>
+            criterion.id in answers
+              ? { ...criterion, satisfied: true, statement: answers[criterion.id] }
+              : criterion
+        );
+
+        db.prepare(
+          `UPDATE undertakings
+           SET current_stage = 'mobilise', acceptance_criteria_json = ?, updated_at = ?
+           WHERE id = ?`
+        ).run(JSON.stringify(criteria), now, undertakingId);
+
+        // The declared capability also becomes part of the person's profile:
+        // the same words the network will read when deciding who to ask.
+        const actorRow = db.prepare('SELECT capabilities_json FROM actors WHERE id = ?').get(actor.id) as
+          | { capabilities_json: string }
+          | undefined;
+        if (actorRow) {
+          const capabilities = JSON.parse(actorRow.capabilities_json) as string[];
+          if (!capabilities.some((entry) => entry.trim().toLowerCase() === capability.toLowerCase())) {
+            capabilities.push(capability);
+            db.prepare('UPDATE actors SET capabilities_json = ? WHERE id = ?').run(
+              JSON.stringify(capabilities),
+              actor.id
+            );
+          }
+        }
+
+        appendProvenance(db, {
+          entityType: 'undertaking',
+          entityId: undertakingId,
+          commandName: command,
+          actor,
+          rationale: `Declared the baseline — capability: ${capability}; asset: ${asset}; need: ${need}.`,
+          payload: { undertakingId, capability, asset, need, from: 'declare', to: 'mobilise' },
+        });
+
+        return {
+          undertakingId,
+          stage: 'mobilise',
+          satisfied: Object.keys(answers).length,
+        };
       }
 
       case 'bind_commitment': {
@@ -2873,14 +2974,32 @@ export function executeCommand(
           actor.id,
           actor.name,
           Number(payload.amountKes ?? 50000),
-          payload.rail ? String(payload.rail) : 'M-Pesa Instant Rail'
+          payload.rail === 'mpesa' ? 'mpesa' : 'sandbox'
         );
         appendProvenance(db, {
           entityType: 'user_wallet',
           entityId: actor.id,
           commandName: command,
           actor,
-          rationale: `${actor.name} added KES ${res.addedKes.toLocaleString()} to workspace wallet`,
+          rationale: `${actor.name} added KES ${res.addedKes.toLocaleString()} to workspace wallet (movement ${res.movementId})`,
+          payload: res,
+        });
+        return res;
+      }
+
+      case 'settle_wallet_movement': {
+        const res = executeSettleWalletMovement(
+          db,
+          actor.id,
+          String(payload.movementId ?? ''),
+          payload.outcome === 'failed' ? 'failed' : 'settled'
+        );
+        appendProvenance(db, {
+          entityType: 'wallet_movement',
+          entityId: res.movementId,
+          commandName: command,
+          actor,
+          rationale: `${actor.name} recorded movement ${res.movementId} as ${res.status}`,
           payload: res,
         });
         return res;
@@ -2925,7 +3044,7 @@ export function executeCommand(
       }
 
       case 'vote_commons_idea': {
-        return executeVoteCommonsIdea(db, String(payload.ideaId ?? ''));
+        return executeVoteCommonsIdea(db, actor.id, String(payload.ideaId ?? ''));
       }
 
       case 'join_asset_collaborator': {

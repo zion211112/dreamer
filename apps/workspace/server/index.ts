@@ -4,6 +4,7 @@ import path from 'node:path';
 import { getDb } from './db.js';
 import { seedIfEmpty } from './seed.js';
 import { seedHumanFlowIfEmpty } from './humanFlow.js';
+import { INTEGRATION_CATALOG, fetchKenyaSdg } from './integrations.js';
 import { ensureE2eAccounts } from './fixtures/e2e-accounts.js';
 import { seedE2eDataset } from './fixtures/e2e-dataset.js';
 import {
@@ -15,6 +16,7 @@ import {
   type WorkspaceIdentity,
 } from './auth.js';
 import { getToday } from './today.js';
+import { getWorkspaceMetrics } from './metrics.js';
 import { initSbtSchema, mintSbt, getSbTsForActor, getSbTsForPerson, revokeSbt } from './sbt.js';
 import {
   EngineError,
@@ -32,6 +34,7 @@ import {
 } from './engine.js';
 
 const db = getDb();
+const BOOTED_AT = Date.now();
 initSbtSchema(db);
 // The browser suite needs a deterministic world to assert against; the shipped
 // workspace starts empty. APT_E2E is set only by playwright.config.ts, and the
@@ -46,6 +49,32 @@ seedHumanFlowIfEmpty(db);
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
+
+// Baseline hardening headers. The API sets no cookies itself beyond the
+// session layer's own flags; these headers bound what a mounted page or a
+// confused response can do. nosniff stops MIME confusion, DENY keeps the
+// kernel out of frames (clickjacking), and the referrer policy stops
+// session-bearing URLs leaking cross-origin.
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
+// One line per request, machine-greppable. Quiet by design: method, path,
+// status, milliseconds. APT_SILENT=1 turns it off for tests.
+app.use((req, res, next) => {
+  if (process.env.APT_SILENT === '1') return next();
+  const started = process.hrtime.bigint();
+  res.on('finish', () => {
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    console.log(`[api] ${req.method} ${req.path} ${res.statusCode} ${ms.toFixed(1)}ms`);
+  });
+  next();
+});
+
 // Behind the Vercel edge the client address arrives in a forwarded header.
 app.set('trust proxy', process.env.VERCEL ? 1 : false);
 
@@ -116,9 +145,72 @@ function handleError(res: express.Response, err: unknown) {
   });
 }
 
-// Health check
+// Health check — deep. A liveness ping is useless if the kernel behind it is
+// a wedged file: the check opens the store it will serve, proves WAL is on,
+// and counts the provenance chain it exists to protect.
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'apt-labs-workspace', timestamp: new Date().toISOString() });
+  let dbState: Record<string, unknown> = { attached: false };
+  try {
+    const wal = db.pragma('journal_mode', { simple: true });
+    const entries = db.prepare('SELECT COUNT(*) AS n FROM provenance_log').get() as { n: number };
+    // PRAGMA quick_check takes no LIMIT clause (SQLite rejects it); one row is
+    // returned on success and the first failing row on corruption.
+    const integrity = (
+      db.prepare('PRAGMA quick_check').get() as { quick_check: string }
+    ).quick_check;
+    dbState = {
+      attached: true,
+      journalMode: wal,
+      integrity,
+      provenanceEntries: entries.n,
+    };
+  } catch (err) {
+    // The kernel reporting its own failure is still a 200 with attached:false —
+    // orchestrators should alert on the body, not guess from a 500. The reason
+    // travels with the report: a health check that only says "no" costs more
+    // to debug than the outage itself.
+    dbState = {
+      attached: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+  res.json({
+    status: 'ok',
+    service: 'apt-labs-workspace',
+    timestamp: new Date().toISOString(),
+    uptimeSeconds: Math.round((Date.now() - BOOTED_AT) / 1000),
+    db: dbState,
+  });
+});
+
+// Kernel metrics — real SQL aggregates over the whole kernel (operator-grade
+// lens; scoped per-actor reads live in bootstrap/today).
+app.get('/api/integrations/catalog', (req, res) => {
+  const identity = requireIdentity(req, res);
+  if (!identity) return;
+  res.json({ sources: INTEGRATION_CATALOG });
+});
+
+// The one connector that is actually wired: UN SDG observations for Kenya.
+// A source that cannot answer reports that state; it never fabricates rows.
+app.get('/api/integrations/sdg/kenya', async (req, res) => {
+  const identity = requireIdentity(req, res);
+  if (!identity) return;
+  try {
+    res.json(await fetchKenyaSdg());
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.get('/api/metrics', (req, res) => {
+  try {
+    const identity = requireIdentity(req, res);
+    if (!identity) return;
+    res.json(getWorkspaceMetrics(db));
+  } catch (err) {
+    handleError(res, err);
+  }
 });
 
 // Session probe used by the entry gate.
@@ -424,7 +516,28 @@ if (!process.env.VERCEL && !process.env.VITEST) {
   const configuredPort = Number(process.env.PORT);
   const PORT = Number.isInteger(configuredPort) && configuredPort > 0 ? configuredPort : 3000;
   const HOST = process.env.HOST || '127.0.0.1';
-  app.listen(PORT, HOST, () => {
+  const server = app.listen(PORT, HOST, () => {
     console.log(`APT-LABS Productive Workspace Kernel listening on http://${HOST}:${PORT}`);
   });
+
+  // Graceful shutdown: stop accepting, drain in-flight responses, then close
+  // the store. WAL means the database file is always consistent even on a
+  // hard kill — this path exists so a rolling restart never drops a response
+  // mid-write and never leaves a checkpoint undone.
+  const shutdown = (signal: string) => {
+    console.log(`[apt-labs] ${signal} received — draining`);
+    server.close(() => {
+      try {
+        db.pragma('wal_checkpoint(TRUNCATE)');
+        db.close();
+      } catch (err) {
+        console.error('[apt-labs] shutdown close failed', err);
+      }
+      process.exit(0);
+    });
+    // Orchestrators do not wait forever.
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }

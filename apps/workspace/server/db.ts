@@ -38,6 +38,13 @@ export function getDb(customPath?: string): Database.Database {
   const db = new Database(target);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  // Durability/performance floor for a single-node kernel: WAL commits no
+  // longer fsync on every transaction (NORMAL is safe against crashes, only
+  // vulnerable to power loss), a busy timeout keeps concurrent readers from
+  // failing spuriously, and a real page cache cuts repeat reads.
+  db.pragma('synchronous = NORMAL');
+  db.pragma('busy_timeout = 5000');
+  db.pragma('cache_size = -16000');
   initSchema(db);
   if (!customPath) {
     dbInstance = db;
@@ -330,6 +337,26 @@ export function initSchema(db: Database.Database): void {
       result_json TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    -- Hot-path indices: every join below is a per-read or per-write path in
+    -- the dossier, Today, metrics and provenance routes. Without them each
+    -- query degrades to a table scan as the kernel grows.
+    CREATE INDEX IF NOT EXISTS undertakings_lifecycle_idx ON undertakings(lifecycle_state);
+    CREATE INDEX IF NOT EXISTS undertakings_workflow_idx ON undertakings(workflow_id);
+    CREATE INDEX IF NOT EXISTS decisions_undertaking_idx ON decisions(undertaking_id);
+    CREATE INDEX IF NOT EXISTS commitments_undertaking_idx ON commitments(undertaking_id);
+    CREATE INDEX IF NOT EXISTS commitments_state_idx ON commitments(obligation_state);
+    CREATE INDEX IF NOT EXISTS activities_undertaking_idx ON activities(undertaking_id);
+    CREATE INDEX IF NOT EXISTS activities_sync_idx ON activities(synced_at) WHERE synced_at IS NULL;
+    CREATE INDEX IF NOT EXISTS claims_undertaking_idx ON claims(undertaking_id);
+    CREATE INDEX IF NOT EXISTS claims_assurance_idx ON claims(assurance_state);
+    CREATE INDEX IF NOT EXISTS value_entries_undertaking_idx ON value_entries(undertaking_id);
+    CREATE INDEX IF NOT EXISTS value_entries_dimension_idx ON value_entries(dimension);
+    CREATE INDEX IF NOT EXISTS knowledge_undertaking_idx ON knowledge_records(undertaking_id);
+    CREATE INDEX IF NOT EXISTS provenance_entity_idx ON provenance_log(entity_type, entity_id);
+    CREATE INDEX IF NOT EXISTS provenance_created_idx ON provenance_log(created_at);
+    CREATE INDEX IF NOT EXISTS encumbrances_resource_idx ON resource_encumbrances(resource_id);
+    CREATE INDEX IF NOT EXISTS intentions_state_idx ON intentions(lifecycle_state);
   `);
   initPpeSchema(db);
   initHumanFlowSchema(db);

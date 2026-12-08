@@ -42,6 +42,7 @@ export function MyWorkSurface({
   onRetryDossier,
   actor,
   initialStrata,
+  onDeclareBaseline,
 }: {
   data: BootstrapPayload;
   selectedId: string | null;
@@ -54,6 +55,10 @@ export function MyWorkSurface({
   onRetryDossier: () => void;
   actor: Actor;
   initialStrata?: Strata;
+  onDeclareBaseline?: (
+    undertakingId: string,
+    input: { capability: string; asset: string; need: string }
+  ) => Promise<void>;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
 
@@ -68,6 +73,11 @@ export function MyWorkSurface({
         onRetry={onRetryDossier}
         actor={actor}
         initialStrata={initialStrata}
+        onDeclare={
+          onDeclareBaseline && selectedId
+            ? (input) => onDeclareBaseline(selectedId, input)
+            : undefined
+        }
       />
     );
   }

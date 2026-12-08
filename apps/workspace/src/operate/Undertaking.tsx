@@ -84,6 +84,93 @@ function ClaimEntry({ claim, actor }: { claim: Claim; actor: Actor }) {
   );
 }
 
+/**
+ * The one form a new baseline actually needs: three answers in the person's own
+ * words. Submitting writes them to the record and moves the undertaking on.
+ */
+function DeclareForm({
+  onSubmit,
+}: {
+  onSubmit: (input: { capability: string; asset: string; need: string }) => Promise<void>;
+}) {
+  const [capability, setCapability] = useState('');
+  const [asset, setAsset] = useState('');
+  const [need, setNeed] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const ready =
+    capability.trim().length > 1 && asset.trim().length > 1 && need.trim().length > 1;
+
+  return (
+    <form
+      className="op-form op-declare"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!ready || busy) return;
+        setBusy(true);
+        setError(null);
+        try {
+          await onSubmit({
+            capability: capability.trim(),
+            asset: asset.trim(),
+            need: need.trim(),
+          });
+          setCapability('');
+          setAsset('');
+          setNeed('');
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'The kernel refused the declaration.');
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="op-form-head">
+        <h2 className="op-section-title">Declare the three answers</h2>
+        <span className="op-section-meta">This records what you have, not a promise to anyone</span>
+      </div>
+      <label className="op-field">
+        <span>Capability</span>
+        <input
+          className="op-input"
+          value={capability}
+          onChange={(event) => setCapability(event.target.value)}
+          placeholder="One thing you can do that someone would pay for"
+          required
+        />
+      </label>
+      <label className="op-field">
+        <span>Asset</span>
+        <input
+          className="op-input"
+          value={asset}
+          onChange={(event) => setAsset(event.target.value)}
+          placeholder="What you practise it on, and where it is"
+          required
+        />
+      </label>
+      <label className="op-field">
+        <span>Need</span>
+        <input
+          className="op-input"
+          value={need}
+          onChange={(event) => setNeed(event.target.value)}
+          placeholder="The one thing you need from the network"
+          required
+        />
+      </label>
+      {error ? <p className="op-form-error">{error}</p> : null}
+      <div className="op-form-actions">
+        <button className="op-btn" data-variant="primary" type="submit" disabled={!ready || busy}>
+          {busy ? 'Declaring…' : 'Declare and move to Mobilise'}
+        </button>
+        <span className="op-section-meta">Marks the three criteria above satisfied</span>
+      </div>
+    </form>
+  );
+}
+
 export function UndertakingDetail({
   dossier,
   loading,
@@ -93,6 +180,7 @@ export function UndertakingDetail({
   onRetry,
   actor,
   initialStrata,
+  onDeclare,
 }: {
   dossier: UndertakingDossier | null;
   loading: boolean;
@@ -102,6 +190,7 @@ export function UndertakingDetail({
   onRetry: () => void;
   actor: Actor;
   initialStrata?: Strata;
+  onDeclare?: (input: { capability: string; asset: string; need: string }) => Promise<void>;
 }) {
   const [strata, setStrata] = useState<Strata>(initialStrata ?? 'commitments');
   const undertaking = dossier?.undertaking ?? null;
@@ -182,10 +271,17 @@ export function UndertakingDetail({
                   <span>
                     {criterion.label}
                     {criterion.standardRef ? <span className="op-meta"> {criterion.standardRef}</span> : null}
+                    {criterion.statement ? (
+                      <span className="op-criteria-statement">{criterion.statement}</span>
+                    ) : null}
                   </span>
                 </li>
               ))}
             </ul>
+          ) : null}
+
+          {onDeclare && undertaking.currentStage === 'declare' && undertaking.accountableActorId === actor.id ? (
+            <DeclareForm onSubmit={onDeclare} />
           ) : null}
 
           <Tabs

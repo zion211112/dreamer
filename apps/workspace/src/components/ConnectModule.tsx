@@ -1,8 +1,37 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Globe, Building2, CheckCircle2, Scale } from './icons';
 import { Section } from '../operate/ui';
 
 export type ConnectTab = 'government' | 'smis' | 'external';
+
+interface CatalogSource {
+  id: string;
+  name: string;
+  publisher: string;
+  url: string;
+  access: 'api' | 'download' | 'sandbox';
+  status: 'connected' | 'unconnected';
+  note: string;
+  licence: string;
+}
+
+interface SdgObservation {
+  indicatorId: string;
+  indicator: string;
+  year: string;
+  value: number;
+  unit: string;
+}
+
+interface SdgPayload {
+  status: 'connected' | 'unreachable';
+  source: string;
+  sourceUrl: string;
+  fetchedAt: string;
+  area: string;
+  observations: SdgObservation[];
+  error: string | null;
+}
 
 /**
  * Connect — the host for integrations.
@@ -59,23 +88,127 @@ export function ConnectSurface({
 }
 
 function GovernmentHost() {
+  const [sources, setSources] = useState<CatalogSource[]>([]);
+  const [sdg, setSdg] = useState<SdgPayload | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    fetch('/api/integrations/catalog')
+      .then((res) => res.json())
+      .then((body) => {
+        if (live) setSources(Array.isArray(body.sources) ? body.sources : []);
+      })
+      .catch(() => {
+        if (live) setFailed(true);
+      });
+    fetch('/api/integrations/sdg/kenya')
+      .then((res) => res.json())
+      .then((body: SdgPayload) => {
+        if (live) setSdg(body);
+      })
+      .catch(() => {
+        // The request itself failed (server down, session gone). Say so — a
+        // connector that never answers must not leave the panel reading forever.
+        if (live) {
+          setSdg({
+            status: 'unreachable',
+            source: 'UN Statistics Division — SDG API',
+            sourceUrl: 'https://unstats.un.org/SDGAPI/v1/sdg/Indicator/List',
+            fetchedAt: new Date().toISOString(),
+            area: 'Kenya (404)',
+            observations: [],
+            error: 'the workspace could not complete the request',
+          });
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const others = sources.filter((source) => source.status !== 'connected');
+
   return (
     <Section title="Government data">
       <div className="connect-host">
         <div className="connect-host-status">
           <CheckCircle2 size={18} strokeWidth={1.6} />
-          <span>No integrations wired yet</span>
+          <span>
+            {sdg === null
+              ? 'Reading the United Nations SDG API…'
+              : sdg.status === 'connected'
+                ? 'United Nations SDG API — connected'
+                : 'United Nations SDG API — configured, not reachable from this host'}
+          </span>
         </div>
+
+        {sdg && sdg.status === 'connected' ? (
+          <>
+            <p className="connect-host-note">
+              {sdg.area} · latest observation per indicator · fetched{' '}
+              {new Date(sdg.fetchedAt).toLocaleString()}. Source: {sdg.source}.
+            </p>
+            <table className="connect-data">
+              <thead>
+                <tr>
+                  <th>Indicator</th>
+                  <th>Year</th>
+                  <th>Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sdg.observations.map((row) => (
+                  <tr key={row.indicatorId}>
+                    <td>
+                      <span className="connect-data-id">{row.indicatorId}</span> {row.indicator}
+                    </td>
+                    <td>{row.year}</td>
+                    <td>
+                      {row.value.toLocaleString()}
+                      {row.unit ? ` ${row.unit}` : ''}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        ) : null}
+
+        {sdg && sdg.status !== 'connected' ? (
+          <p className="connect-host-note">
+            The connector is wired and calls {sdg.sourceUrl}. This host could not
+            complete the call — {sdg.error ?? 'no response'}. Nothing is shown in
+            its place: an integration that cannot answer reports that, it does not
+            invent numbers.
+          </p>
+        ) : null}
+
         <p className="connect-host-note">
-          The factory is ready to source records from free national platforms — county offices,
-          public registers, health and education data. Each integration is a small connector that
-          reads public data and returns it to the workspace. Nothing here is fake: an integration
-          that is not wired shows this state, not invented data.
+          The rest are listed, not wired. Each line is a real free source, how it is
+          reached, and what its licence allows — so the next connector is a day of
+          work rather than a research project.
         </p>
-        <ul className="connect-host-list">
-          <li><strong>Needs</strong> — a district principal posts a need into the workspace.</li>
-          <li><strong>Records</strong> — national registers and public data, sourced free.</li>
-          <li><strong>Sync</strong> — records flow into the workspace, with provenance.</li>
+
+        {failed ? (
+          <p className="connect-host-note">The catalogue could not be read from the workspace.</p>
+        ) : null}
+
+        <ul className="connect-host-list connect-sources">
+          {others.map((source) => (
+            <li key={source.id}>
+              <strong>{source.name}</strong>
+              <span className="connect-source-meta">
+                {source.publisher} · {source.access === 'download' ? 'download only' : source.access}
+                {source.status === 'unconnected' ? ' · not connected' : ''}
+              </span>
+              <span className="connect-source-note">{source.note}</span>
+              <span className="connect-source-note">Licence: {source.licence}</span>
+              <a className="connect-source-link" href={source.url} target="_blank" rel="noreferrer">
+                {source.url}
+              </a>
+            </li>
+          ))}
         </ul>
       </div>
     </Section>

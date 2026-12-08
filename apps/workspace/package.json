@@ -9,7 +9,8 @@
     "build": "vite build",
     "start": "tsx server/index.ts",
     "test": "vitest run",
-    "test:server": "tsx server/verify.ts"
+    "test:server": "tsx server/verify.ts",
+    "backup": "tsx server/backup-cli.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

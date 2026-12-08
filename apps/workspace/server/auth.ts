@@ -6,6 +6,7 @@
 import type Database from 'better-sqlite3';
 import crypto from 'node:crypto';
 import { generateInstitutionKeypair } from './crypto.js';
+import { ensurePersonalBaseline } from './seed.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export const SESSION_COOKIE = 'apt_pilot_session';
@@ -507,6 +508,9 @@ export function createAuthRouter(db: Database.Database): express.Router {
       'personal',
       `Personal workspace for ${name}.`
     );
+    // A builder arrives with the authorities their own baseline needs: the
+    // right to publish what they learn, and to record the work they do. Every
+    // other authority is granted by another party, per action.
     db.prepare(
       `INSERT INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -519,9 +523,12 @@ export function createAuthRouter(db: Database.Database): express.Router {
       monogram,
       JSON.stringify([]),
       JSON.stringify([]),
-      JSON.stringify([]),
+      JSON.stringify(['publish_knowledge', 'log_field_activity']),
       `Personal workspace for ${name}.`
     );
+    // The one undertaking every person starts with, held by them and anchored
+    // by the collective.
+    ensurePersonalBaseline(db, actorId, name, instId);
     db.prepare(
       `INSERT INTO pilot_persons (id, email, display_name, password_hash, kernel_actor_id, status, is_operator, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`

@@ -120,6 +120,8 @@ export interface AcceptanceCriterion {
   label: string;
   standardRef: string;
   satisfied: boolean;
+  /** The person's own words, once they have answered this criterion. */
+  statement?: string | null;
 }
 
 export interface Undertaking {
@@ -719,12 +721,56 @@ export interface PPEBootstrapState {
    Effortless 1-click surface backed by quiet autonomous background agents
    ========================================================================== */
 
+/* A movement is one line of the money ledger. Nothing here is a balance: a
+   balance is the sum of the movements, and every line says who caused it. */
+export type WalletMovementKind =
+  | 'deposit'
+  | 'investment'
+  | 'withdrawal'
+  | 'payout'
+  | 'refund'
+  | 'contribution';
+
+/** sandbox credits at once. mpesa waits for the payment provider's confirmation. */
+export type PaymentRail = 'sandbox' | 'mpesa';
+
+export type MovementStatus = 'pending' | 'settled' | 'failed' | 'reversed';
+
+export interface WalletMovement {
+  id: string;
+  actorId: string;
+  kind: WalletMovementKind;
+  /** Money into (+) or out of (-) this wallet, in KES. */
+  amountKes: number;
+  rail: PaymentRail;
+  status: MovementStatus;
+  referenceType: 'wallet' | 'asset' | 'work' | 'project' | null;
+  referenceId: string | null;
+  note: string;
+  /** The payment provider's transaction code once it confirms; null before. */
+  providerRef: string | null;
+  createdAt: string;
+  settledAt: string | null;
+}
+
 export interface UserWallet {
   actorId: string;
+  /** Settled money the person can spend or withdraw. */
   cashKes: number;
+  /** Money sent to a payment rail and not yet confirmed. */
+  pendingKes: number;
   mintedUnits: number;
   investedKes: number;
   updatedAt: string;
+}
+
+export type AssetCategory = 'software' | 'platform' | 'industrial' | 'research' | 'service' | 'event' | 'community';
+
+export interface AssetCollaborator {
+  actorId: string;
+  name: string;
+  role: string;
+  joinedAt: string;
 }
 
 export interface BuilderAsset {
@@ -732,8 +778,8 @@ export interface BuilderAsset {
   code: string;
   name: string;
   tagline: string;
-  category: 'software' | 'platform' | 'industrial' | 'research';
-  ownerActorId: string;
+  category: AssetCategory;
+  ownerActorId: string | null;
   ownerName: string;
   version: string;
   progressPct: number;
@@ -742,13 +788,43 @@ export interface BuilderAsset {
   unitPriceKes: number;
   fundingGoalKes: number;
   fundingRaisedKes: number;
+  /** Roles the owner is recruiting for. */
   openRoles: string[];
-  collaborators: Array<{ actorId: string; name: string; role: string }>;
+  collaborators: AssetCollaborator[];
   latestCommitMsg: string;
   latestCommitHash: string;
   linkedCellId: string | null;
   status: 'building' | 'funding' | 'live';
   updatedAt: string;
+}
+
+/** A progress entry written against an asset. */
+export interface AssetUpdate {
+  id: string;
+  assetId: string;
+  actorId: string;
+  authorName: string;
+  message: string;
+  /** How far the work stood after this update, 0-100. */
+  progressAfter: number;
+  version: string;
+  hash: string;
+  createdAt: string;
+}
+
+export type TeamRequestStatus = 'pending' | 'approved' | 'declined';
+
+/** Someone asking to join an asset's team. */
+export interface TeamRequest {
+  id: string;
+  assetId: string;
+  actorId: string;
+  actorName: string;
+  role: string;
+  note: string;
+  status: TeamRequestStatus;
+  decidedBy: string | null;
+  createdAt: string;
 }
 
 export interface AssetInvestment {
@@ -768,13 +844,65 @@ export interface CommonsIdea {
   authorActorId: string;
   authorName: string;
   authorRole: string;
-  community: 'Builders' | 'Sociology' | 'Industrial' | 'Open Ideas';
+  community: IdeaCommunity;
   title: string;
   body: string;
   seekingCollaborators: boolean;
   votes: number;
+  /** True when the signed-in person has already backed this idea. */
+  votedByYou: boolean;
   linkedAssetId: string | null;
   createdAt: string;
+}
+
+export type IdeaCommunity = 'Builders' | 'Sociology' | 'Industrial' | 'Open Ideas';
+
+/** A group of people pooling work, money or both around one purpose. */
+export type CollectiveKind = 'chama' | 'crew' | 'research' | 'cooperative' | 'club' | 'studio';
+
+export interface Collective {
+  id: string;
+  code: string;
+  name: string;
+  purpose: string;
+  kind: CollectiveKind;
+  memberCount: number;
+  fundKes: number;
+  monthlyKes: number | null;
+  region: string;
+  openToJoin: boolean;
+  createdByActorId: string;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface CollectiveMember {
+  collectiveId: string;
+  actorId: string;
+  actorName: string;
+  role: 'chair' | 'treasurer' | 'member';
+  joinedAt: string;
+}
+
+/** Where an approved agent proposal lands. */
+export type ProposalTarget = 'community' | 'work' | 'knowledge';
+
+export interface AgentProposal {
+  id: string;
+  agentName: string;
+  /** Which agent wrote it, so the surface can name its craft. */
+  agentKind: string;
+  title: string;
+  body: string;
+  target: ProposalTarget;
+  /** The record the approval would write. */
+  draft: Record<string, unknown>;
+  status: 'awaiting_approval' | 'approved' | 'rejected';
+  requestedForActorId: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  outcomeNote: string | null;
 }
 
 export interface WorkOpportunity {
@@ -813,6 +941,12 @@ export interface HumanFlowBootstrapState {
   investments: AssetInvestment[];
   ideas: CommonsIdea[];
   opportunities: WorkOpportunity[];
+  movements: WalletMovement[];
+  assetUpdates: AssetUpdate[];
+  teamRequests: TeamRequest[];
+  proposals: AgentProposal[];
+  collectives: Collective[];
+  collectiveMembers: CollectiveMember[];
   autopilotLog: AgentAutopilotRun[];
 }
 
@@ -832,7 +966,16 @@ export type TodayKind =
   | 'encumbrance_conflict'
   | 'sync_conflict'
   | 'outbox_pending'
-  | 'scope_notice';
+  | 'scope_notice'
+  | 'payment_pending'
+  | 'team_request'
+  | 'proposal';
+
+/** Where a Today row sends the reader, so the client never guesses a route. */
+export type TodayTarget =
+  | { surface: 'work'; undertakingId: string | null; stratum: 'claims' | 'commitments' | 'authority' | null }
+  | { surface: 'records'; lens: 'ledger' | 'claims' | 'outbox' | 'money' | null }
+  | { surface: 'wallet' | 'assets' | 'community' };
 
 export interface TodayItem {
   id: string;
@@ -845,6 +988,8 @@ export interface TodayItem {
   undertakingCode: string | null;
   entityId: string | null;
   actionLabel: string;
+  /** The server decides where the row leads; the client only follows. */
+  target: TodayTarget;
 }
 
 export interface TodayPayload {

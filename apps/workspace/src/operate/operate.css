@@ -936,6 +936,24 @@
 
 .op-criteria li[data-met='true'] .op-criteria-mark { color: var(--ep-verified); }
 
+/* The person's own words, once they have answered a criterion. */
+.op-criteria-statement {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+.op-declare { margin-top: 24px; }
+
+.op-form-error {
+  margin: 10px 0 0;
+  font-size: var(--text-sm);
+  color: var(--ep-breach);
+}
+
 .op-terms {
   margin: 8px 0 0;
   padding-left: 16px;

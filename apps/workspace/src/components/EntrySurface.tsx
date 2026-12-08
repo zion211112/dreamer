@@ -52,10 +52,12 @@ export function EntrySurface({ stage, onStage, onEnter, onUnlocked, notice }: Pr
       <header className="au-bar">
         <button className="au-brand" type="button" onClick={() => onStage('landing')}>
           <AptLabsMark size={23} />
-          APT—LABS
+          <span className="au-brand-word">
+            APT<span className="au-brand-dash">—</span>LABS
+          </span>
         </button>
         <button className="au-browse" type="button" onClick={onUnlocked}>
-          Browse open work
+          Benben 1.0
         </button>
       </header>
 
@@ -166,11 +168,6 @@ export function EntrySurface({ stage, onStage, onEnter, onUnlocked, notice }: Pr
           <button className="au-submit" type="submit" disabled={busy}>
             {busy ? (mode === 'signin' ? 'Signing in…' : 'Creating account…') : mode === 'signin' ? 'Sign in' : 'Create account'}
           </button>
-
-          <p className="au-note">
-            Sign-in is required for work you own. Open work — the community feed, open needs and
-            visions — is free for anyone.
-          </p>
         </form>
       </main>
 

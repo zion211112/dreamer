@@ -156,3 +156,71 @@
   .connect-tabs { width: 100%; overflow-x: auto; }
   .connect-tab { flex: 1; justify-content: center; white-space: nowrap; }
 }
+
+.connect-data {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0 6px;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.connect-data th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  padding: 0 12px 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-weight: 500;
+}
+
+.connect-data td {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--ink-secondary);
+  vertical-align: top;
+}
+
+.connect-data-id {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-primary);
+  margin-right: 6px;
+}
+
+.connect-sources li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+  padding-bottom: 14px;
+}
+
+.connect-source-meta,
+.connect-source-note {
+  display: block;
+  width: 100%;
+  font-size: var(--text-sm);
+  color: var(--ink-tertiary);
+}
+
+.connect-source-link {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.connect-source-link:hover { color: var(--ink-primary); }
+
+/* A host panel is a full-row item: the twelve-column surface must not shrink
+   an integration list into column one. */
+.connect-surface > section,
+.connect-surface > .connect-host {
+  grid-column: 1 / -1;
+  min-width: 0;
+}

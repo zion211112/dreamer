@@ -25,12 +25,14 @@ export function LandingSurface({
       <header className="nav">
         <button className="mark" type="button" aria-label="APT-LABS — start building">
           <AptLabsMark size={24} />
-          <span className="mark-word">APT—LABS</span>
+          <span className="mark-word">
+            APT<span className="mark-dash">—</span>LABS
+          </span>
         </button>
 
         <div className="nav-actions">
           <button className="enter-ghost" type="button" onClick={onUnlocked}>
-            Browse open work
+            Benben 1.0
           </button>
           <button className="enter" type="button" onClick={onEnter}>
             Sign in
@@ -63,11 +65,9 @@ export function LandingSurface({
               </svg>
             </button>
             <button className="pill pill-ghost" type="button" onClick={onUnlocked}>
-              Browse open work
+              Benben 1.0
             </button>
           </div>
-
-          <p className="hero-note">Sign-in is required for work you own.</p>
         </div>
 
         <div className="artifact" aria-label="A live view of the workspace">
@@ -100,7 +100,7 @@ export function LandingSurface({
                   beat — inspection is deliberate, not incidental. */}
               <div className="artifact-card">
                 <span className="artifact-card-tag">Open work</span>
-                <span className="artifact-card-title">BenbenOS Learning Shell — scheduling core</span>
+                <span className="artifact-card-title">BenbenOS 1.0 — the network, measured</span>
                 <span className="artifact-card-meta">
                   BenbenOS · <span data-cloak="value">KES 120,000</span>
                 </span>
@@ -117,9 +117,6 @@ export function LandingSurface({
                 <span className="artifact-card-title">Verify a skill to mint SBTS</span>
                 <span className="artifact-card-meta">Non-transferable · bound to you</span>
               </div>
-              <p className="artifact-veil-note" aria-hidden="true">
-                sealed until you hold the keys
-              </p>
             </div>
           </div>
         </div>
@@ -130,7 +127,7 @@ export function LandingSurface({
           <span className="floor-dot" aria-hidden="true" />
           Kenya
         </span>
-        <span className="floor-meta">Open work is public · work you own is yours</span>
+        <span className="floor-meta">Operated by BenbenOS</span>
       </footer>
     </div>
   );
