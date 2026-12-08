@@ -15,6 +15,7 @@ import {
   tokensMatch,
   type WorkspaceIdentity,
 } from './auth.js';
+import { IdentityError, bearerToken, createSupabaseIdentityGate } from './identity.js';
 import { getToday } from './today.js';
 import { getWorkspaceMetrics } from './metrics.js';
 import { initSbtSchema, mintSbt, getSbTsForActor, getSbTsForPerson, revokeSbt } from './sbt.js';
@@ -78,6 +79,48 @@ app.use((req, res, next) => {
 // Behind the Vercel edge the client address arrives in a forwarded header.
 app.set('trust proxy', process.env.VERCEL ? 1 : false);
 
+// Supabase identity (B22). A bearer token is verified here, once, and resolved
+// to a person, actor and active membership in the same transaction that serves
+// the request. When a bearer is presented it is the credential under test: a
+// failure answers 401/403 rather than falling back to a cookie, because a
+// silent fallback would hide a broken integration behind a working one.
+const supabaseGate = createSupabaseIdentityGate(process.env);
+
+app.use(async (req, res, next) => {
+  const token = bearerToken(req.headers.authorization);
+  if (!token) return next();
+  if (!supabaseGate) {
+    res.status(401).json({
+      error: 'This deployment accepts no bearer tokens. Sign in at the door.',
+      code: 'UNAUTHENTICATED',
+    });
+    return;
+  }
+  try {
+    const resolved = await supabaseGate.resolve(token);
+    res.locals.identity = {
+      personId: resolved.personId,
+      displayName: resolved.displayName,
+      email: resolved.email,
+      actorId: resolved.actorId,
+      isOperator: resolved.isOperator,
+      // Bearer requests carry no ambient credential, so there is nothing for a
+      // CSRF token to defend. The value stays empty rather than fake.
+      csrfToken: '',
+    } satisfies WorkspaceIdentity;
+    res.locals.memberships = resolved.memberships;
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  } catch (err) {
+    if (err instanceof IdentityError) {
+      res.status(err.statusCode).json({ error: err.message, code: err.code });
+      return;
+    }
+    console.error('[apt-labs] identity resolution failed', err);
+    res.status(503).json({ error: 'Identity could not be resolved.', code: 'IDENTITY_UNAVAILABLE' });
+  }
+});
+
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // A request that establishes a session cannot present one, so these three are
 // public by design. Everything else that changes state must carry the caller's
@@ -87,6 +130,9 @@ const PUBLIC_WRITES = new Set(['/api/auth/login', '/api/auth/register', '/api/au
 app.use((req, res, next) => {
   if (!MUTATING_METHODS.has(req.method)) return next();
   if (PUBLIC_WRITES.has(req.path)) return next();
+  // A verified bearer token is not an ambient credential: no browser attaches
+  // it, so cross-site forgery has nothing to ride on.
+  if (res.locals.identity) return next();
   const identity = resolveIdentity(req);
   if (!identity) {
     res.status(401).json({ error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
@@ -104,6 +150,8 @@ app.use((req, res, next) => {
 app.use('/api/auth', createAuthRouter(db));
 
 function resolveIdentity(req: express.Request): WorkspaceIdentity | null {
+  const attached = req.res?.locals.identity as WorkspaceIdentity | undefined;
+  if (attached) return attached;
   const session = resolveSession(
     db,
     readCookie(req, SESSION_COOKIE),
@@ -213,12 +261,9 @@ app.get('/api/metrics', (req, res) => {
   }
 });
 
-// Session probe used by the entry gate.
-app.get('/api/auth/session', (req, res) => {
-  const identity = requireIdentity(req, res);
-  if (!identity) return;
-  res.json(identity);
-});
+// The session probe lives in the auth router (GET /api/auth/session). An
+// identical route used to be registered here as well; Express always took the
+// router's, so this one never ran and only looked like the source of truth.
 
 // Bootstrap scoped by the signed-in identity. A platform operator may request
 // another actor explicitly ("view as"); everyone else is pinned to their own.

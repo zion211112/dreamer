@@ -1,11 +1,18 @@
 export type NodeEnv = 'development' | 'test' | 'production';
 
+export interface SupabaseConfig {
+  url: string;
+  anonKey: string;
+  /** HS256 shared secret. Absent in production when the project uses JWKS. */
+  jwtSecret: string | null;
+  jwksUrl: string;
+}
+
 export interface AppConfig {
   nodeEnv: NodeEnv;
   port: number;
   databaseUrl: string;
-  betterAuthSecret: string;
-  betterAuthUrl: string;
+  supabase: SupabaseConfig | null;
   trustedOrigins: string[];
   smtp: { host: string; port: number; user?: string; password?: string; from: string } | null;
 }
@@ -35,6 +42,36 @@ function parseOrigin(value: string, label: string, production: boolean): string 
   return url.origin;
 }
 
+/**
+ * Identity is Supabase's (B22). Better Auth is gone, so its two settings are
+ * gone with it: a config that still demanded them would fail at boot for a
+ * reason the architecture no longer has.
+ */
+function loadSupabase(env: NodeJS.ProcessEnv, production: boolean): SupabaseConfig | null {
+  const rawUrl = env.SUPABASE_URL?.trim();
+  const anonKey = env.SUPABASE_ANON_KEY?.trim();
+  if (!rawUrl && !anonKey) {
+    if (production) throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY are required in production.');
+    return null;
+  }
+  if (!rawUrl || !anonKey) {
+    throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be configured together.');
+  }
+  const url = parseOrigin(rawUrl, 'SUPABASE_URL', production);
+
+  const jwtSecret = env.SUPABASE_JWT_SECRET?.trim() || null;
+  if (jwtSecret && production && jwtSecret.length < 32) {
+    throw new Error('SUPABASE_JWT_SECRET must be at least 32 characters in production.');
+  }
+
+  return {
+    url,
+    anonKey,
+    jwtSecret,
+    jwksUrl: `${url}/auth/v1/.well-known/jwks.json`,
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const nodeEnvRaw = env.NODE_ENV || 'development';
   if (!['development', 'test', 'production'].includes(nodeEnvRaw)) {
@@ -53,16 +90,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error('DATABASE_URL must use the PostgreSQL protocol.');
   }
 
-  const betterAuthSecret = required(env, 'BETTER_AUTH_SECRET');
-  if (production && betterAuthSecret.length < 32) {
-    throw new Error('BETTER_AUTH_SECRET must be at least 32 characters in production.');
-  }
+  const supabase = loadSupabase(env, production);
 
-  const betterAuthUrl = parseOrigin(required(env, 'BETTER_AUTH_URL'), 'BETTER_AUTH_URL', production);
-  const trustedOrigins = new Set([betterAuthUrl]);
+  const trustedOrigins = new Set<string>();
   for (const origin of (env.APT_EXTRA_TRUSTED_ORIGINS || '').split(',').map((item) => item.trim()).filter(Boolean)) {
     if (origin.includes('*')) throw new Error('Trusted origins must be exact origins; wildcards are not allowed.');
     trustedOrigins.add(parseOrigin(origin, 'Trusted origin', production));
+  }
+  if (production && trustedOrigins.size === 0) {
+    throw new Error('APT_EXTRA_TRUSTED_ORIGINS must name at least one exact origin in production.');
   }
 
   const portText = env.PORT || '3000';
@@ -91,5 +127,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       }
     : null;
 
-  return { nodeEnv, port, databaseUrl, betterAuthSecret, betterAuthUrl, trustedOrigins: [...trustedOrigins], smtp };
+  return { nodeEnv, port, databaseUrl, supabase, trustedOrigins: [...trustedOrigins], smtp };
 }

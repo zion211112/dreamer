@@ -7,18 +7,18 @@ const databaseUrl = 'postgres://apt_labs_test:test-only-not-a-production-secret@
 describe('PostgreSQL identity constraints', () => {
   const pool = new Pool({ connectionString: databaseUrl });
   const suffix = randomUUID();
-  const userId = `test-user-${suffix}`;
+  const userId = randomUUID();
   const personId = `test-person-${suffix}`;
   const orgA = `test-org-a-${suffix}`;
   const orgB = `test-org-b-${suffix}`;
   const membershipA = `test-membership-a-${suffix}`;
   const membershipB = `test-membership-b-${suffix}`;
 
+  // The disposable test database runs the Drizzle migrations only, so it has no
+  // `auth.users` table: this suite proves the domain constraints, and the
+  // foreign key to auth.users is exercised by test:rls against the Supabase
+  // stack. The auth user id is still a real uuid, which is the column type.
   beforeAll(async () => {
-    await pool.query(
-      `insert into "user" (id, name, email, email_verified) values ($1, 'Schema Test', $2, true)`,
-      [userId, `${suffix}@example.test`],
-    );
     await pool.query('insert into apt_persons (id, auth_user_id, display_name) values ($1, $2, $3)', [personId, userId, 'Schema Test']);
     await pool.query('insert into organizations (id, name, created_by_person_id) values ($1, $2, $3), ($4, $5, $3)', [orgA, 'Test A', personId, orgB, 'Test B']);
     await pool.query(
@@ -30,7 +30,6 @@ describe('PostgreSQL identity constraints', () => {
   afterAll(async () => {
     await pool.query('delete from organizations where id in ($1, $2)', [orgA, orgB]);
     await pool.query('delete from apt_persons where id = $1', [personId]);
-    await pool.query('delete from "user" where id = $1', [userId]);
     await pool.end();
   });
 

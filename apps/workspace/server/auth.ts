@@ -12,6 +12,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 export const SESSION_COOKIE = 'apt_pilot_session';
 
 
+/**
+ * The identity a protected request acts as. It comes from a resolved session
+ * (SQLite prototype) or from a verified Supabase token — in both cases from
+ * the server, never from a client-supplied id.
+ */
 export interface WorkspaceIdentity {
   personId: string;
   displayName: string;
@@ -380,8 +385,24 @@ import express, { type Request, type Response } from 'express';
 export function createAuthRouter(db: Database.Database): express.Router {
   const router = express.Router();
 
-  // POST /api/auth/session — resolve current session
+  // GET /api/auth/session — resolve the current identity. A verified Supabase
+  // bearer token is already resolved by the time this runs, so it answers from
+  // that instead of looking for a cookie the caller never had.
   router.get('/session', (req, res) => {
+    const bearer = res.locals.identity as WorkspaceIdentity | undefined;
+    if (bearer) {
+      res.json({
+        authenticated: true,
+        actorId: bearer.actorId,
+        displayName: bearer.displayName,
+        email: bearer.email,
+        personId: bearer.personId,
+        isOperator: bearer.isOperator,
+        csrfToken: null,
+        memberships: res.locals.memberships ?? [],
+      });
+      return;
+    }
     const token = readCookie(req, SESSION_COOKIE);
     const session = resolveSession(db, token, String(req.headers['user-agent'] ?? ''));
     if (!session?.person.kernelActorId) {

@@ -23,6 +23,7 @@
     "db:migrate:test": "drizzle-kit migrate --config=drizzle.test.config.ts",
     "test:db": "vitest run apps/workspace/server/db/schema.integration.test.ts",
     "test:rls": "vitest run apps/workspace/server/db/rls/rls.integration.test.ts",
+    "test:identity": "vitest run apps/workspace/server/db/rls/identity.integration.test.ts",
     "db:local:up": "docker compose -f docker-compose.identity.yml up -d postgres",
     "db:local:down": "docker compose -f docker-compose.identity.yml stop postgres",
     "db:test:up": "docker compose -f docker-compose.identity.yml up -d --wait postgres-test",
