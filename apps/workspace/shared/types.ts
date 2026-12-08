@@ -499,6 +499,110 @@ export interface BootstrapPayload {
   human: HumanFlowBootstrapState;
 }
 
+/**
+ * The five ways a person without an external institution can start real work.
+ * They are shared, reusable definitions: each one seeds the acceptance
+ * criteria of a personal undertaking and points at its first action. They are
+ * not separate products or kernel entities — the kernel already knows how to
+ * run any undertaking; these only say how to open one on your own.
+ */
+export type PersonalWorkTemplateId =
+  | 'investigate'
+  | 'build_or_repair'
+  | 'improve_locally'
+  | 'practise_a_skill'
+  | 'test_an_idea';
+
+export interface PersonalWorkTemplate {
+  id: PersonalWorkTemplateId;
+  name: string;
+  /** What the person is setting out to do. Shown when choosing a template. */
+  openingPrompt: string;
+  /** 3–4 acceptance criteria, initialised unsatisfied on the new undertaking. */
+  acceptanceCriteria: Array<{ id: string; label: string; standardRef: string | null }>;
+  /** The one concrete next step, surfaced at the Declare stage. */
+  firstAction: string;
+  /** The shape of a handover for this kind of work. */
+  handoverFormat: string;
+}
+
+export const PERSONAL_WORK_TEMPLATES: readonly PersonalWorkTemplate[] = [
+  {
+    id: 'investigate',
+    name: 'Investigate',
+    openingPrompt: 'A question worth answering properly, with what you can observe or gather as proof.',
+    acceptanceCriteria: [
+      { id: 'question', label: 'The question, stated so someone else could answer it', standardRef: null },
+      { id: 'method', label: 'How you will find out — sources, observation or steps', standardRef: null },
+      { id: 'finding', label: 'A finding you can point to, not a feeling', standardRef: null },
+      { id: 'gap', label: 'What remains open, and who might close it', standardRef: null },
+    ],
+    firstAction: 'Write the question down plainly, and list the first place you will look for evidence.',
+    handoverFormat:
+      'The question · what you found, each with its source · what is still open · who to ask next.',
+  },
+  {
+    id: 'build_or_repair',
+    name: 'Build or repair',
+    openingPrompt: 'A thing that should work — a tool, a machine, a system — made to work.',
+    acceptanceCriteria: [
+      { id: 'defect', label: 'What is broken or missing, in the thing\u2019s own terms', standardRef: null },
+      { id: 'change', label: 'The change you made, and the before/after state', standardRef: null },
+      { id: 'proof', label: 'A check showing it now works (a test, a measurement, a run)', standardRef: null },
+      { id: 'care', label: 'How to keep it working, and what not to touch', standardRef: null },
+    ],
+    firstAction: 'Record the exact current behaviour you are fixing, with a way to re-check it later.',
+    handoverFormat:
+      'What was broken · what you changed · the check that proves it works · how to keep it running.',
+  },
+  {
+    id: 'improve_locally',
+    name: 'Improve locally',
+    openingPrompt: 'Something in your own community or institution made better for the people who use it.',
+    acceptanceCriteria: [
+      { id: 'problem', label: 'The friction, in whose daily life, and how often', standardRef: null },
+      { id: 'change', label: 'The improvement you made, and who now benefits', standardRef: null },
+      { id: 'check', label: 'Evidence it held — a before/after, or a person who confirmed it', standardRef: null },
+      { id: 'sustain', label: 'What keeps it improved, and who is responsible', standardRef: null },
+    ],
+    firstAction: 'Name the one person the change helps most, and how you will know it landed.',
+    handoverFormat:
+      'The friction · the change · the proof it held · who keeps it up and what to watch for.',
+  },
+  {
+    id: 'practise_a_skill',
+    name: 'Practise a skill',
+    openingPrompt: 'A capability you are learning, practised on a real piece of work rather than in the abstract.',
+    acceptanceCriteria: [
+      { id: 'skill', label: 'The skill, and the level you are working toward', standardRef: null },
+      { id: 'work', label: 'The actual work it was practised on, and the result', standardRef: null },
+      { id: 'growth', label: 'What got better compared with before', standardRef: null },
+      { id: 'next', label: 'The next piece of work that will stretch it further', standardRef: null },
+    ],
+    firstAction: 'Pick one small piece of real work to do today that will use the skill.',
+    handoverFormat:
+      'The skill · the work it was practised on · what got better · the next piece to try.',
+  },
+  {
+    id: 'test_an_idea',
+    name: 'Test an idea',
+    openingPrompt: 'A hypothesis you want to check against the world before committing to it.',
+    acceptanceCriteria: [
+      { id: 'hypothesis', label: 'The idea, as a prediction you could be wrong about', standardRef: null },
+      { id: 'test', label: 'The cheapest test that would confirm or kill it', standardRef: null },
+      { id: 'result', label: 'What the test showed, with the numbers or responses', standardRef: null },
+      { id: 'call', label: 'The call you\u2019d make from that result', standardRef: null },
+    ],
+    firstAction: 'Write the prediction as "if I do X, then I\u2019ll see Y" and pick the smallest test for it.',
+    handoverFormat:
+      'The prediction · the test you ran · what it showed · the call, and who should act on it.',
+  },
+];
+
+export function personalWorkTemplate(id: string): PersonalWorkTemplate | undefined {
+  return PERSONAL_WORK_TEMPLATES.find((template) => template.id === id);
+}
+
 export interface VerifiableEvidenceBundle {
   '@context': string[];
   id: string;

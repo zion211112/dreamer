@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { getDb } from './db.js';
-import { seedIfEmpty } from './seed.js';
+import { seedIfEmpty, ensureSovereigntyWorkflow } from './seed.js';
 import { seedHumanFlowIfEmpty } from './humanFlow.js';
 import { generateInstitutionKeypair } from './crypto.js';
 import {
@@ -139,6 +139,130 @@ function runSuite() {
     refused = true;
   }
   assert.ok(refused, 'Claiming unknown work must be refused');
+
+  // 6. Personal entry path: a person with no institution opens work from a
+  //    template, records a contribution, and the engine stays honest. Three
+  //    journeys share the one command.
+
+  // Journey 1 — a person with no external institution. The model binds a person
+  //    to a personal institution, which already exists; the command must reuse
+  //    it, never duplicate it, and land the work at Declare.
+  const soloKp = generateInstitutionKeypair();
+  const soloInstId = 'INST-PER-SOLO';
+  db.prepare(
+    `INSERT INTO institutions (id, code, name, kind, jurisdiction, public_key_fingerprint, public_key_pem, private_key_pem, accent_role, description)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(soloInstId, 'PER-SOLO', 'Solo Builders', 'personal', 'Self-hosted', soloKp.fingerprint, soloKp.publicKeyPem, soloKp.privateKeyPem, 'personal', 'A person workspace.');
+  db.prepare(
+    `INSERT INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run('ACT-SOLO', 'Solo Builder', 'Builder', soloInstId, 'human', 'SB', '[]', '[]', JSON.stringify(['create_personal_undertaking', 'log_field_activity', 'declare_baseline']), 'A person with no external institution.');
+
+  // Personal work opens on the sovereignty-baseline workflow. A fresh workspace
+  // may not have seeded it yet (the app boot path does, via seedCollective), so
+  // the entry path ensures it exists before creating the undertaking.
+  ensureSovereigntyWorkflow(db, 'ACT-SOLO');
+
+  const solo = executeCommand(db, {
+    actorId: 'ACT-SOLO',
+    command: 'create_personal_undertaking',
+    payload: { templateId: 'build_or_repair', title: 'Repair the gatehouse water tank', description: 'Weld the cracked panel.' },
+  }) as { code: string; templateId: string; undertaking: { id: string; currentStage: string; lifecycleState: string; acceptanceCriteria: Array<{ label: string }> } };
+  assert.match(solo.code, /^PWL-\d{3}$/, 'A personal undertaking must carry a personal-work code');
+  assert.equal(solo.undertaking.currentStage, 'declare', 'A new personal undertaking must start at Declare');
+  assert.equal(solo.undertaking.lifecycleState, 'draft', 'Until the baseline is declared, the undertaking is a draft');
+  assert.ok(solo.undertaking.acceptanceCriteria.length >= 3 && solo.undertaking.acceptanceCriteria.length <= 4, 'The build template must seed three to four criteria');
+  const soloInstitution = db.prepare("SELECT institution_id FROM actors WHERE id = 'ACT-SOLO'").get() as { institution_id: string | null };
+  assert.ok(soloInstitution.institution_id, 'The solo actor must be bound to their personal institution');
+  const soloInst = db.prepare(`SELECT kind FROM institutions WHERE id = ?`).get(soloInstitution.institution_id) as { kind: string };
+  assert.equal(soloInst.kind, 'personal', 'The established institution must be a personal one');
+
+  // Idempotence: a second create for the same person must reuse the same
+  // institution, not mint a duplicate.
+  const beforeInstitutions = db.prepare("SELECT COUNT(*) as c FROM institutions WHERE kind = 'personal' AND id = ?").get(soloInstitution.institution_id) as { c: number };
+  executeCommand(db, {
+    actorId: 'ACT-SOLO',
+    command: 'create_personal_undertaking',
+    payload: { templateId: 'test_an_idea', title: 'Try a new alloy', description: 'Weld test.' },
+  });
+  const afterInstitutions = db.prepare("SELECT COUNT(*) as c FROM institutions WHERE kind = 'personal' AND id = ?").get(soloInstitution.institution_id) as { c: number };
+  assert.equal(beforeInstitutions.c, afterInstitutions.c, 'Creating personal work must not duplicate the personal institution');
+  assert.equal(beforeInstitutions.c, 1, 'Exactly one personal institution per actor');
+
+    // Record a contribution on the first undertaking and confirm it lands in the
+  //    dossier without touching the baseline gate. Activities are governed
+  //    work records: only a real action creates one, never a suggestion.
+  const contribute = executeCommand(db, {
+    actorId: 'ACT-SOLO',
+    command: 'log_field_activity',
+    payload: { undertakingId: solo.undertaking.id, summary: 'Cut and fit the replacement panel to the gatehouse opening.' },
+  }) as { syncedCount: number; results: Array<{ activityId: string; code: string }> };
+  assert.equal(contribute.syncedCount, 1, 'One contribution must log exactly one activity');
+  assert.ok(contribute.results[0].activityId, 'A contribution must create an activity record');
+  const activityCount = db.prepare('SELECT COUNT(*) as c FROM activities').get() as { c: number };
+  assert.equal(activityCount.c, 1, 'The activity must persist');
+
+  // 7. Opening a second personal undertaking for the same person must reuse the
+  //    same personal institution, never mint a duplicate one. Capture the solo
+  //    actor's institution before and after and require it to be unchanged.
+  const soloInstBefore = (db.prepare("SELECT institution_id FROM actors WHERE id = 'ACT-SOLO'").get() as { institution_id: string }).institution_id;
+  executeCommand(db, {
+    actorId: 'ACT-SOLO',
+    command: 'create_personal_undertaking',
+    payload: { templateId: 'investigate', title: 'Trace the tank rust source', description: 'Find where the corrosion starts.' },
+  });
+  const soloInstAfter = (db.prepare("SELECT institution_id FROM actors WHERE id = 'ACT-SOLO'").get() as { institution_id: string }).institution_id;
+  assert.equal(soloInstAfter, soloInstBefore, 'Opening more personal work must not mint a duplicate personal institution for the same person');
+  assert.equal(soloInstBefore, soloInstId, 'The solo persons institution must be the one opened in journey 1');
+
+  // 8. Journey 2 — an institutional actor (a professor) creates work; it lands
+  //    on their real institution, not a personal one, and the engine is the
+  //    same one.
+  db.prepare(
+    `INSERT INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run('ACT-PROF', 'Dr. R. Njoroge', 'Researcher', 'INST-BENBENOS', 'human', 'RN', '[]', '[]', JSON.stringify(['create_personal_undertaking']), 'A professor within the seeded institution.');
+  const prof = executeCommand(db, {
+    actorId: 'ACT-PROF',
+    command: 'create_personal_undertaking',
+    payload: { templateId: 'investigate', title: 'Study the tank corrosion pattern', description: 'Metallurgical survey.' },
+  }) as { undertaking: { leadInstitutionId: string } };
+  assert.equal(prof.undertaking.leadInstitutionId, 'INST-BENBENOS', 'An institutional actor must create work on their real institution');
+
+  // 9. Journey 3 — a graduate starts independently, then joins the solo
+  //    undertaking's contribution stream, building a shared history on the same
+  //    engine.
+  const gradKp = generateInstitutionKeypair();
+  const gradInstId = 'INST-PER-GRAD';
+  db.prepare(
+    `INSERT INTO institutions (id, code, name, kind, jurisdiction, public_key_fingerprint, public_key_pem, private_key_pem, accent_role, description)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(gradInstId, 'PER-GRAD', 'Mwangi', 'personal', 'Self-hosted', gradKp.fingerprint, gradKp.publicKeyPem, gradKp.privateKeyPem, 'personal', 'A graduate workspace.');
+  db.prepare(
+    `INSERT INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run('ACT-GRAD', 'K. Mwangi', 'Student', gradInstId, 'human', 'KM', '[]', '[]', JSON.stringify(['create_personal_undertaking', 'log_field_activity']), 'A graduate starting out.');
+  const gradOwn = executeCommand(db, {
+    actorId: 'ACT-GRAD',
+    command: 'create_personal_undertaking',
+    payload: { templateId: 'practise_a_skill', title: 'Weld to certification', description: 'Practise TIG on mild steel.' },
+  }) as { undertaking: { id: string } };
+  assert.ok(gradOwn.undertaking.id, 'The graduate must be able to open work of their own');
+  const gradJoined = executeCommand(db, {
+    actorId: 'ACT-GRAD',
+    command: 'log_field_activity',
+    payload: { undertakingId: solo.undertaking.id, summary: 'TIG the panel seam; welded the replacement panel to the tank.' },
+  }) as { results: Array<{ activityId: string }> };
+  assert.ok(gradJoined.results[0].activityId, 'A second actor must contribute to a shared undertaking');
+  const sharedActivities = db.prepare(
+    'SELECT COUNT(*) as c FROM activities WHERE undertaking_id = ?'
+  ).get(solo.undertaking.id) as { c: number };
+  assert.equal(sharedActivities.c, 2, 'Both contributions must land on the one undertaking');
+
+  // All three journeys used the same command and the provenance chain still
+  // verifies over their writes.
+  const chain2 = verifyProvenanceChain(db, {});
+  assert.equal(chain2.verified, true, 'The chain must verify over personal and shared work');
 
   console.log('✓ ALL APT-LABS FACTORY-READY CONTRACT TESTS PASSED!');
 }

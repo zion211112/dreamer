@@ -34,6 +34,7 @@ export function TodaySurface({
   onOpen,
   institutionName,
   onBrowse,
+  onStartNew,
 }: {
   today: TodayPayload | null;
   loading: boolean;
@@ -42,6 +43,9 @@ export function TodaySurface({
   onOpen: (item: TodayItem) => void;
   institutionName: string;
   onBrowse: () => void;
+  /** Open My Work with the template picker up — the entry for a person with no
+   * external institution. Offered when there is nothing else that needs them. */
+  onStartNew: () => void;
 }) {
   const items = today?.items ?? [];
   const critical = items.filter((item) => item.severity === 'critical');
@@ -97,9 +101,14 @@ export function TodaySurface({
               title="Nothing needs you right now."
               hint="Every claim in your scope has evidence, every commitment is inside its window, and no resource is double-booked."
               action={
-                <button className="op-btn" type="button" onClick={onBrowse}>
-                  Browse the portfolio
-                </button>
+                <>
+                  <button className="op-btn" data-variant="primary" type="button" onClick={onStartNew}>
+                    Start something new
+                  </button>
+                  <button className="op-btn" type="button" onClick={onBrowse}>
+                    Browse the portfolio
+                  </button>
+                </>
               }
             />
           ) : null}

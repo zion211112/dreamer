@@ -4,6 +4,7 @@ import type {
   IntelligenceResponse,
   ProvenanceEntry,
   TodayPayload,
+  Undertaking,
   UndertakingDossier,
   VerifiableEvidenceBundle,
   VCVerificationResult,
@@ -188,6 +189,25 @@ export const api = {
           command,
           payload,
           idempotencyKey: idempotencyKey ?? `${command}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        }),
+      }
+    );
+  },
+
+  /** Open personal work from one of the five starting templates. */
+  createPersonalUndertaking(payload: {
+    templateId: string;
+    title: string;
+    description: string;
+  }): Promise<{ code: string; templateId: string; undertaking: Undertaking }> {
+    return apiFetch<{ code: string; templateId: string; undertaking: Undertaking }>(
+      '/api/commands/execute',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          command: 'create_personal_undertaking',
+          payload,
+          idempotencyKey: `create-personal-undertaking-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         }),
       }
     );

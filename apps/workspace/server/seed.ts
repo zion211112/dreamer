@@ -12,7 +12,7 @@ export const SOVEREIGNTY_WORKFLOW_VERSION = '1.0';
  * a participating institution, not an owner. The stages are the engine's real
  * stage ids so the ordinary commands (bind, log, claim, verify) move it.
  */
-const STAGES: WorkflowStageDef[] = [
+export const STAGES: WorkflowStageDef[] = [
   {
     id: 'declare',
     label: 'Declare',
@@ -70,7 +70,7 @@ const STAGES: WorkflowStageDef[] = [
   },
 ];
 
-const TRANSITIONS: WorkflowTransitionDef[] = [
+export const TRANSITIONS: WorkflowTransitionDef[] = [
   { id: 't-declare-mobilise', from: 'declare', to: 'mobilise', command: 'bind_commitment', label: 'Bind a promise', guardExpression: 'capability named', requiredPermission: 'bind_commitment' },
   { id: 't-mobilise-execute', from: 'mobilise', to: 'execute_coordinate', command: 'log_field_activity', label: 'Start the work', guardExpression: 'commitment bound', requiredPermission: 'log_field_activity' },
   { id: 't-execute-assure', from: 'execute_coordinate', to: 'capture_assure', command: 'submit_completion_claim', label: 'Claim completion', guardExpression: 'evidence attached', requiredPermission: 'submit_completion_claim' },
@@ -187,6 +187,40 @@ export function seedCollective(db: Database.Database): void {
       now
     );
   }
+}
+
+/**
+ * Seed the sovereignty-baseline workflow if it is not yet present. A person
+ * opening personal work needs this workflow to exist; the app boot path does
+ * this via seedCollective, but a fresh workspace (or a test) may not have run
+ * it yet, so callers that create personal undertakings can ensure it directly.
+ */
+export function ensureSovereigntyWorkflow(
+  db: Database.Database,
+  createdByActorId: string
+): void {
+  const now = new Date().toISOString();
+  const workflow = db
+    .prepare('SELECT COUNT(*) as c FROM workflow_definitions WHERE id = ?')
+    .get(SOVEREIGNTY_WORKFLOW_ID) as { c: number };
+  if (workflow.c !== 0) return;
+  db.prepare(
+    `INSERT INTO workflow_definitions (id, code, name, domain_pack_id, version, status, stages_json, transitions_json, mandatory_evidence_json, created_by, published_at, created_at)
+     VALUES (?, 'SOV-BASELINE', 'Sovereignty Baseline', 'sovereignty', ?, 'published', ?, ?, ?, ?, ?, ?)`
+  ).run(
+    SOVEREIGNTY_WORKFLOW_ID,
+    SOVEREIGNTY_WORKFLOW_VERSION,
+    JSON.stringify(STAGES),
+    JSON.stringify(TRANSITIONS),
+    JSON.stringify([
+      'The capability in your own words',
+      'The asset or place it is practised',
+      'One thing you need from the network',
+    ]),
+    createdByActorId,
+    now,
+    now
+  );
 }
 
 /**

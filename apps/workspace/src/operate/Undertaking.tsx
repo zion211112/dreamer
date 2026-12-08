@@ -6,6 +6,7 @@ import type {
   Claim,
   UndertakingDossier,
 } from '../../shared/types';
+import { personalWorkTemplate } from '../../shared/types';
 import { ArrowRight, ChevronRight, Clock, ShieldCheck } from '../components/icons';
 import {
   Chip,
@@ -17,8 +18,16 @@ import {
   distanceTo,
   Tabs,
 } from './ui';
+import { deriveHandover } from './handover';
 
-export type Strata = 'commitments' | 'claims' | 'work' | 'evidence' | 'authority' | 'ledger';
+export type Strata =
+  | 'commitments'
+  | 'claims'
+  | 'work'
+  | 'evidence'
+  | 'authority'
+  | 'ledger'
+  | 'handover';
 
 /**
  * The undertaking dossier reads like a case file: what was authorised, who
@@ -181,6 +190,7 @@ export function UndertakingDetail({
   actor,
   initialStrata,
   onDeclare,
+  templateId,
 }: {
   dossier: UndertakingDossier | null;
   loading: boolean;
@@ -191,7 +201,13 @@ export function UndertakingDetail({
   actor: Actor;
   initialStrata?: Strata;
   onDeclare?: (input: { capability: string; asset: string; need: string }) => Promise<void>;
+  /** The starting template this undertaking was opened from, when personal. */
+  templateId?: string | null;
 }) {
+  // The template's suggested first step is the very next thing to do at the
+  // declare stage. It is a suggestion, not a record: nothing is written until
+  // the baseline is actually declared.
+  const template = templateId ? personalWorkTemplate(templateId) : undefined;
   const [strata, setStrata] = useState<Strata>(initialStrata ?? 'commitments');
   const undertaking = dossier?.undertaking ?? null;
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -281,7 +297,18 @@ export function UndertakingDetail({
           ) : null}
 
           {onDeclare && undertaking.currentStage === 'declare' && undertaking.accountableActorId === actor.id ? (
-            <DeclareForm onSubmit={onDeclare} />
+            <>
+              {template ? (
+                <div className="op-first-action" data-template={template.id}>
+                  <span className="op-first-action-label">Next step · {template.name}</span>
+                  <p className="op-first-action-text">{template.firstAction}</p>
+                  <p className="op-entry-meta">
+                    A suggestion, not a record. Nothing is written until you declare the baseline below.
+                  </p>
+                </div>
+              ) : null}
+              <DeclareForm onSubmit={onDeclare} />
+            </>
           ) : null}
 
           <Tabs
@@ -300,6 +327,11 @@ export function UndertakingDetail({
               },
               { value: 'authority', label: 'Authority', count: dossier.availableCommands.length },
               { value: 'ledger', label: 'Ledger', count: dossier.provenance.length },
+              {
+                value: 'handover',
+                label: 'Handover',
+                count: 1,
+              },
             ]}
           />
 
@@ -451,9 +483,93 @@ export function UndertakingDetail({
               ) : null}
             </div>
           ) : null}
+
+          {strata === 'handover' ? (
+            <HandoverPanel
+              dossier={dossier}
+              templateId={templateId}
+            />
+          ) : null}
           </div>
         </>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The handover is a derived summary of the record, not a new stratum: what
+ * cleared, what remains, the evidence that stands, and who picks it up next
+ * (only when that is recorded). Copying it puts a portable brief on the
+ * clipboard. Nothing is invented — gaps say "not recorded".
+ */
+function HandoverPanel({ dossier, templateId }: { dossier: UndertakingDossier; templateId?: string | null }) {
+  const [copied, setCopied] = useState(false);
+  // The dossier does not carry the institution/actor label set, so resolve a
+  // recorded owner id to a legible, id-free label by cleaning the prefix.
+  const nameOf = (id: string) => {
+    const cleaned = id.replace(/^INST-/, '').replace(/-$/, '');
+    if (!cleaned) return id;
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  };
+  // The dossier's own record recovers the template; the passed templateId is
+  // only a hint for an undertaking opened this session.
+  const handover = deriveHandover(dossier, nameOf, templateId);
+  const template = handover.template;
+
+  async function copy() {
+    if (!navigator?.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(handover.text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* clipboard unavailable — the text is visible in the view */
+    }
+  }
+
+  return (
+    <div className="op-handover">
+      <div className="op-handover-actions">
+        <button className="op-btn" data-variant="quiet" type="button" onClick={copy}>
+          {copied ? 'Copied' : 'Copy handover summary'}
+        </button>
+        {template ? <span className="op-section-meta">{template.name} format</span> : null}
+      </div>
+
+      <div className="op-handover-line">
+        <span className="op-handover-key">Accomplished</span>
+        <span className="op-handover-value">
+          {handover.accomplished.length ? handover.accomplished.join(' · ') : 'Nothing recorded yet.'}
+        </span>
+      </div>
+
+      <div className="op-handover-line">
+        <span className="op-handover-key">Remains</span>
+        <span className="op-handover-value">
+          {handover.remains.length ? handover.remains.join(' · ') : 'Nothing open.'}
+        </span>
+      </div>
+
+      <div className="op-handover-line">
+        <span className="op-handover-key">Evidence</span>
+        <span className="op-handover-value">
+          {handover.evidence.length ? handover.evidence.join(' · ') : 'None attached yet.'}
+        </span>
+      </div>
+
+      <div className="op-handover-next" data-has-owner={handover.nextOwner ? 'true' : 'false'}>
+        <span className="op-handover-key">Next</span>
+        <p className="op-handover-value">
+          <span className="op-handover-owner">{handover.nextOwner ?? 'The accountable holder'}</span>{' '}
+          {handover.nextAction ? '· ' + handover.nextAction : ''}
+        </p>
+      </div>
+
+      <p className="op-note">
+        A derived brief from the governed record: it names what is evidenced and leaves every gap
+        explicit. It is not a new record and it cannot settle a claim by itself.
+      </p>
     </div>
   );
 }

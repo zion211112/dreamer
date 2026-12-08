@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import {
   buildClaimSigningPayload,
   buildVerifiableEvidenceBundle,
+  generateInstitutionKeypair,
   sha256Hex,
   signPayloadEd25519,
   verifyVerifiableBundle,
@@ -56,6 +57,8 @@ import type {
   WorkflowStageDef,
   WorkflowTransitionDef,
 } from '../shared/types.js';
+import { PERSONAL_WORK_TEMPLATES, personalWorkTemplate } from '../shared/types.js';
+import { SOVEREIGNTY_WORKFLOW_ID, SOVEREIGNTY_WORKFLOW_VERSION, ensureSovereigntyWorkflow } from './seed.js';
 
 export class EngineError extends Error {
   statusCode: number;
@@ -2014,6 +2017,155 @@ export function executeCommand(
           undertakingId,
           stage: 'mobilise',
           satisfied: Object.keys(answers).length,
+        };
+      }
+
+      // ---------- Personal entry: a person with no external institution starts
+      // real work of their own. Reuses (or, defensively, establishes) the
+      // actor's personal institution, opens an intention and an undertaking on
+      // the sovereignty workflow, seeds the template's acceptance criteria, and
+      // leaves the undertaking at Declare so the holder's own baseline gate is
+      // the very next step. No external authorisation is required.
+      case 'create_personal_undertaking': {
+        const templateId = String(payload.templateId ?? '');
+        const template = personalWorkTemplate(templateId);
+        if (!template) {
+          throw new EngineError(
+            400,
+            'UNKNOWN_TEMPLATE',
+            'Pick one of the five starting templates to open personal work.'
+          );
+        }
+        const title = String(payload.title ?? '').trim();
+        if (title.length < 3) {
+          throw new EngineError(
+            400,
+            'INCOMPLETE_TITLE',
+            'Give the work a short title, in your own words.'
+          );
+        }
+        const description = String(payload.description ?? '').trim();
+        if (description.length < 10) {
+          throw new EngineError(
+            400,
+            'INCOMPLETE_DESCRIPTION',
+            'A sentence or two on what you are setting out to do.'
+          );
+        }
+
+        // Anchor the work to the actor's own institution when they have one —
+        // it is the natural home for their work, whether that is a personal
+        // workspace or an external body the actor is affiliated with. Only
+        // establish a personal institution when the actor is unaffiliated. A
+        // personal undertaking carries no authority to represent any external
+        // institution; it is anchored to whatever institution the actor holds.
+        let leadInstitutionId = actor.institutionId ?? '';
+        if (!leadInstitutionId) {
+          // Defensively establish a personal institution — the actor has none.
+          const instCode = `INST-PER-${actor.id.replace('ACT-', '').slice(0, 8).toUpperCase()}`;
+          const kp = generateInstitutionKeypair();
+          db.prepare(
+            `INSERT INTO institutions (id, code, name, kind, jurisdiction, public_key_fingerprint, public_key_pem, private_key_pem, accent_role, description)
+             VALUES (?, ?, ?, 'personal', 'Self-hosted', ?, ?, ?, 'personal', ?)`
+          ).run(
+            instCode,
+            instCode.replace('INST-', 'PER-'),
+            `Personal workspace — ${actor.name}`,
+            kp.fingerprint,
+            kp.publicKeyPem,
+            kp.privateKeyPem,
+            `Personal workspace for ${actor.name}.`
+          );
+          leadInstitutionId = instCode;
+          db.prepare('UPDATE actors SET institution_id = ? WHERE id = ?').run(leadInstitutionId, actor.id);
+        }
+
+        // Ensure the sovereignty-baseline workflow exists (idempotent) so the
+        // undertaking can anchor to it even on a fresh/unseeded workspace.
+        ensureSovereigntyWorkflow(db, actor.id);
+
+        // Open the intention, then the undertaking on the pinned sovereignty
+        // workflow with the template's acceptance criteria. Atomic.
+        const runCreation = db.transaction(() => {
+          const itnCount = (db.prepare('SELECT COUNT(*) as c FROM intentions').get() as { c: number }).c;
+          const itnCode = `ITN-${now.slice(0, 4)}-${String(itnCount + 1).padStart(3, '0')}`;
+          const itnId = `itn-${Date.now()}`;
+          db.prepare(`
+            INSERT INTO intentions (id, code, title, description, origin_institution_id, submitted_by, location, urgency_score, exposure_score, feasibility_score, rubric_rationale, visibility_scope, observed_at, recorded_at, lifecycle_state, undertaking_id, domain_pack_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'undertaking_scoped', ?, ?, 'active', ?, 'sovereignty')
+          `).run(
+            itnId,
+            itnCode,
+            title,
+            description,
+            leadInstitutionId,
+            actor.id,
+            'Personal',
+            5,
+            5,
+            5,
+            `Personal entry: opened via the ${template.name} template by ${actor.name}.`,
+            now,
+            now,
+            null
+          );
+
+          const undCount = (db.prepare('SELECT COUNT(*) as c FROM undertakings').get() as { c: number }).c;
+          const undCode = `PWL-${String(undCount + 1).padStart(3, '0')}`;
+          const undId = `UND-PER-${actor.id.replace('ACT-', '').slice(0, 8).toUpperCase()}-${undCode.slice(-3)}`;
+          const criteria = template.acceptanceCriteria.map((criterion) => ({
+            ...criterion,
+            satisfied: false,
+            statement: null,
+          }));
+          db.prepare(
+            `INSERT INTO undertakings (id, code, title, purpose, domain_pack_id, workflow_id, workflow_version, current_stage, lead_institution_id, accountable_actor_id, origin_intention_id, budget_envelope_kes, external_erp_ref, lifecycle_state, obligation_state, execution_state, assurance_state, mandate_text, acceptance_criteria_json, participating_institutions_json, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 'sovereignty', ?, ?, 'declare', ?, ?, ?, 0, NULL, 'draft', 'unbound', 'not_started', 'unverified', ?, ?, ?, ?, ?)`
+          ).run(
+            undId,
+            undCode,
+            title,
+            description,
+            SOVEREIGNTY_WORKFLOW_ID,
+            SOVEREIGNTY_WORKFLOW_VERSION,
+            leadInstitutionId,
+            actor.id,
+            itnId,
+            `Held by ${actor.name}. Opened from the ${template.name} template; the ${template.name.toLowerCase()} acceptance criteria are the bar to clear. No external institution stands behind this work.`,
+            JSON.stringify(criteria),
+            JSON.stringify([leadInstitutionId]),
+            now,
+            now
+          );
+          db.prepare("UPDATE intentions SET undertaking_id = ? WHERE code = ?").run(undId, itnCode);
+
+          enqueueOutbox(db, {
+            eventType: 'undertaking.personal_opened',
+            aggregateId: undId,
+            actor,
+            targetSystem: 'APT-LABS Records',
+            payload: { undertakingCode: undCode, templateId: template.id, title },
+          });
+
+          appendProvenance(db, {
+            entityType: 'undertaking',
+            entityId: undId,
+            commandName: command,
+            actor,
+            rationale: `Opened personal work ${undCode} (\u201c${title}\u201d) from the ${template.name} template, led by ${leadInstitutionId}.`,
+            payload: { undCode, templateId: template.id, title, intentionCode: itnCode },
+          });
+
+          return { undertakingId: undId, code: undCode };
+        });
+        const created = runCreation();
+        const createdUndRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(created.undertakingId) as Record<string, unknown>;
+        return {
+          undertakingId: created.undertakingId,
+          code: created.code,
+          templateId: template.id,
+          firstAction: template.firstAction,
+          undertaking: mapUndertakingRaw(createdUndRow),
         };
       }
 

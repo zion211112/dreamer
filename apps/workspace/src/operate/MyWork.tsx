@@ -1,8 +1,15 @@
 import { useState } from 'react';
-import type { Actor, BootstrapPayload, Undertaking, UndertakingDossier } from '../../shared/types';
-import { ChevronRight } from '../components/icons';
+import type {
+  Actor,
+  BootstrapPayload,
+  PersonalWorkTemplate,
+  Undertaking,
+  UndertakingDossier,
+} from '../../shared/types';
+import { PERSONAL_WORK_TEMPLATES } from '../../shared/types';
+import { ChevronRight, Plus } from '../components/icons';
 import { UndertakingDetail, type Strata } from './Undertaking';
-import { Chip, Empty, ErrorNote, Loading, Segmented, Surface, dueLabel, money, shortDate } from './ui';
+import { Chip, Empty, ErrorNote, Flash, Loading, Segmented, Surface, dueLabel, money, shortDate } from './ui';
 
 type Filter = 'all' | 'attention';
 
@@ -43,6 +50,10 @@ export function MyWorkSurface({
   actor,
   initialStrata,
   onDeclareBaseline,
+  onCreatePersonal,
+  pickerOpen,
+  onTogglePicker,
+  lastCreatedTemplateId,
 }: {
   data: BootstrapPayload;
   selectedId: string | null;
@@ -59,8 +70,62 @@ export function MyWorkSurface({
     undertakingId: string,
     input: { capability: string; asset: string; need: string }
   ) => Promise<void>;
+  /** Opens a personal undertaking from one of the five templates. */
+  onCreatePersonal?: (payload: {
+    templateId: string;
+    title: string;
+    description: string;
+  }) => Promise<void>;
+  /** The template picker is open (set by the Today "Start something new" CTA). */
+  pickerOpen?: boolean;
+  onTogglePicker?: (open: boolean) => void;
+  /** The template the reader last opened work from; shown on its Handover. */
+  lastCreatedTemplateId?: string | null;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
+  const [creating, setCreating] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [flashTone, setFlashTone] = useState<'ok' | 'error'>('ok');
+  // Which template the reader is naming work for; null is "Start blank".
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
+  const [formTitle, setFormTitle] = useState('');
+  const [formDescription, setFormDescription] = useState('');
+  // The picker shows when the reader opens it, when Today deep-links here with
+  // it up, or when there is still no work at all, so the empty state is an
+  // entry point rather than a dead end.
+  const isPickerOpen =
+    pickerOpen || activeTemplateId !== null || creating || data.undertakings.length === 0;
+
+  async function submitCreate() {
+    if (!onCreatePersonal || creating) return;
+    setCreating(true);
+    setFlash(null);
+    try {
+      await onCreatePersonal({
+        templateId: activeTemplateId ?? '',
+        title: formTitle,
+        description: formDescription,
+      });
+      setFormTitle('');
+      setFormDescription('');
+      setActiveTemplateId(null);
+      onTogglePicker?.(false);
+      setFlash('Work opened. It is waiting on your baseline declaration.');
+      setFlashTone('ok');
+    } catch (error) {
+      setFlash(error instanceof Error ? error.message : 'The kernel refused the write.');
+      setFlashTone('error');
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  function openPickerFor(templateId: string | null) {
+    setActiveTemplateId(templateId);
+    setFormTitle('');
+    setFormDescription('');
+    onTogglePicker?.(true);
+  }
 
   if (selectedId) {
     return (
@@ -78,6 +143,7 @@ export function MyWorkSurface({
             ? (input) => onDeclareBaseline(selectedId, input)
             : undefined
         }
+        templateId={lastCreatedTemplateId}
       />
     );
   }
@@ -124,9 +190,40 @@ export function MyWorkSurface({
           ]}
         />
         <span className="op-section-meta">{data.claims.length} claims · {data.commitments.length} commitments</span>
+        {onCreatePersonal ? (
+          <button
+            className="op-btn"
+            data-variant={data.undertakings.length === 0 ? 'primary' : 'quiet'}
+            type="button"
+            onClick={() => openPickerFor(null)}
+          >
+            <Plus size={12} aria-hidden="true" />
+            + New
+          </button>
+        ) : null}
       </div>
 
-      {visible.length === 0 ? (
+      {isPickerOpen ? (
+        <NewWorkForm
+          open={isPickerOpen}
+          selectedTemplate={activeTemplateId ? PERSONAL_WORK_TEMPLATES.find((t) => t.id === activeTemplateId) ?? null : null}
+          onSelectTemplate={openPickerFor}
+          title={formTitle}
+          description={formDescription}
+          onTitle={(value) => setFormTitle(value)}
+          onDescription={(value) => setFormDescription(value)}
+          submitting={creating}
+          onSubmit={() => void submitCreate()}
+          onCancel={() => {
+            setActiveTemplateId(null);
+            onTogglePicker?.(false);
+          }}
+        />
+      ) : null}
+
+      {flash ? <Flash message={flash} tone={flashTone} /> : null}
+
+      {visible.length === 0 && data.undertakings.length > 0 ? (
         <Empty
           title={filter === 'attention' ? 'Nothing is blocked.' : 'No undertakings in your scope yet.'}
           hint={
@@ -135,7 +232,9 @@ export function MyWorkSurface({
               : 'When an institution authorises work you can see, it appears here with its obligations.'
           }
         />
-      ) : (
+      ) : null}
+
+      {visible.length > 0 ? (
         <div className="op-rows" style={{ marginTop: 8 }}>
           {visible.map(({ undertaking, condition }) => (
             <button
@@ -181,7 +280,132 @@ export function MyWorkSurface({
             </button>
           ))}
         </div>
-      )}
+      ) : null}
     </Surface>
+  );
+}
+
+/**
+ * The entry for a person with no external institution: name the work, in your
+ * own words, by picking one of the five templates (or Start blank). The
+ * template's acceptance criteria become the bar the new undertaking must clear;
+ * its first action is the very next thing the holder does. Nothing here is
+ * mocked — submitting is a governed write.
+ */
+function NewWorkForm({
+  open,
+  selectedTemplate,
+  onSelectTemplate,
+  title,
+  description,
+  onTitle,
+  onDescription,
+  submitting,
+  onSubmit,
+  onCancel,
+}: {
+  open: boolean;
+  selectedTemplate: PersonalWorkTemplate | null;
+  onSelectTemplate: (templateId: string | null) => void;
+  title: string;
+  description: string;
+  onTitle: (value: string) => void;
+  onDescription: (value: string) => void;
+  submitting: boolean;
+  onSubmit: () => void;
+  onCancel: () => void;
+}) {
+  if (!open) return null;
+  const blank = selectedTemplate === null && !title.trim() && !description.trim();
+  return (
+    <div className="op-new-work">
+      <div className="op-new-work-head">
+        <h2 className="op-section-title">Open work in your own name</h2>
+        <p className="op-empty-hint">
+          Pick how you are setting about it. The template's acceptance criteria become the bar the work must
+          clear, and its first action is the very next thing you do.
+        </p>
+      </div>
+
+      <div className="op-template-grid">
+        {PERSONAL_WORK_TEMPLATES.map((template) => (
+          <button
+            key={template.id}
+            type="button"
+            className="op-template-card"
+            data-selected={selectedTemplate?.id === template.id}
+            onClick={() => onSelectTemplate(template.id)}
+          >
+            <span className="op-template-name">{template.name}</span>
+            <span className="op-template-prompt">{template.openingPrompt}</span>
+            <span className="op-template-foot">{template.acceptanceCriteria.length} things to clear</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          className="op-template-card"
+          data-selected={blank}
+          onClick={() => onSelectTemplate(null)}
+        >
+          <span className="op-template-name">Start blank</span>
+          <span className="op-template-prompt">No template. Name the work, and set its own bar.</span>
+          <span className="op-template-foot">You define the criteria</span>
+        </button>
+      </div>
+
+      <div className="op-new-work-form">
+        <label className="op-field">
+          <span className="op-field-label">What is this work, in your own words</span>
+          <input
+            type="text"
+            value={title}
+            placeholder="e.g. Find out why the north gate jams on wet days"
+            onChange={(event) => onTitle(event.target.value)}
+            autoFocus
+          />
+        </label>
+        <label className="op-field">
+          <span className="op-field-label">
+            {selectedTemplate ? `${selectedTemplate.name} — what you are setting out to do` : 'What you are setting out to do'}
+          </span>
+          <textarea
+            rows={3}
+            value={description}
+            placeholder={selectedTemplate ? selectedTemplate.openingPrompt : 'A sentence or two on the shape of the work.'}
+            onChange={(event) => onDescription(event.target.value)}
+          />
+        </label>
+
+        {selectedTemplate ? (
+          <div className="op-template-preview">
+            <span className="op-field-label">This work must clear</span>
+            <ul className="op-criteria-list">
+              {selectedTemplate.acceptanceCriteria.map((criterion) => (
+                <li key={criterion.id}>{criterion.label}</li>
+              ))}
+            </ul>
+            <p className="op-first-action">
+              <span className="op-first-action-label">First step</span>
+              {selectedTemplate.firstAction}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="op-new-work-actions">
+          <button className="op-btn" type="button" onClick={onCancel}>
+            Back
+          </button>
+          <button
+            className="op-btn"
+            data-variant="primary"
+            type="button"
+            disabled={submitting || title.trim().length < 3 || description.trim().length < 10}
+            onClick={onSubmit}
+          >
+            {submitting ? 'Opening…' : 'Open this work'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

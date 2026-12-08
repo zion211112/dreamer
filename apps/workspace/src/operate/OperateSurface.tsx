@@ -48,6 +48,10 @@ export function OperateSurface({
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusStrata, setFocusStrata] = useState<Strata | undefined>(undefined);
+  // The template picker lives open on My Work until the reader picks one; the
+  // Today "Start something new" CTA deep-links here with the picker already up.
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [lastCreatedTemplateId, setLastCreatedTemplateId] = useState<string | null>(null);
   const [dossierOrigin, setDossierOrigin] = useState<'today' | 'work' | 'records'>('work');
   const [dossier, setDossier] = useState<UndertakingDossier | null>(null);
   const [dossierLoading, setDossierLoading] = useState(false);
@@ -166,6 +170,26 @@ export function OperateSurface({
     await loadToday();
   }
 
+  // A person with no external institution starts work of their own from one of
+  // the five templates. The new undertaking opens at Declare, so its next
+  // action is the holder's own baseline gate.
+  async function createPersonal(payload: { templateId: string; title: string; description: string }) {
+    const created = await api.createPersonalUndertaking(payload);
+    notify('Work opened. It is waiting on your baseline declaration.', 'ok');
+    setLastCreatedTemplateId(payload.templateId);
+    setPickerOpen(false);
+    await onRefresh();
+    // Land on the new undertaking so it is seen immediately, on its first step.
+    setDossierOrigin('work');
+    setFocusStrata('commitments');
+    setSelectedId(created.undertaking.id);
+  }
+
+  function openPicker() {
+    setPickerOpen(true);
+    onNavigate('work');
+  }
+
   async function publish(payload: Record<string, unknown>) {
     setPublishing(true);
     setFlash(null);
@@ -194,6 +218,7 @@ export function OperateSurface({
         onOpen={openItem}
         institutionName={data.currentInstitution.name}
         onBrowse={() => onNavigate('work')}
+        onStartNew={openPicker}
       />
     );
   }
@@ -230,6 +255,10 @@ export function OperateSurface({
         actor={actor}
         initialStrata={focusStrata}
         onDeclareBaseline={declareBaseline}
+        onCreatePersonal={createPersonal}
+        pickerOpen={pickerOpen}
+        onTogglePicker={(open) => setPickerOpen(open)}
+        lastCreatedTemplateId={lastCreatedTemplateId}
       />
     );
   }
