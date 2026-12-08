@@ -124,14 +124,26 @@ if the reasoning stops holding.
 
 ## Auth
 
-The current prototype sign-in is the SQLite identity layer in `apps/workspace/server/auth.ts`:
-scrypt password hashes, hashed session tokens in an HttpOnly SameSite=Lax cookie, per-session CSRF,
-and a SQLite sign-in throttle (ADR B20). Better Auth + PostgreSQL/Drizzle remain the production
-target (B12). Do not present localStorage, a client-supplied actor id, or a legacy Supabase path as
-authorization. Registration, two-account tenant isolation, recovery, email delivery, backups, and
-production operations are not yet verified. Platform and actor role/type vocabulary is governed by
-the identity contract and current code; do not assume a client role or actor label confers
-authority.
+Identity is Supabase Auth under B22 (B12 and Better Auth are superseded). Two paths exist:
+
+- **Production path (verified at the API, not yet used by the browser).**
+  `apps/workspace/server/identity.ts` verifies a Supabase JWT and resolves the person, the actor
+  and the active memberships in one PostgreSQL transaction. Send `Authorization: Bearer <token>`.
+  A token with no provisioned person answers 403 `PERSON_NOT_PROVISIONED`; this is deliberate.
+- **Prototype path (what the browser uses).** The SQLite door in `apps/workspace/server/auth.ts`:
+  scrypt hashes, hashed session tokens in an HttpOnly SameSite=Lax cookie, per-session CSRF, and a
+  SQLite sign-in throttle (ADR B20).
+
+Neither path accepts a client-supplied actor id as authority. The two-account tenant boundary is
+proven by `npm run test:rls` and `npm run test:identity` against real PostgreSQL. Do not present
+localStorage, a client-supplied actor id, or a legacy Supabase path as authorization. Recovery,
+email delivery, backups, provisioning and production operations are not yet verified. Platform
+and actor role/type vocabulary is governed by the identity contract and current code; do not
+assume a client role or actor label confers authority.
+
+The kernel still reads the SQLite prototype store. A bearer token therefore resolves to a real
+PostgreSQL actor that the kernel does not know (`ACTOR_NOT_FOUND`) until the kernel moves onto
+PostgreSQL. Do not read the bearer path as an end-to-end deployment.
 
 No universal reputation score (charter A8). No blockchain prerequisite for participation (charter A8).
 

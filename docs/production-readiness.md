@@ -19,6 +19,10 @@ not production-grade), **TARGET** (planned, not built), **UNKNOWN** (no evidence
 | Build and typecheck | `npm run build` exit 0; `npm run build:api` exit 0. |
 | Supabase Auth sign-up | POST `/signup` returned HTTP 200 and persisted a row in `auth.users`. |
 | Reproducible stack | `docker-compose.supabase.yml` boots from an empty volume via its init script. |
+| JWT verification | `npm test` covers signature, expiry, `alg: none`, issuer, audience and subject type. |
+| Identity resolution | `npm run test:identity` — 5 passed. Person, actor and active membership resolved in one transaction; no person, no membership and no actor each refused by name. |
+| Bearer request path | A real GoTrue sign-up token reached `GET /api/bootstrap` (200, the right actor) and `POST /api/commands/execute`. A tampered token returned 401 `INVALID_TOKEN`; an account with no person returned 403 `PERSON_NOT_PROVISIONED`. |
+| Schema matches B22 | Migration `0001` drops the four Better Auth tables and makes `apt_persons.auth_user_id` a uuid. |
 
 The six boundary tests prove: a member sees their own institution and not another's;
 one account cannot read the other account's institution; a person reads only their own
@@ -27,13 +31,17 @@ immediately; and an invitation is readable only by the person whose email claim 
 
 ## Not done — do not read the above as production readiness
 
-- **No application-level JWT verification yet.** The database layer and the auth server
-  are proven. The Express kernel does not yet verify a Supabase JWT and resolve the
-  person and active membership inside the request transaction (B22 clause 3). Until it
-  does, the boundary is proven at the database and not enforced by the API.
-- **`config.ts` still requires Better Auth variables.** `loadConfig` demands
-  `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`. B22 supersedes Better Auth, so this block
-  is stale work, not a working integration.
+- **The bearer path resolves identity in PostgreSQL, but the kernel still reads SQLite.**
+  A verified token now yields the right person and actor, yet the domain records live in
+  the prototype SQLite store. A bearer write therefore answers 404 `ACTOR_NOT_FOUND` —
+  the actor is real in Postgres and unknown to the kernel. Moving the kernel onto
+  PostgreSQL is the next structural task, not a configuration change.
+- **Nothing provisions a person from a sign-up.** An account that has no `apt_persons`
+  row gets `PERSON_NOT_PROVISIONED`, by design; the operator flow that creates the
+  person, institution, membership and actor does not exist yet.
+- **The browser still signs in through the SQLite door.** The gate accepts a Supabase
+  token, but the client has no Supabase sign-in screen, so the cookie path is what a
+  user actually uses today.
 - **Password recovery and invitation email are unproven.** GoTrue is configured against
   Mailpit and sign-up works, but no test drives recovery or an invitation round trip.
 - **Membership acceptance and revocation have no UI.** The rules are enforced in the

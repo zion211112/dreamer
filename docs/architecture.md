@@ -58,6 +58,31 @@ api/                    the Vercel function entry and its bundled server
   mid-use, the client sends the reader back to the access door with that reason instead of
   leaving a surface whose every read now fails.
 
+## The Supabase identity door (B22)
+
+`server/identity.ts` is the second door, and the one a deployment uses:
+
+- `verifySupabaseJwt` checks the signature, the algorithm, the expiry, the issuer,
+  the audience and the subject type. HS256 uses `SUPABASE_JWT_SECRET`; RS256 and
+  ES256 verify against the project's JWKS. `alg: none` is refused.
+- `resolveSupabaseIdentity` opens one transaction, sets the claims as
+  transaction-local configuration, and reads the person, the actor and the active
+  memberships on that same connection. A revocation takes effect on the next
+  request because nothing is cached. No person, no membership and no actor each
+  fail by name: `PERSON_NOT_PROVISIONED`, `MEMBERSHIP_REQUIRED`,
+  `ACTOR_NOT_PROVISIONED`.
+- The operator flag is read from `app_metadata`, which only a service-role holder
+  can write. A claim of the same name at the top level is ignored.
+
+A request that presents `Authorization: Bearer <token>` is resolved once, before
+any route runs, into the same `WorkspaceIdentity` the cookie path produces. A
+broken token answers 401/403 instead of falling back to a cookie, so a broken
+integration cannot hide behind a working one. Bearer requests skip CSRF: they
+carry no ambient credential for a forged request to ride on.
+
+The browser client still signs in through the SQLite door; the bearer path is
+proven at the API and not yet wired to a sign-in screen.
+
 ## The kernel
 
 `apps/workspace/server/engine.ts` exposes one dispatcher, `executeCommand`. Every governed
