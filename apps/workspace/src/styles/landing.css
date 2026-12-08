@@ -21,6 +21,10 @@
   --lp-faint: var(--ink-tertiary);
   --lp-line: var(--border-hairline);
   --lp-accent: var(--gold);
+  /* The directory band inverts the page, so its hairline and its accent are
+     mixed against the band's own ink, not the page's. Both themes follow. */
+  --floor-line: color-mix(in srgb, var(--lp-canvas) 16%, transparent);
+  --floor-accent: color-mix(in srgb, var(--lp-accent) 60%, var(--lp-canvas));
   --lp-accent-soft: var(--gold-bg);
   --lp-serif: var(--font-serif);
   --lp-display: 'Instrument Serif', var(--font-serif);
@@ -39,7 +43,11 @@
     [full-start] var(--lp-edge)
     [content-start] repeat(12, minmax(0, 1fr)) [content-end]
     var(--lp-edge) [full-end];
-  grid-template-rows: 68px minmax(0, 1fr) 52px;
+  /* Two movements: the door fills the first screen, the footer follows below
+     the fold. The page scrolls as one document; nothing inside it scrolls. */
+  grid-template-rows: 68px auto auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: var(--lp-canvas);
   color: var(--lp-ink);
   font-family: var(--lp-sans);
@@ -165,31 +173,6 @@
   gap: 12px;
 }
 
-/* The version door. Forest is the page's second accent and belongs to this
-   one control only, so the eye lands here after the primary action. */
-.lp .enter-ghost {
-  height: 36px;
-  padding: 0 16px;
-  border: 1px solid var(--forest-border);
-  border-radius: var(--radius-sm);
-  font-family: var(--lp-sans);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--forest);
-  background: var(--forest-bg);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color var(--dur) var(--lp-ease), background var(--dur) var(--lp-ease),
-    border-color var(--dur) var(--lp-ease);
-}
-
-.lp .enter-ghost:hover {
-  color: var(--ink-inverse);
-  background: var(--forest-hover);
-  border-color: var(--forest-hover);
-}
-
 .lp .enter {
   display: inline-flex;
   align-items: center;
@@ -217,6 +200,8 @@
 .lp .stage {
   grid-row: 2;
   padding: 32px 0 40px;
+  /* The first screen belongs to the door: nav above, this band, footer after. */
+  min-height: calc(100dvh - 68px);
   overflow: hidden;
   /* A single-screen page centers its one composition in the living band:
      the dead space below the actions was the old page's loudest flaw. */
@@ -537,7 +522,11 @@
   .lp .artifact:focus-within [data-cloak='value'] { animation: none; }
 }
 
-/* ---------- bottom rail ---------- */
+/* ---------- bottom rail ----------
+   The directory: the page's one inverse band, full-bleed on the ink ground,
+   five quiet columns and the place line. Flat by construction — no cards, no
+   shadows, no gradient, no motion of its own. The columns name the rooms;
+   they are not yet destinations, so they are text and not anchors. */
 .lp .floor {
   grid-row: 3;
   gap: 0 24px;
@@ -551,8 +540,84 @@
   animation: lp-enter var(--dur-slow) var(--lp-ease) 620ms both;
 }
 
+.lp .floor-dir {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  gap: 0 24px;
+  padding: 56px 0 28px;
+  background: var(--lp-ink);
+  color: var(--lp-canvas);
+}
+
+.lp .floor-cols {
+  grid-column: 2 / 14;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 32px 24px;
+}
+
+.lp .floor-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* The column words keep the rail's mono voice, in the page's one accent so
+   the inverse band carries a single note of colour and nothing else. */
+.lp .floor-title {
+  margin: 0;
+  font-family: var(--lp-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--floor-accent);
+}
+
+/* The rail's voice is mono, spaced caps. The column lists are product copy,
+   so they drop back to the page's reading face at reading size. */
+.lp .floor-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: var(--lp-sans);
+  font-size: var(--text-base);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--lp-canvas);
+}
+
+/* A placeholder is not a link, so it does not pretend to answer the pointer
+   with a colour change. It settles from dim to full instead: the band is
+   alive, nothing here is a destination yet. */
+.lp .floor-list li {
+  opacity: 0.66;
+  transition: opacity var(--dur) var(--lp-ease);
+}
+
+.lp .floor-list li:hover {
+  opacity: 1;
+}
+
+.lp .floor-base {
+  grid-column: 2 / 14;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 44px;
+  padding-top: 18px;
+  border-top: 1px solid var(--floor-line);
+}
+
 .lp .floor-place {
-  grid-column: 2 / 8;
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -568,8 +633,6 @@
 }
 
 .lp .floor-meta {
-  grid-column: 8 / 14;
-  justify-self: end;
   white-space: nowrap;
 }
 
@@ -634,12 +697,18 @@
 
   .lp .stage {
     align-items: start;
-    overflow-y: auto;
+    overflow: visible;
+    min-height: 0;
     padding: 24px 0 32px;
   }
 
   .lp .hero {
     grid-column: 2 / 14;
+  }
+
+  .lp .floor-cols {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px 24px;
   }
 
   .lp .artifact {
@@ -654,17 +723,13 @@
 @media (max-width: 760px) {
   .lp {
     --lp-edge: 20px;
-    grid-template-rows: 60px minmax(0, 1fr) auto;
+    grid-template-rows: 60px auto auto;
   }
 
   .lp .mark-word {
     font-size: 12px;
     letter-spacing: 0.2em;
     margin-right: -0.2em;
-  }
-
-  .lp .enter-ghost {
-    display: none;
   }
 
   .lp .enter {
@@ -699,13 +764,21 @@
 
   .lp .floor {
     align-items: start;
-    padding: 12px 0 16px;
     font-size: var(--text-2xs);
     letter-spacing: 0.16em;
   }
 
-  .lp .floor-place {
-    grid-column: 2 / 14;
+  .lp .floor-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 20px;
+  }
+
+  .lp .floor-base {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 32px;
+    padding-top: 14px;
   }
 
   .lp .floor-meta {

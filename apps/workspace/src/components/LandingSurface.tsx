@@ -2,11 +2,40 @@ import '../styles/landing.css';
 import { AptLabsMark } from './AptLabsMark';
 
 /**
+ * The footer's columns — the shape of the product, named at the bottom of the
+ * door. These are placeholders: the rooms are listed so the page reads as a
+ * product with an edge to it. They are quiet text rather than anchors because
+ * none of them has a page to go to yet — a band of dead links would be worse
+ * than no band at all.
+ */
+const LP_FLOOR: { title: string; items: string[] }[] = [
+  { title: 'Platform', items: ['Overview', 'Operate', 'Connect', 'Studio', 'Intelligence'] },
+  { title: 'Developers', items: ['Documentation', 'API reference', 'SDKs', 'Integrations', 'Changelog'] },
+  { title: 'Resources', items: ['Research', 'Journal', 'Case studies', 'Newsroom', 'Events'] },
+  { title: 'Company', items: ['About', 'Careers', 'Partners', 'Contact'] },
+  { title: 'Trust', items: ['Security', 'Governance', 'Privacy', 'Terms', 'Status'] },
+];
+
+/** The door's arrow, drawn once and reused by both actions. */
+function DoorArrow() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+      <path
+        d="M2 7.5h10M8.4 3.6l3.9 3.9-3.9 3.9"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="square"
+      />
+    </svg>
+  );
+}
+
+/**
  * The outer door of the workspace.
  *
  * One screen, no explanation. The claim, the product shown as a live artifact,
- * one main action, and the door. A nav of rooms we have not built would be a
- * set of dead links.
+ * one main action, and the door — closed below by the directory: the rooms the
+ * product has, the documents it keeps, the people behind it.
  */
 export function LandingSurface({
   onEnter,
@@ -31,9 +60,6 @@ export function LandingSurface({
         </button>
 
         <div className="nav-actions">
-          <button className="enter-ghost" type="button" onClick={onUnlocked}>
-            Benben 1.0
-          </button>
           <button className="enter" type="button" onClick={onEnter}>
             Sign in
             <svg width="14" height="14" viewBox="0 0 15 15" fill="none" aria-hidden="true">
@@ -55,14 +81,7 @@ export function LandingSurface({
           <div className="actions">
             <button className="pill pill-solid" type="button" onClick={onEnter}>
               Enter the workspace
-              <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
-                <path
-                  d="M2 7.5h10M8.4 3.6l3.9 3.9-3.9 3.9"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="square"
-                />
-              </svg>
+              <DoorArrow />
             </button>
             <button className="pill pill-ghost" type="button" onClick={onUnlocked}>
               Benben 1.0
@@ -122,12 +141,30 @@ export function LandingSurface({
         </div>
       </main>
 
+      {/* The directory on the inverse ground: the page's one inverted band, at
+          the end, closing the door rather than trailing off. */}
       <footer className="floor">
-        <span className="floor-place">
-          <span className="floor-dot" aria-hidden="true" />
-          Kenya
-        </span>
-        <span className="floor-meta">Operated by BenbenOS</span>
+        <div className="floor-dir">
+          <div className="floor-cols">
+            {LP_FLOOR.map((group) => (
+              <div className="floor-col" key={group.title}>
+                <h3 className="floor-title">{group.title}</h3>
+                <ul className="floor-list">
+                  {group.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <div className="floor-base">
+            <span className="floor-place">
+              <span className="floor-dot" aria-hidden="true" />
+              Kenya
+            </span>
+            <span className="floor-meta">Operated by BenbenOS</span>
+          </div>
+        </div>
       </footer>
     </div>
   );
