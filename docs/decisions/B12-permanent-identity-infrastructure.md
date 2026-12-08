@@ -4,10 +4,16 @@
 |---|---|
 | Decision ID | B12 |
 | Date | 2026-11-25 |
-| Status | Accepted |
+| Status | **Superseded** by B22 — Supabase Identity and Row-Level Security (2026-12-08) |
 | Scope | Authentication, canonical person identity, PostgreSQL schema/migrations, and tenant-scoped application authorization |
 | Decision | PostgreSQL is the authoritative system of record. Better Auth owns authentication and session lifecycle. Drizzle ORM owns application schemas and migrations. Domain logic remains provider-independent. Supabase is not an application runtime dependency or requirement. |
 | Supersedes | The Better Auth + Supabase Postgres/RLS deployment requirement in B11 and the conditional Supabase pilot proposal in the 2026-11-25 productive-network architecture. B11's identity/participation principles remain in force. |
+
+> **Superseded (2026-12-08) by [B22](B22-supabase-identity-and-rls.md).** B22 places
+> authentication, session lifecycle, database hosting and the tenant boundary on Supabase, and
+> drops Better Auth. B12's canonical-person, explicit-revocable-membership and individual
+> attribution rules are restated and remain in force in B22. Read B22 for the current decision;
+> this document is retained as the reason the field moved.
 
 ## Context
 
