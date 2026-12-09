@@ -71,3 +71,6 @@ api/_server.mjs
 
 # Session screenshots
 .screenshots/
+
+# Local agent scratch: one-off scripts, probes and screenshots. Never source.
+/.scratch/
