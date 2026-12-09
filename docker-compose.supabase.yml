@@ -12,6 +12,12 @@
 #
 # Nothing here is a secret: the values below are development-only and the
 # production equivalents live outside version control.
+#
+# This is the canonical identity + tenant-boundary stack (B22). It replaces the
+# earlier `docker-compose.identity.yml`, which published `apt_labs` on 54329 and
+# carried a Mailpit the tests never used. The identity/RLS integration suites
+# default to RLS_DATABASE_URL on 54322 — the port this file publishes — because
+# they need the GoTrue-created `auth.users` table, which no other stack creates.
 
 services:
   db:
@@ -71,9 +77,9 @@ services:
   mail:
     image: axllent/mailpit:v1.27
     ports:
-      # Host ports differ from docker-compose.identity.yml's Mailpit so the two
-      # stacks can run at once. GoTrue reaches this service by name on the
-      # compose network; the mapping is only for reading the mail locally.
+      # Host ports are published so a developer can read mail locally. GoTrue
+      # reaches this service by name on the compose network; the mapping is
+      # only for host-side viewing.
       - "127.0.0.1:11025:1025"
       - "127.0.0.1:18025:8025"
 

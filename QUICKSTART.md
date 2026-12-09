@@ -2,9 +2,11 @@
 
 Single source of truth for tools, skills, MCPs, and setup. Read this before starting any coding session.
 
-> **Verified 2026-11-30.** The current runnable workspace is React/Vite + Express in `apps/workspace/`,
-> with a SQLite prototype engine. B12 requires Better Auth + PostgreSQL/Drizzle; do not treat the
-> existing database dependencies or local Docker service as evidence that the full auth migration is done.
+> **Verified 2026-12-09.** The current runnable workspace is React/Vite + Express in `apps/workspace/`.
+> The kernel still runs on SQLite as the default; PostgreSQL + Supabase (B22) is wired for the
+> all-users cutover and is opt-in via `APT_KERNEL_STORE=postgres` and the Supabase env. The local
+> stack is `docker-compose.supabase.yml`; the earlier `docker-compose.identity.yml` (B12-era, Better
+> Auth) has been retired and is no longer a target of any script.
 
 ## Canonical locations
 
@@ -38,18 +40,13 @@ npm run build:api
 npm test
 npm run test:server  # SQLite prototype kernel contracts
 
-# Disposable Postgres test service (tmpfs; disappears when stopped)
-npm run db:test:up
-npm run db:test:down
+# Disposable local identity + kernel stack (Supabase/GoTrue/Postgres/Mailpit)
+npm run db:local:up
+npm run db:local:down
 
-# Local-only email catcher: SMTP 127.0.0.1:1025, inbox http://127.0.0.1:8025
+# Local-only email catcher: SMTP 127.0.0.1:11025, inbox http://127.0.0.1:18025
 npm run mail:local:up
 npm run mail:local:down
-
-# Never run migrations against the existing persistent `postgres` service
-# until its volume contents are explicitly backed up and reviewed.
-# Stop local PostgreSQL without deleting its volume
-npm run db:local:down
 ```
 
 Run scripts from the repository root. Check `package.json` and `apps/workspace/package.json` for the current runtime and test commands.
