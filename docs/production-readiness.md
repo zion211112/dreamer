@@ -30,6 +30,8 @@ not production-grade), **TARGET** (planned, not built), **UNKNOWN** (no evidence
 | Nested transactions | A command that seeds on first use joins the outer transaction instead of failing with "cannot start a transaction within a transaction". |
 | Provisioning | `npm run test:provision` — 2 passed against Supabase. A verified subject becomes a person, an organization, a membership, a kernel actor and a link between them, in one transaction. A second call returns the same identity. |
 | Provisioning route | `POST /api/identity/provision` carries a bearer token, verifies it, provisions, then resolves the identity the server will use. |
+| Membership round trip | `npm run test:memberships` — 1 passed against Supabase. An operator invites an address, only that address may accept, the same token cannot be used twice, and revocation ends the membership at once. |
+| Browser suite after the move | `npm run test:e2e` — 14 passed, exit 0. |
 
 ## Verified in this change set
 
@@ -69,9 +71,14 @@ immediately; and an invitation is readable only by the person whose email claim 
   token, but the client has no Supabase sign-in screen, so the cookie path is what a
   user actually uses today.
 - **Password recovery and invitation email are unproven.** GoTrue is configured against
-  Mailpit and sign-up works, but no test drives recovery or an invitation round trip.
-- **Membership acceptance and revocation have no UI.** The rules are enforced in the
-  database; the flow a person would use does not exist.
+  Mailpit and sign-up works, but no test drives recovery. The invitation round trip is
+  proven at the database and route level; the email that carries the link is not.
+- **Membership administration has no UI.** `POST /api/identity/invitations`,
+  `POST /api/identity/invitations/accept`, `GET /api/identity/memberships` and
+  `DELETE /api/identity/memberships/:id` exist and are tested against the hosted
+  database, but no screen calls them and the invitation token is only ever shown
+  to the operator who created it. There is no email delivery: the operator must
+  carry the token out of band.
 - **No backup or restore rehearsal.** No automated backup exists against the Supabase
   volume, so the "backups and tested restoration" requirement is **TARGET**.
 - **Production hosting is not configured.** The local stack uses plain PostgreSQL plus

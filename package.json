@@ -18,6 +18,7 @@
     "ci": "npm run build && npm run build:api && npm test && npm run test:server && npm run test:e2e",
     "test:server": "cd apps/workspace && tsx server/verify.ts",
     "test:provision": "vitest run apps/workspace/server/provision.integration.test.ts",
+    "test:memberships": "vitest run apps/workspace/server/memberships.integration.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:generate:test": "drizzle-kit generate --config=drizzle.test.config.ts",

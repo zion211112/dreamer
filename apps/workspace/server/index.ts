@@ -17,6 +17,12 @@ import {
 } from './auth.js';
 import { IdentityError, bearerToken, createSupabaseIdentityGate } from './identity.js';
 import { provisionPerson } from './provision.js';
+import {
+  acceptInvitation,
+  createInvitation,
+  listMemberships,
+  revokeMembership,
+} from './memberships.js';
 import { kernelPool, kernelUrlFromEnv } from './db/kernel/connect.js';
 import { getToday } from './today.js';
 import { getWorkspaceMetrics } from './metrics.js';
@@ -98,7 +104,7 @@ const provisionPool = supabaseGate ? kernelPool(kernelUrlFromEnv()) : null!;
 // Routes that carry a bearer token but no resolved identity yet. Provisioning
 // is the one case: the account is proven, the person does not exist, so the
 // resolver would refuse before the route could act.
-const BEARER_ONLY = new Set(['/api/identity/provision']);
+const BEARER_ONLY = new Set(['/api/identity/provision', '/api/identity/invitations/accept']);
 
 app.use(async (req, res, next) => {
   const token = bearerToken(req.headers.authorization);
@@ -164,6 +170,111 @@ app.use(async (req, res, next) => {
 
 // Session and account endpoints (login, logout, session, password).
 app.use('/api/auth', await createAuthRouter(db));
+
+// Membership administration. The caller's own institution comes from the
+// resolved identity, never from the request: a body cannot move a person
+// between institutions.
+function callerOrganization(res: express.Response): string | null {
+  const memberships = (res as any).locals?.memberships as { organizationId: string }[] | undefined;
+  return memberships?.[0]?.organizationId ?? null;
+}
+
+function requireOperator(req: express.Request, res: express.Response): boolean {
+  const identity = (req as any).locals?.identity as { isOperator?: boolean } | undefined;
+  if (!identity?.isOperator) {
+    res.status(403).json({ error: 'Only an operator may manage membership.', code: 'OPERATOR_REQUIRED' });
+    return false;
+  }
+  return true;
+}
+
+app.get('/api/identity/memberships', async (req, res) => {
+  if (!requireOperator(req, res)) return;
+  const organizationId = callerOrganization(res);
+  if (!organizationId) {
+    res.status(403).json({ error: 'This account holds no membership.', code: 'MEMBERSHIP_REQUIRED' });
+    return;
+  }
+  try {
+    res.json({ ok: true, organizationId, memberships: await listMemberships(provisionPool, organizationId) });
+  } catch (err) {
+    console.error('[apt-labs] membership list failed', err);
+    res.status(500).json({ error: 'Memberships could not be read.', code: 'MEMBERSHIP_READ_FAILED' });
+  }
+});
+
+app.post('/api/identity/invitations', async (req, res) => {
+  if (!requireOperator(req, res)) return;
+  const organizationId = callerOrganization(res);
+  const identity = (req as any).locals?.identity as { personId?: string } | undefined;
+  if (!organizationId || !identity?.personId) {
+    res.status(403).json({ error: 'This account holds no membership.', code: 'MEMBERSHIP_REQUIRED' });
+    return;
+  }
+  try {
+    const { email, role } = (req.body ?? {}) as { email?: string; role?: string };
+    const invitation = await createInvitation(provisionPool, {
+      organizationId,
+      email: String(email ?? ''),
+      role: String(role ?? 'member'),
+      createdByPersonId: identity.personId,
+    });
+    res.json({ ok: true, invitation });
+  } catch (err) {
+    if (err instanceof IdentityError) {
+      res.status(err.statusCode).json({ error: err.message, code: err.code });
+      return;
+    }
+    console.error('[apt-labs] invitation failed', err);
+    res.status(500).json({ error: 'The invitation could not be created.', code: 'INVITE_FAILED' });
+  }
+});
+
+app.post('/api/identity/invitations/accept', async (req, res) => {
+  if (!supabaseGate) {
+    res.status(401).json({ error: 'This deployment accepts no bearer tokens.', code: 'UNAUTHENTICATED' });
+    return;
+  }
+  const token = bearerToken(req.headers.authorization);
+  if (!token) {
+    res.status(401).json({ error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
+    return;
+  }
+  try {
+    const claims = await supabaseGate.verify(token);
+    const body = (req.body ?? {}) as { invitationToken?: string; displayName?: string };
+    const provisioned = await acceptInvitation(
+      provisionPool,
+      claims,
+      String(body.invitationToken ?? ''),
+      String(body.displayName ?? '')
+    );
+    const resolved = await supabaseGate.resolve(token);
+    res.json({ ok: true, ...provisioned, actorId: resolved.actorId, personId: resolved.personId });
+  } catch (err) {
+    if (err instanceof IdentityError) {
+      res.status(err.statusCode).json({ error: err.message, code: err.code });
+      return;
+    }
+    console.error('[apt-labs] invitation acceptance failed', err);
+    res.status(500).json({ error: 'The invitation could not be accepted.', code: 'INVITE_ACCEPT_FAILED' });
+  }
+});
+
+app.delete('/api/identity/memberships/:id', async (req, res) => {
+  if (!requireOperator(req, res)) return;
+  try {
+    await revokeMembership(provisionPool, String(req.params.id));
+    res.json({ ok: true });
+  } catch (err) {
+    if (err instanceof IdentityError) {
+      res.status(err.statusCode).json({ error: err.message, code: err.code });
+      return;
+    }
+    console.error('[apt-labs] revocation failed', err);
+    res.status(500).json({ error: 'The membership could not be revoked.', code: 'REVOKE_FAILED' });
+  }
+});
 
 // Provisioning: a verified Supabase account becomes a person, a membership and
 // a kernel actor. Idempotent, and it never creates an institution.
