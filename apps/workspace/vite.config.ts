@@ -2,6 +2,16 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Windows Defender locks files in the system temp dir, so esbuild cannot delete
+// its >1MB scratch files and the build dies with "Access is denied". Point the
+// temp dir at a project-local folder Defender does not scan.
+const esbuildTmp = join(process.cwd(), '.esbuild-tmp');
+mkdirSync(esbuildTmp, { recursive: true });
+process.env.TEMP = esbuildTmp;
+process.env.TMP = esbuildTmp;
 
 // The dev server and the API it proxies to are both configurable, because the
 // browser suite must not share ports with a developer's `npm run dev`. Without
