@@ -64,6 +64,66 @@ export const invitations = pgTable('invitations', {
   createdAt: createdAt(),
 }, (table) => [index('invitations_org_email_idx').on(table.organizationId, table.email)]);
 
+
+// A mandate is the authority a person exercises on behalf of an organisation,
+// and it is deliberately separate from membership (B23 §4.3). Membership says
+// who belongs; a mandate says what they may decide, until when, and on whose
+// grant. Succession never deletes: revoking sets `revoked_at` and the granter,
+// so leadership change stays legible in the record.
+export const mandates = pgTable('mandates', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  personId: text('person_id').notNull().references(() => aptPersons.id, { onDelete: 'cascade' }),
+  role: text('role').notNull(),
+  authorityScopeJson: text('authority_scope_json').notNull(),
+  grantedByMandateId: text('granted_by_mandate_id'),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  revokedByMandateId: text('revoked_by_mandate_id'),
+}, (table) => [
+  // One active office per person per organisation: a second chairperson must
+  // arrive by succession, not by overlap.
+  uniqueIndex('mandate_active_person_org_uq')
+    .on(table.organizationId, table.personId)
+    .where(sql`${table.revokedAt} is null`),
+  index('mandates_org_idx').on(table.organizationId),
+  index('mandates_person_idx').on(table.personId),
+]);
+
+// Channels carry the consent ledger that the WhatsApp integration depends on
+// (B23 §4.7). A verified phone number or display name attaches to an existing
+// person; it never creates one, and an outbound message has no path to the
+// queue without an active consent row for its purpose.
+export const channelIdentities = pgTable('channel_identities', {
+  id: text('id').primaryKey(),
+  personId: text('person_id').notNull().references(() => aptPersons.id, { onDelete: 'cascade' }),
+  channel: text('channel').notNull(),
+  verifiedIdentifier: text('verified_identifier').notNull(),
+  verifiedAt: timestamp('verified_at', { withTimezone: true }),
+  status: text('status').notNull().default('pending'),
+  createdAt: createdAt(),
+}, (table) => [
+  // One live identity per transport per person; re-linking replaces rather
+  // than accumulates, so the queue can never split a person in two.
+  uniqueIndex('channel_identity_person_channel_uq').on(table.personId, table.channel),
+]);
+
+export const channelConsent = pgTable('channel_consent', {
+  id: text('id').primaryKey(),
+  personId: text('person_id').notNull().references(() => aptPersons.id, { onDelete: 'cascade' }),
+  channel: text('channel').notNull(),
+  purpose: text('purpose').notNull(),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+  evidenceText: text('evidence_text'),
+}, (table) => [
+  uniqueIndex('channel_consent_active_uq')
+    .on(table.personId, table.channel, table.purpose)
+    .where(sql`${table.withdrawnAt} is null`),
+]);
+
+
 export const actorMemberships = pgTable('actor_memberships', {
   id: text('id').primaryKey(),
   organizationId: text('organization_id').notNull(),
@@ -81,6 +141,36 @@ export const actorMemberships = pgTable('actor_memberships', {
   uniqueIndex('actor_memberships_active_actor_org_uq').on(table.actorId, table.organizationId).where(sql`${table.revokedAt} is null`),
   index('actor_memberships_org_idx').on(table.organizationId),
 ]);
+// Resolutions are the only object that carries a group decision (B23 §4.6).
+// A chat message is not a resolution, and there is no command that writes one
+// from a message — that distinction is the whole point of the table.
+export const meetings = pgTable('meetings', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull(),
+  location: text('location'),
+  status: text('status').notNull().default('scheduled'),
+  quorumRequired: text('quorum_required').notNull().default('majority'),
+  recordedByPersonId: text('recorded_by_person_id').references(() => aptPersons.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}, (table) => [index('meetings_org_idx').on(table.organizationId)]);
+
+export const resolutions = pgTable('resolutions', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  meetingId: text('meeting_id').notNull().references(() => meetings.id, { onDelete: 'restrict' }),
+  title: text('title').notNull(),
+  proposal: text('proposal').notNull(),
+  decision: text('decision').notNull(),
+  votesFor: text('votes_for').notNull().default('0'),
+  votesAgainst: text('votes_against').notNull().default('0'),
+  votesAbstain: text('votes_abstain').notNull().default('0'),
+  quorumMet: text('quorum_met').notNull(),
+  producedUndertakingId: text('produced_undertaking_id'),
+  decidedByPersonId: text('decided_by_person_id').references(() => aptPersons.id, { onDelete: 'set null' }),
+  decidedAt: timestamp('decided_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index('resolutions_meeting_idx').on(table.meetingId)]);
 
 export const workspaceSchema = {
   aptPersons,
@@ -88,4 +178,9 @@ export const workspaceSchema = {
   organizationMemberships,
   invitations,
   actorMemberships,
+  mandates,
+  meetings,
+  resolutions,
+  channelIdentities,
+  channelConsent,
 };

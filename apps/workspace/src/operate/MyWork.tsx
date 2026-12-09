@@ -8,8 +8,20 @@ import type {
 } from '../../shared/types';
 import { PERSONAL_WORK_TEMPLATES } from '../../shared/types';
 import { ChevronRight, Plus } from '../components/icons';
-import { UndertakingDetail, type Strata } from './Undertaking';
-import { Chip, Empty, ErrorNote, Flash, Loading, Segmented, Surface, dueLabel, money, shortDate } from './ui';
+import { HandoverBriefField, UndertakingDetail, type Strata } from './Undertaking';
+import { deriveHandover } from './handover';
+import {
+  Chip,
+  Empty,
+  FieldFrame,
+  FieldMeter,
+  Flash,
+  Segmented,
+  Surface,
+  dueLabel,
+  money,
+  shortDate,
+} from './ui';
 
 type Filter = 'all' | 'attention';
 
@@ -144,6 +156,30 @@ export function MyWorkSurface({
             : undefined
         }
         templateId={lastCreatedTemplateId}
+        /* The brief resolves names here: the label set lives on the bootstrap
+           read, and the brief only needs readable names. */
+        handoverExtra={
+          dossier ? (
+            <HandoverBriefField
+              buildBrief={(recipient) => {
+                // The dossier does not carry the label set, so names resolve
+                // from the bootstrap read the list already holds.
+                const nameOf = (id: string) =>
+                  data.institutions.find((institution) => institution.id === id)?.name ??
+                  data.actors.find((entry) => entry.id === id)?.name ??
+                  id;
+                const handover = deriveHandover(dossier, nameOf, lastCreatedTemplateId);
+                return [
+                  recipient
+                    ? 'Handover brief for ' + recipient + ' · ' + dossier.undertaking.code
+                    : 'Handover brief · ' + dossier.undertaking.code,
+                  '',
+                  handover.text,
+                ].join('\n');
+              }}
+            />
+          ) : null
+        }
       />
     );
   }
@@ -193,7 +229,7 @@ export function MyWorkSurface({
         {onCreatePersonal ? (
           <button
             className="op-btn"
-            data-variant={data.undertakings.length === 0 ? 'primary' : 'quiet'}
+            data-variant="forest"
             type="button"
             onClick={() => openPickerFor(null)}
           >
@@ -334,6 +370,7 @@ function NewWorkForm({
             type="button"
             className="op-template-card"
             data-selected={selectedTemplate?.id === template.id}
+            aria-pressed={selectedTemplate?.id === template.id}
             onClick={() => onSelectTemplate(template.id)}
           >
             <span className="op-template-name">{template.name}</span>
@@ -345,6 +382,7 @@ function NewWorkForm({
           type="button"
           className="op-template-card"
           data-selected={blank}
+          aria-pressed={blank}
           onClick={() => onSelectTemplate(null)}
         >
           <span className="op-template-name">Start blank</span>
@@ -354,27 +392,37 @@ function NewWorkForm({
       </div>
 
       <div className="op-new-work-form">
-        <label className="op-field">
-          <span className="op-field-label">What is this work, in your own words</span>
+        <FieldFrame
+          label="What is this work, in your own words?"
+          hint="The title the record will carry. Name the thing, not the ambition."
+        >
           <input
+            className="op-input"
             type="text"
             value={title}
             placeholder="e.g. Find out why the north gate jams on wet days"
             onChange={(event) => onTitle(event.target.value)}
             autoFocus
+            maxLength={120}
           />
-        </label>
-        <label className="op-field">
-          <span className="op-field-label">
-            {selectedTemplate ? `${selectedTemplate.name} — what you are setting out to do` : 'What you are setting out to do'}
-          </span>
+        </FieldFrame>
+        <FieldFrame
+          label={
+            selectedTemplate
+              ? `${selectedTemplate.name} — what you are setting out to do`
+              : 'What are you setting out to do?'
+          }
+          hint="A sentence or two. This is the purpose a successor reads first."
+        >
           <textarea
+            className="op-input"
             rows={3}
             value={description}
             placeholder={selectedTemplate ? selectedTemplate.openingPrompt : 'A sentence or two on the shape of the work.'}
             onChange={(event) => onDescription(event.target.value)}
           />
-        </label>
+          <FieldMeter value={description} min={10} />
+        </FieldFrame>
 
         {selectedTemplate ? (
           <div className="op-template-preview">
@@ -392,6 +440,12 @@ function NewWorkForm({
         ) : null}
 
         <div className="op-new-work-actions">
+          <span className="op-section-meta">
+            {selectedTemplate
+              ? 'Opens at Declare · ' + (selectedTemplate.acceptanceCriteria.length + ' criteria') +
+                ' · first step: ' + selectedTemplate.firstAction
+              : 'Opens at Declare · no template criteria'}
+          </span>
           <button className="op-btn" type="button" onClick={onCancel}>
             Back
           </button>

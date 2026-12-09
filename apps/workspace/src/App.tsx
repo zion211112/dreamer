@@ -33,6 +33,7 @@ import './styles/connect.css';
 import './styles/unlocked.css';
 import { CommandPalette } from './components/InspectorAndPalette';
 import { ProfilePanel } from './components/ProfilePanel';
+import { ContextStrip } from './operate/ContextStrip';
 
 type ModuleId = 'operate' | 'connect' | 'studio';
 type OperateModule = 'today' | 'work' | 'community' | 'records' | 'network';
@@ -535,6 +536,11 @@ export function App() {
         </nav>
 
         <div className="rail-spacer" />
+
+        {/* Whose authority the next action carries. Silent when you belong to nothing. */}
+        <div className="rail-context">
+          <ContextStrip />
+        </div>
 
         <div className="rail-dock">
           <button

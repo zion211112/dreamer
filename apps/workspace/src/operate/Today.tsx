@@ -1,4 +1,5 @@
 import type { TodayPayload, TodayItem } from '../../shared/types';
+import { ArrowRight } from '../components/icons';
 import { Empty, ErrorNote, Loading, Row, Section, Stats, Surface, shortDate } from './ui';
 
 /**
@@ -105,8 +106,12 @@ export function TodaySurface({
                   <button className="op-btn" data-variant="primary" type="button" onClick={onStartNew}>
                     Start something new
                   </button>
-                  <button className="op-btn" type="button" onClick={onBrowse}>
+                  {/* Nuance, not a second primary: this is a real exit from the
+                      empty state, so it carries the same Forest mark as the
+                      My work control, one step quieter in weight. */}
+                  <button className="op-btn" data-variant="forest-quiet" type="button" onClick={onBrowse}>
                     Browse the portfolio
+                    <ArrowRight size={12} aria-hidden="true" />
                   </button>
                 </>
               }

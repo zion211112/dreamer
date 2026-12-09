@@ -50,6 +50,85 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+// ── Institutional context (B23) ─────────────────────────────────────────────
+// A person may hold offices in more than one organisation. The workspace must
+// never guess which one a write belongs to, so the active context is explicit:
+// either the person's own institution, or one organisation under one mandate.
+
+export interface OrganisationContext {
+  organisationId: string;
+  organisationName: string;
+  role: string;
+  mandateId: string;
+  expiresAt: string | null;
+}
+
+export interface OrganisationSummary {
+  id: string;
+  name: string;
+  kind: string;
+  role: string;
+  memberCount: number;
+}
+
+export interface ActiveContext {
+  kind: 'personal' | 'organisation';
+  organisationId?: string;
+  organisationName?: string;
+  mandate?: { id: string; role: string; expiresAt: string | null };
+}
+
+export interface OrganisationMember {
+  personId: string;
+  displayName: string;
+  email: string;
+  role: string;
+  membershipId: string;
+  mandate: { id: string; role: string; expiresAt: string | null; revokedAt: string | null } | null;
+}
+
+export interface MeetingSummary {
+  id: string;
+  title: string;
+  scheduledAt: string;
+  status: 'scheduled' | 'held' | 'cancelled';
+  quorumRequired: number;
+  presentCount: number;
+  resolutions: Array<{
+    id: string;
+    title: string;
+    decision: 'carried' | 'rejected' | 'deferred';
+    votesFor: number;
+    votesAgainst: number;
+    decidedAt: string;
+  }>;
+}
+
+export interface ChannelState {
+  identities: Array<{
+    id: string;
+    channel: string;
+    verifiedIdentifier: string;
+    personId: string;
+    status: string;
+  }>;
+  consent: Array<{
+    personId: string;
+    channel: string;
+    purpose: string;
+    grantedAt: string;
+    withdrawnAt: string | null;
+  }>;
+  outbox: Array<{
+    id: string;
+    personId: string;
+    channel: string;
+    purpose: string;
+    body: string;
+    status: string;
+    createdAt: string;
+  }>;
+}
 export interface WorkspaceSession {
   personId: string;
   displayName: string;
@@ -205,6 +284,116 @@ export const api = {
 
   bootstrap(actorId: string) {
     return apiFetch<BootstrapPayload>(`/api/bootstrap?actorId=${encodeURIComponent(actorId)}`);
+  },
+
+  // ── Institutional context (B23) ──
+  contexts() {
+    return apiFetch<{ personal: boolean; contexts: OrganisationContext[] }>('/api/contexts');
+  },
+
+  /** Switching context is a write: it decides whose authority the next command carries. */
+  switchContext(organisationId: string | null) {
+    return apiFetch<{ context: ActiveContext }>('/api/contexts/switch', {
+      method: 'POST',
+      body: JSON.stringify({ organisationId }),
+    });
+  },
+
+  organisations() {
+    return apiFetch<OrganisationSummary[]>('/api/organisations');
+  },
+
+  createOrganisation(name: string, kind: string) {
+    return apiFetch<{ organisationId: string; mandateId: string }>('/api/organisations', {
+      method: 'POST',
+      body: JSON.stringify({ name, kind }),
+    });
+  },
+
+  organisationPeople(organisationId: string) {
+    return apiFetch<OrganisationMember[]>(
+      `/api/organisations/${encodeURIComponent(organisationId)}/people`
+    );
+  },
+
+  inviteMember(organisationId: string, email: string, role: string) {
+    return apiFetch<{ invitationId: string; token: string; expiresAt: string }>(
+      `/api/organisations/${encodeURIComponent(organisationId)}/invitations`,
+      { method: 'POST', body: JSON.stringify({ email, role }) }
+    );
+  },
+
+  acceptInvitation(token: string) {
+    return apiFetch<{ organisationId: string; membershipId: string }>('/api/invitations/accept', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+  },
+
+  grantMandate(organisationId: string, personId: string, role: string, expiresInDays: number | null) {
+    return apiFetch<{ mandateId: string }>(
+      `/api/organisations/${encodeURIComponent(organisationId)}/mandates`,
+      { method: 'POST', body: JSON.stringify({ personId, role, expiresInDays }) }
+    );
+  },
+
+  revokeMandate(mandateId: string) {
+    return apiFetch<{ ok: true }>(`/api/mandates/${encodeURIComponent(mandateId)}`, { method: 'DELETE' });
+  },
+
+  meetings(organisationId: string) {
+    return apiFetch<MeetingSummary[]>(
+      `/api/organisations/${encodeURIComponent(organisationId)}/meetings`
+    );
+  },
+
+  createMeeting(organisationId: string, title: string, scheduledAt: string, quorumRequired: number) {
+    return apiFetch<{ meetingId: string }>(
+      `/api/organisations/${encodeURIComponent(organisationId)}/meetings`,
+      { method: 'POST', body: JSON.stringify({ title, scheduledAt, quorumRequired }) }
+    );
+  },
+
+  recordAttendance(meetingId: string, personId: string, state: string) {
+    return apiFetch<{ ok: true }>(`/api/meetings/${encodeURIComponent(meetingId)}/attendance`, {
+      method: 'POST',
+      body: JSON.stringify({ personId, state }),
+    });
+  },
+
+  recordResolution(
+    meetingId: string,
+    input: { title: string; proposal: string; decision: string; votesFor: number; votesAgainst: number; votesAbstain: number }
+  ) {
+    return apiFetch<{ resolutionId: string }>(
+      `/api/meetings/${encodeURIComponent(meetingId)}/resolutions`,
+      { method: 'POST', body: JSON.stringify(input) }
+    );
+  },
+
+  channels() {
+    return apiFetch<ChannelState>('/api/channels');
+  },
+
+  linkChannel(personId: string, channel: string, verifiedIdentifier: string) {
+    return apiFetch<{ ok: true }>('/api/channels/link', {
+      method: 'POST',
+      body: JSON.stringify({ personId, channel, verifiedIdentifier }),
+    });
+  },
+
+  grantConsent(personId: string, channel: string, purpose: string, evidenceText: string) {
+    return apiFetch<{ ok: true }>('/api/channels/consent', {
+      method: 'POST',
+      body: JSON.stringify({ personId, channel, purpose, evidenceText }),
+    });
+  },
+
+  withdrawConsent(personId: string, channel: string, purpose: string) {
+    return apiFetch<{ ok: true }>('/api/channels/consent/withdraw', {
+      method: 'POST',
+      body: JSON.stringify({ personId, channel, purpose }),
+    });
   },
 
   /** One older page of the ledger, newest first, keyed by the last seq held. */

@@ -469,10 +469,75 @@
 
 .op-detail-purpose {
   margin: 16px 0 0;
-  max-width: 68ch;
+  /* Sits directly above the header's full-width lines; a narrower measure
+     read as a stray orphan on the right. */
+  max-width: 84ch;
   font-size: var(--text-base);
   line-height: 1.6;
   color: var(--ink-secondary);
+}
+
+/* The record's condition in one line, above the chips it summarises. */
+.op-facts-note {
+  margin: 14px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  line-height: 1.6;
+  color: var(--ink-tertiary);
+}
+
+/* ---------- Next action: the one line that says what moves the record -----
+   A hairline on the left, no fill, no icon chatter. It reads as an annotation
+   of the head, the way a margin note does — not as a banner. Only the label
+   takes the accent, and only because this is the one thing waiting. */
+
+.op-next {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px 20px;
+  margin: 24px 0 0;
+  padding: 14px 0 14px 16px;
+  border-left: 2px solid var(--gold);
+}
+
+.op-next-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.op-next-body { min-width: 0; }
+
+.op-next-title {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-primary);
+}
+
+.op-next-text {
+  display: block;
+  margin-top: 4px;
+  max-width: 74ch;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.op-next .op-btn { align-self: center; white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .op-next {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding-left: 14px;
+  }
+  .op-next .op-btn { justify-self: start; padding-left: 0; }
 }
 
 .op-facts {
@@ -733,6 +798,12 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* Buttons sit in grids (the brief field) as often as in flex rows; without
+     this the text box stretches the control and the label stops sharing an
+     edge with its input. */
+  justify-content: center;
+  flex: none;
+  white-space: nowrap;
   padding: 8px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-xs);
@@ -746,6 +817,7 @@
 }
 
 .op-btn:hover { background: var(--bg-hover); }
+.op-btn:active { transform: translateY(1px); }
 .op-btn:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
 .op-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -756,6 +828,41 @@
 }
 
 .op-btn[data-variant='primary']:hover { background: var(--ink-primary-hover); }
+
+/* The one deliberate colour in the system: Forest marks an action you can
+   take right now. It is not decoration — it only ever appears on a control
+   that does something, so its rarity is what makes it readable. */
+.op-btn[data-variant='forest'] {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: #fbfaf6;
+}
+
+.op-btn[data-variant='forest']:hover {
+  border-color: var(--forest-hover);
+  background: var(--forest-hover);
+}
+
+/* Ink on forest reads harder than white does on paper; keep the ring outside
+   the fill so the focus state survives the dark ground in both themes. */
+.op-btn[data-variant='forest']:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 1px;
+}
+
+/* The quieter half of the pair: same Forest mark, held in the text and the
+   border rather than poured into a fill, so two controls in one state do not
+   shout for the same attention. */
+.op-btn[data-variant='forest-quiet'] {
+  border-color: var(--forest-border);
+  background: transparent;
+  color: var(--forest);
+}
+
+.op-btn[data-variant='forest-quiet']:hover {
+  border-color: var(--forest);
+  background: var(--forest-bg);
+}
 
 .op-btn[data-variant='quiet'] { border-color: transparent; background: transparent; color: var(--ink-secondary); }
 .op-btn[data-variant='quiet']:hover { background: var(--bg-hover); color: var(--ink-primary); }
@@ -976,20 +1083,113 @@
 
 .op-form-head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-hairline);
 }
 
-.op-field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.op-form-head-main { min-width: 0; }
 
-.op-field > span {
+.op-form-head .op-section-title { margin: 0; }
+
+.op-form-lede {
+  margin: 8px 0 0;
+  max-width: 62ch;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+/* "2 of 3" — the progress is counted, not estimated. */
+.op-form-progress {
+  flex: none;
+  padding-top: 2px;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  letter-spacing: 0.13em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink-tertiary);
+}
+
+.op-field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+
+/* Labels here are questions in the reader's language, so they take the body
+   face — the mono face stays for the numbering and the counters. */
+.op-field > span {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+.op-field .op-field-q {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.op-field .op-field-optional {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  white-space: nowrap;
+}
+
+.op-field .op-field-hint {
+  margin-top: -2px;
+  max-width: 64ch;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-tertiary);
+}
+
+.op-field .op-field-meter {
+  align-self: flex-end;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.op-field .op-field-meter[data-met='true'] { color: var(--ep-canon); }
+
+/* A numbered question: the step tag sits in the gutter, before the control.
+   The input fills the gutter's right track, so a numbered or unnumbered
+   field lays out identically. */
+.op-field > .op-step-gutter {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+}
+
+/* Track both children onto their columns: the base input's width:100% would
+   otherwise size the auto track on top of the 40px one and overflow the
+   form by 40px. */
+.op-field > .op-step-gutter > .op-form-step { grid-column: 1; grid-row: 1; }
+.op-field > .op-step-gutter > .op-input {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.op-form-step {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  color: var(--ink-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .op-input {
@@ -1372,6 +1572,7 @@
 @media (prefers-reduced-motion: reduce) {
   .op-skeleton-line { animation: none; }
   .op-row, .op-und, .op-btn { transition: none; }
+  .op-btn:active { transform: none; }
 }
 
 /* Phones: a ledger becomes stacked records, never a crushed table. */
@@ -1921,9 +2122,36 @@
 
 .op-new-work-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+/* What the write will do, stated on the left of the buttons it describes. */
+.op-new-work-actions .op-section-meta {
+  margin-right: auto;
+  text-align: left;
+  white-space: normal;
+  max-width: 62ch;
+  line-height: 1.5;
+}
+
+/* Recipient + copy: one control, two halves. */
+.op-brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
-  margin-top: 16px;
+}
+
+.op-handover-extra {
+  max-width: 72ch;
+  margin-top: 4px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-hairline);
 }
 
 /* Handover: a derived brief, not a record. */
@@ -1995,4 +2223,150 @@
   .op-template-card:hover {
     transform: none;
   }
+}
+
+/* ── Institutional context strip (B23) ────────────────────────────────────────
+   Authority is stated once, quietly, at the top of the page it governs: a
+   hairline trigger that opens a list of the places you may act from. It uses
+   only the existing ink/paper ladder and mono meta — no new visual language. */
+.ctx-root {
+  position: relative;
+  display: inline-flex;
+}
+
+.ctx-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.ctx-trigger:hover,
+.ctx-trigger[aria-expanded='true'] {
+  color: var(--ink-primary);
+  border-color: color-mix(in srgb, var(--n9) 22%, transparent);
+  background: color-mix(in srgb, var(--n9) 3%, transparent);
+}
+
+/* Acting for an organisation is a different state, not a louder one. */
+.ctx-trigger.is-practice {
+  color: var(--ink-primary);
+  border-color: color-mix(in srgb, var(--n9) 22%, transparent);
+}
+
+.ctx-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink-tertiary);
+}
+
+.ctx-trigger.is-practice .ctx-dot {
+  background: var(--ink-primary);
+}
+
+.ctx-caret {
+  font-size: 9px;
+  color: var(--ink-tertiary);
+}
+
+.ctx-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  min-width: 300px;
+  max-width: 360px;
+  padding: 10px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--paper-raised, #fffefb);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.ctx-menu-title,
+.ctx-menu-foot {
+  margin: 0;
+  padding: 4px 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1.5;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.ctx-menu-foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline);
+  margin-top: 6px;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 10.5px;
+}
+
+.ctx-option {
+  display: grid;
+  grid-template-rows: auto auto;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ctx-option:hover,
+.ctx-option:focus-visible {
+  background: color-mix(in srgb, var(--n9) 4%, transparent);
+  outline: none;
+}
+
+.ctx-option.is-active {
+  background: color-mix(in srgb, var(--n9) 7%, transparent);
+}
+
+.ctx-option-name {
+  font-family: var(--font-serif);
+  font-size: 14px;
+  color: var(--ink-primary);
+}
+
+.ctx-option-meta {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.ctx-error {
+  margin: 6px 0 0;
+  padding: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--danger-ink, #8a2f26);
+}
+/* The rail is a single column; the strip sits above the dock, flush with it. */
+.rail-context {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 2px;
+}
+
+.rail-context .ctx-menu {
+  left: calc(100% + 10px);
+  top: 0;
 }

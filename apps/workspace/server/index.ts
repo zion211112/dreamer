@@ -22,6 +22,35 @@ import {
   type SupabaseIdentityGate,
 } from './identity.js';
 import { provisionPerson } from './provision.js';
+import { AuthorityError, resolveContext, listContexts, grantMandate, revokeMandate } from './mandates.js';
+import {
+  createOrganisation,
+  listOrganisationsFor,
+  listMembers,
+  createInvitation as createPilotInvitation,
+  acceptInvitation as acceptPilotInvitation,
+} from './organisations.js';
+import {
+  GovernanceError,
+  initGovernanceSchema as defineGovernanceTables,
+  type ResolutionDecision,
+  createMeeting,
+  getMeeting,
+  listMeetings,
+  recordAttendance,
+  computeQuorum,
+  recordResolution,
+  listResolutions,
+} from './governance.js';
+import {
+  ChannelError,
+  initChannelSchema as defineChannelTables,
+  linkChannel,
+  recordConsent,
+  withdrawConsent,
+  type Channel,
+  type ConsentPurpose,
+} from './channels.js';
 import {
   acceptInvitation,
   createInvitation,
@@ -49,6 +78,10 @@ import {
 const db = getDb();
 const BOOTED_AT = Date.now();
 initSbtSchema(db);
+// B23 institutional tables. Both are idempotent and additive: an existing
+// database gains them on the next boot without touching a row it already holds.
+await defineGovernanceTables(db);
+await defineChannelTables(db);
 // The browser suite needs a deterministic world to assert against; the shipped
 // workspace starts empty. APT_E2E is set only by playwright.config.ts, and the
 // suite already runs on a throwaway database.
@@ -434,6 +467,391 @@ function handleError(res: express.Response, err: unknown) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Institutional context (B23)
+// ---------------------------------------------------------------------------
+// A signed-in person is not the same thing as the organisation they act for.
+// Authority here is an active mandate, resolved on the server; the client may
+// choose WHICH of its own contexts to act in and can never choose what that
+// context is allowed to do. Everything below refuses when the person holds no
+// live mandate for the organisation in question.
+
+function handleAuthorityError(res: express.Response, err: unknown) {
+  if (err instanceof AuthorityError) {
+    return res.status(err.statusCode).json({ error: err.message, code: err.code });
+  }
+  if (err instanceof GovernanceError) {
+    return res.status(err.statusCode).json({ error: err.message, code: err.code });
+  }
+  if (err instanceof ChannelError) {
+    return res.status(err.statusCode).json({ error: err.message, code: err.code });
+  }
+  return handleError(res, err);
+}
+
+/** The mandate a command may act under, or a 403 with the reason. */
+async function requireOrganisationContext(
+  req: express.Request,
+  res: express.Response,
+  organisationId: string,
+) {
+  const identity = await requireIdentity(req, res);
+  if (!identity) return null;
+  const context = await resolveContext(db, identity.personId, organisationId);
+  if (!context || context.kind !== 'organisation') {
+    res.status(403).json({
+      error: 'You hold no active mandate in that organisation.',
+      code: 'MANDATE_REQUIRED',
+    });
+    return null;
+  }
+  return { identity, context };
+}
+
+/** Every place this person may act, for the switcher. */
+app.get('/api/contexts', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    res.json({ personal: true, contexts: await listContexts(db, identity.personId) });
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/contexts/switch', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    const raw = req.body?.organisationId;
+    const organisationId = raw === null || raw === undefined || raw === '' ? null : String(raw);
+    if (!organisationId) {
+      res.json({ context: { kind: 'personal' } });
+      return;
+    }
+    const context = await resolveContext(db, identity.personId, organisationId);
+    if (!context) {
+      res.status(403).json({
+        error: 'You hold no active mandate in that organisation.',
+        code: 'MANDATE_REQUIRED',
+      });
+      return;
+    }
+    res.json({ context });
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.get('/api/organisations', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    res.json(await listOrganisationsFor(db, identity.personId));
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/organisations', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    const created = await createOrganisation(db, {
+      name: String(req.body?.name ?? ''),
+      kind: String(req.body?.kind ?? ''),
+      createdByPersonId: identity.personId,
+    });
+    res.json(created);
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.get('/api/organisations/:organisationId/people', async (req, res) => {
+  try {
+    const granted = await requireOrganisationContext(req, res, String(req.params.organisationId));
+    if (!granted) return;
+    res.json(await listMembers(db, granted.context.organisationId));
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/organisations/:organisationId/invitations', async (req, res) => {
+  try {
+    const granted = await requireOrganisationContext(req, res, String(req.params.organisationId));
+    if (!granted) return;
+    // Inviting is itself an authority, held by the office and not by the login.
+    if (!granted.context.mandate.authorityScope.includes('invite_member')) {
+      res.status(403).json({
+        error: 'Your mandate does not include inviting members.',
+        code: 'MANDATE_REJECTED',
+      });
+      return;
+    }
+    res.json(
+      await createPilotInvitation(db, {
+        organisationId: granted.context.organisationId,
+        email: String(req.body?.email ?? ''),
+        role: String(req.body?.role ?? 'member'),
+        createdByPersonId: granted.identity.personId,
+        expiresInDays: Number(req.body?.expiresInDays ?? 14),
+      }),
+    );
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/invitations/accept', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    res.json(
+      await acceptPilotInvitation(db, {
+        token: String(req.body?.token ?? ''),
+        personId: identity.personId,
+      }),
+    );
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/organisations/:organisationId/mandates', async (req, res) => {
+  try {
+    const granted = await requireOrganisationContext(req, res, String(req.params.organisationId));
+    if (!granted) return;
+    const days = req.body?.expiresInDays;
+    const expiresAt =
+      days === null || days === undefined || days === '' 
+        ? null
+        : new Date(Date.now() + Number(days) * 86_400_000).toISOString();
+    res.json(
+      await grantMandate(db, {
+        organisationId: granted.context.organisationId,
+        personId: String(req.body?.personId ?? ''),
+        role: String(req.body?.role ?? ''),
+        grantedByMandateId: granted.context.mandate.id,
+        authorityScope: Array.isArray(req.body?.authorityScope) ? req.body.authorityScope.map(String) : undefined,
+        expiresAt,
+      }),
+    );
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.delete('/api/mandates/:mandateId', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    const mandate = await db.one<{ organisationId: string }>(
+      'SELECT organisation_id AS organisationId FROM pilot_mandates WHERE id = $1',
+      [String(req.params.mandateId)],
+    );
+    if (!mandate) {
+      res.status(404).json({ error: 'That mandate does not exist.', code: 'MANDATE_REJECTED' });
+      return;
+    }
+    const granted = await requireOrganisationContext(req, res, mandate.organisationId);
+    if (!granted) return;
+    await revokeMandate(db, {
+      mandateId: String(req.params.mandateId),
+      revokedByMandateId: granted.context.mandate.id,
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.get('/api/organisations/:organisationId/meetings', async (req, res) => {
+  try {
+    const granted = await requireOrganisationContext(req, res, String(req.params.organisationId));
+    if (!granted) return;
+    const organisationId = granted.context.organisationId;
+    const meetings = await listMeetings(db, organisationId);
+    const withDetail = await Promise.all(
+      meetings.map(async (meeting) => {
+        const quorum = await computeQuorum(db, meeting.id);
+        const resolutions = await listResolutions(db, meeting.id);
+        return {
+          id: meeting.id,
+          title: meeting.title,
+          scheduledAt: meeting.scheduledAt,
+          status: meeting.status,
+          quorumRequired: quorum.required,
+          presentCount: quorum.present,
+          resolutions: resolutions.map((resolution) => ({
+            id: resolution.id,
+            title: resolution.title,
+            decision: resolution.decision,
+            votesFor: resolution.votesFor,
+            votesAgainst: resolution.votesAgainst,
+            decidedAt: resolution.decidedAt,
+          })),
+        };
+      }),
+    );
+    res.json(withDetail);
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/organisations/:organisationId/meetings', async (req, res) => {
+  try {
+    const granted = await requireOrganisationContext(req, res, String(req.params.organisationId));
+    if (!granted) return;
+    const meeting = await createMeeting(db, {
+      organisationId: granted.context.organisationId,
+      title: String(req.body?.title ?? ''),
+      scheduledAt: String(req.body?.scheduledAt ?? ''),
+      location: String(req.body?.location ?? ''),
+      quorumRequired: Number(req.body?.quorumRequired ?? 3),
+      recordedByPersonId: granted.identity.personId,
+    });
+    res.json({ meetingId: meeting.id });
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/meetings/:meetingId/attendance', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    const meeting = await getMeeting(db, String(req.params.meetingId));
+    if (!meeting) {
+      res.status(404).json({ error: 'That meeting does not exist.', code: 'MEETING_REJECTED' });
+      return;
+    }
+    const granted = await requireOrganisationContext(req, res, meeting.organisationId);
+    if (!granted) return;
+    const state = String(req.body?.state ?? 'present');
+    if (state !== 'present' && state !== 'absent' && state !== 'apology') {
+      res.status(400).json({ error: 'Attendance must be present, absent or apology.', code: 'MEETING_REJECTED' });
+      return;
+    }
+    await recordAttendance(db, {
+      meetingId: meeting.id,
+      personId: String(req.body?.personId ?? ''),
+      state,
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/meetings/:meetingId/resolutions', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    const meeting = await getMeeting(db, String(req.params.meetingId));
+    if (!meeting) {
+      res.status(404).json({ error: 'That meeting does not exist.', code: 'MEETING_REJECTED' });
+      return;
+    }
+    const granted = await requireOrganisationContext(req, res, meeting.organisationId);
+    if (!granted) return;
+    // Recording a resolution is the secretary's or chairperson's act. A poll in
+    // a chat app is not a resolution and reaches none of these routes.
+    const scope = granted.context.mandate.authorityScope;
+    if (!scope.includes('record_resolution') && !scope.includes('record_decision')) {
+      res.status(403).json({
+        error: 'Your mandate does not include recording resolutions.',
+        code: 'MANDATE_REJECTED',
+      });
+      return;
+    }
+    const resolution = await recordResolution(db, {
+      meetingId: meeting.id,
+      title: String(req.body?.title ?? ''),
+      proposal: String(req.body?.proposal ?? ''),
+      decision: (String(req.body?.decision ?? 'carried') as ResolutionDecision),
+      discussion: String(req.body?.discussion ?? ''),
+      votesFor: Number(req.body?.votesFor ?? 0),
+      votesAgainst: Number(req.body?.votesAgainst ?? 0),
+      votesAbstain: Number(req.body?.votesAbstain ?? 0),
+      decidedByPersonId: granted.identity.personId,
+    });
+    res.json({ resolutionId: resolution.id });
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.get('/api/channels', async (_req, res) => {
+  try {
+    const identities = await db.all<{ id: string; channel: string; verifiedIdentifier: string; personId: string; status: string }>(
+      'SELECT id, channel, verified_identifier AS verifiedIdentifier, person_id AS personId, status FROM channel_identity',
+      [],
+    );
+    const consent = await db.all<{ personId: string; channel: string; purpose: string; grantedAt: string; withdrawnAt: string | null }>(
+      'SELECT person_id AS personId, channel, purpose, granted_at AS grantedAt, withdrawn_at AS withdrawnAt ' +
+        'FROM channel_consent ORDER BY granted_at DESC',
+      [],
+    );
+    const outbox = await db.all<{ id: string; personId: string; channel: string; purpose: string; body: string; status: string; createdAt: string }>(
+      'SELECT id, person_id AS personId, channel, purpose, body, status, created_at AS createdAt ' +
+        'FROM channel_outbox ORDER BY created_at DESC LIMIT 100',
+      [],
+    );
+    res.json({ identities, consent, outbox });
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/channels/link', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    await linkChannel(db, {
+      personId: String(req.body?.personId ?? ''),
+      channel: (String(req.body?.channel ?? 'whatsapp') as Channel),
+      verifiedIdentifier: String(req.body?.verifiedIdentifier ?? ''),
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/channels/consent', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    await recordConsent(db, {
+      personId: String(req.body?.personId ?? ''),
+      channel: (String(req.body?.channel ?? 'whatsapp') as Channel),
+      purpose: (String(req.body?.purpose ?? '') as ConsentPurpose),
+      evidenceText: String(req.body?.evidenceText ?? ''),
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
+
+app.post('/api/channels/consent/withdraw', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    await withdrawConsent(
+      db,
+      String(req.body?.personId ?? ''),
+      String(req.body?.channel ?? 'whatsapp') as Channel,
+      String(req.body?.purpose ?? '') as ConsentPurpose,
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    handleAuthorityError(res, err);
+  }
+});
 // Health check — deep. A liveness ping is useless if the kernel behind it is
 // a wedged file: the check opens the store it will serve, proves WAL is on,
 // and counts the provenance chain it exists to protect.

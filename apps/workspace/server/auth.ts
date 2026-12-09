@@ -97,6 +97,51 @@ export function initAuthSchema(db: KernelStore): void {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    -- B23: the authority a person exercises *for* an organisation. Membership
+    -- says who belongs; a mandate says what they may decide, until when, and on
+    -- whose grant. Succession revokes rather than deletes, so the record of who
+    -- held an office survives the person leaving it.
+    CREATE TABLE IF NOT EXISTS pilot_mandates (
+      id TEXT PRIMARY KEY,
+      organisation_id TEXT NOT NULL REFERENCES pilot_organisations(id) ON DELETE CASCADE,
+      person_id TEXT NOT NULL REFERENCES pilot_persons(id) ON DELETE CASCADE,
+      role TEXT NOT NULL,
+      authority_scope_json TEXT NOT NULL,
+      granted_by_mandate_id TEXT,
+      granted_at TEXT NOT NULL,
+      expires_at TEXT,
+      revoked_at TEXT,
+      revoked_by_mandate_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    -- One live mandate per person per organisation. A second chairperson must
+    -- arrive by succession through the previous holder, not by overlap.
+    CREATE UNIQUE INDEX IF NOT EXISTS pilot_mandate_active_uq
+      ON pilot_mandates(organisation_id, person_id) WHERE revoked_at IS NULL;
+
+    -- One live membership per person per organisation (the schema already said
+    -- this in PostgreSQL; the SQLite door could accept duplicates).
+    CREATE UNIQUE INDEX IF NOT EXISTS pilot_membership_active_uq
+      ON pilot_memberships(organisation_id, person_id) WHERE revoked_at IS NULL AND status = 'active';
+
+    CREATE TABLE IF NOT EXISTS pilot_invitations (
+      id TEXT PRIMARY KEY,
+      organisation_id TEXT NOT NULL REFERENCES pilot_organisations(id) ON DELETE CASCADE,
+      email TEXT NOT NULL,
+      role TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      accepted_at TEXT,
+      revoked_at TEXT,
+      created_by_person_id TEXT NOT NULL REFERENCES pilot_persons(id),
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS pilot_invitations_org_email_idx
+      ON pilot_invitations(organisation_id, email);
   `);
 }
 
