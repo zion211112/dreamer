@@ -44,9 +44,9 @@ if (process.env.APT_E2E === '1') {
   ensureE2eAccounts(db);
   seedE2eDataset(db);
 } else {
-  seedIfEmpty(db);
+  await seedIfEmpty(db);
 }
-seedHumanFlowIfEmpty(db);
+await seedHumanFlowIfEmpty(db);
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -127,13 +127,13 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // per-session CSRF token as well as the session cookie.
 const PUBLIC_WRITES = new Set(['/api/auth/login', '/api/auth/register', '/api/auth/logout']);
 
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
   if (!MUTATING_METHODS.has(req.method)) return next();
   if (PUBLIC_WRITES.has(req.path)) return next();
   // A verified bearer token is not an ambient credential: no browser attaches
   // it, so cross-site forgery has nothing to ride on.
   if (res.locals.identity) return next();
-  const identity = resolveIdentity(req);
+  const identity = await resolveIdentity(req);
   if (!identity) {
     res.status(401).json({ error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
     return;
@@ -147,30 +147,30 @@ app.use((req, res, next) => {
 });
 
 // Session and account endpoints (login, logout, session, password).
-app.use('/api/auth', createAuthRouter(db));
+app.use('/api/auth', await createAuthRouter(db));
 
-function resolveIdentity(req: express.Request): WorkspaceIdentity | null {
+async function resolveIdentity(req: express.Request): Promise<WorkspaceIdentity | null> {
   const attached = req.res?.locals.identity as WorkspaceIdentity | undefined;
   if (attached) return attached;
-  const session = resolveSession(
+  const session = await resolveSession(
     db,
     readCookie(req, SESSION_COOKIE),
     String(req.headers['user-agent'] ?? '')
   );
   if (!session?.person.kernelActorId) return null;
   return {
-    personId: session.person.id,
-    displayName: session.person.displayName,
-    email: session.person.email,
-    actorId: session.person.kernelActorId,
-    isOperator: session.isOperator,
-    csrfToken: session.csrfToken,
+    personId: await session.person.id,
+    displayName: await session.person.displayName,
+    email: await session.person.email,
+    actorId: await session.person.kernelActorId,
+    isOperator: await session.isOperator,
+    csrfToken: await session.csrfToken,
   };
 }
 
 /** Returns null and writes 401 when the request carries no valid session. */
-function requireIdentity(req: express.Request, res: express.Response): WorkspaceIdentity | null {
-  const identity = resolveIdentity(req);
+async function requireIdentity(req: express.Request, res: express.Response): Promise<WorkspaceIdentity | null> {
+  const identity = await resolveIdentity(req);
   if (!identity) {
     res.status(401).json({ error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
     return null;
@@ -196,15 +196,15 @@ function handleError(res: express.Response, err: unknown) {
 // Health check — deep. A liveness ping is useless if the kernel behind it is
 // a wedged file: the check opens the store it will serve, proves WAL is on,
 // and counts the provenance chain it exists to protect.
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', async (_req, res) => {
   let dbState: Record<string, unknown> = { attached: false };
   try {
     const wal = db.pragma('journal_mode', { simple: true });
-    const entries = db.prepare('SELECT COUNT(*) AS n FROM provenance_log').get() as { n: number };
+    const entries = await db.one('SELECT COUNT(*) AS n FROM provenance_log', []) as { n: number };
     // PRAGMA quick_check takes no LIMIT clause (SQLite rejects it); one row is
     // returned on success and the first failing row on corruption.
     const integrity = (
-      db.prepare('PRAGMA quick_check').get() as { quick_check: string }
+      await db.one('PRAGMA quick_check', []) as { quick_check: string }
     ).quick_check;
     dbState = {
       attached: true,
@@ -234,7 +234,7 @@ app.get('/api/health', (_req, res) => {
 // Kernel metrics — real SQL aggregates over the whole kernel (operator-grade
 // lens; scoped per-actor reads live in bootstrap/today).
 app.get('/api/integrations/catalog', (req, res) => {
-  const identity = requireIdentity(req, res);
+  const identity = await requireIdentity(req, res);
   if (!identity) return;
   res.json({ sources: INTEGRATION_CATALOG });
 });
@@ -242,7 +242,7 @@ app.get('/api/integrations/catalog', (req, res) => {
 // The one connector that is actually wired: UN SDG observations for Kenya.
 // A source that cannot answer reports that state; it never fabricates rows.
 app.get('/api/integrations/sdg/kenya', async (req, res) => {
-  const identity = requireIdentity(req, res);
+  const identity = await requireIdentity(req, res);
   if (!identity) return;
   try {
     res.json(await fetchKenyaSdg());
@@ -251,11 +251,11 @@ app.get('/api/integrations/sdg/kenya', async (req, res) => {
   }
 });
 
-app.get('/api/metrics', (req, res) => {
+app.get('/api/metrics', async (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
-    res.json(getWorkspaceMetrics(db));
+    res.json(await getWorkspaceMetrics(db));
   } catch (err) {
     handleError(res, err);
   }
@@ -269,13 +269,13 @@ app.get('/api/metrics', (req, res) => {
 // another actor explicitly ("view as"); everyone else is pinned to their own.
 app.get('/api/bootstrap', (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
     // Read-only view-as lens: only a platform operator may read another actor's
     // scoped perspective. Everyone else is pinned to their own actor.
     const requested = req.query.actorId ? String(req.query.actorId) : '';
     const viewAs = requested && identity.isOperator ? requested : identity.actorId;
-    res.json(getBootstrap(db, viewAs));
+    res.json(await getBootstrap(db, viewAs));
   } catch (err) {
     handleError(res, err);
   }
@@ -285,12 +285,12 @@ app.get('/api/bootstrap', (req, res) => {
 // reader already holds, so a long ledger is reachable without a fat first read.
 app.get('/api/provenance', (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
     const rawBefore = req.query.before ? Number(req.query.before) : NaN;
     const rawLimit = req.query.limit ? Number(req.query.limit) : NaN;
     res.json(
-      getProvenancePage(db, {
+      await getProvenancePage(db, {
         before: Number.isFinite(rawBefore) ? rawBefore : undefined,
         limit: Number.isFinite(rawLimit) ? rawLimit : undefined,
       })
@@ -303,12 +303,12 @@ app.get('/api/provenance', (req, res) => {
 // Recompute the chain over the same window the reader is looking at.
 app.get('/api/provenance/verify', (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
     const rawFrom = req.query.from ? Number(req.query.from) : NaN;
     const rawTo = req.query.to ? Number(req.query.to) : NaN;
     res.json(
-      verifyProvenanceChain(db, {
+      await verifyProvenanceChain(db, {
         fromSeq: Number.isFinite(rawFrom) ? rawFrom : undefined,
         toSeq: Number.isFinite(rawTo) ? rawTo : undefined,
       })
@@ -321,7 +321,7 @@ app.get('/api/provenance/verify', (req, res) => {
 // Today — what needs this actor next, derived at their visibility scope.
 app.get('/api/today', (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
     res.json(getToday(db, identity.actorId));
   } catch (err) {
@@ -332,11 +332,11 @@ app.get('/api/today', (req, res) => {
 // Undertaking Dossier
 app.get('/api/undertakings/:id', (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
     const requested = req.query.actorId ? String(req.query.actorId) : '';
     const viewAs = requested && identity.isOperator ? requested : identity.actorId;
-    res.json(getUndertakingDossier(db, req.params.id, viewAs));
+    res.json(await getUndertakingDossier(db, req.params.id, viewAs));
   } catch (err) {
     handleError(res, err);
   }
@@ -345,12 +345,12 @@ app.get('/api/undertakings/:id', (req, res) => {
 // Network Operational Readiness Query
 app.get('/api/network/readiness', (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
     const capability = req.query.capability ? String(req.query.capability) : undefined;
     const startDate = req.query.startDate ? String(req.query.startDate) : undefined;
     const endDate = req.query.endDate ? String(req.query.endDate) : undefined;
-    res.json(queryNetworkReadiness(db, { capability, startDate, endDate }));
+    res.json(await queryNetworkReadiness(db, { capability, startDate, endDate }));
   } catch (err) {
     handleError(res, err);
   }
@@ -359,7 +359,7 @@ app.get('/api/network/readiness', (req, res) => {
 // Unified Transactional Governed Command Runtime
 app.post('/api/commands/execute', (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
     const { command, payload, idempotencyKey } = req.body ?? {};
     if (!command) {
@@ -397,7 +397,7 @@ app.post('/api/studio/simulate', (req, res) => {
   try {
     const { workflowId, testActorId, artifactCount, sameSubmitterAsVerifier } = req.body ?? {};
     res.json(
-      simulateWorkflow(
+      await simulateWorkflow(
         db,
         String(workflowId),
         String(testActorId || 'ACT-AMINA'),
@@ -413,9 +413,9 @@ app.post('/api/studio/simulate', (req, res) => {
 // W3C Verifiable Credential 2.0 Export & Independent Cryptographic Verification
 app.get('/api/claims/:id/vc-bundle', (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
-    res.json(exportClaimVcBundle(db, req.params.id, identity.actorId));
+    res.json(await exportClaimVcBundle(db, req.params.id, identity.actorId));
   } catch (err) {
     handleError(res, err);
   }
@@ -427,7 +427,7 @@ app.post('/api/vc/verify', (req, res) => {
     if (!bundle || !bundle.credentialSubject || !bundle.proof) {
       throw new EngineError(400, 'INVALID_VC_BUNDLE', 'Provide a valid W3C VC 2.0 JSON-LD bundle.');
     }
-    res.json(verifyBundleAgainstRegistry(db, bundle));
+    res.json(await verifyBundleAgainstRegistry(db, bundle));
   } catch (err) {
     handleError(res, err);
   }
@@ -436,10 +436,10 @@ app.post('/api/vc/verify', (req, res) => {
 // Grounded Operational Graph Intelligence
 app.post('/api/intelligence/query', (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
     const { query } = req.body ?? {};
-    res.json(runIntelligenceQuery(db, identity.actorId, String(query || 'overview')));
+    res.json(await runIntelligenceQuery(db, identity.actorId, String(query || 'overview')));
   } catch (err) {
     handleError(res, err);
   }
@@ -451,12 +451,8 @@ app.post('/api/intelligence/query', (req, res) => {
 // ---------------------------------------------------------------------------
 app.get('/api/public/feed', (_req, res) => {
   try {
-    const opportunities = db
-      .prepare("SELECT * FROM work_opportunities WHERE status = 'open' ORDER BY created_at DESC LIMIT 12")
-      .all() as any[];
-    const ideas = db
-      .prepare('SELECT * FROM commons_ideas ORDER BY created_at DESC LIMIT 12')
-      .all() as any[];
+    const opportunities = await db.all("SELECT * FROM work_opportunities WHERE status = 'open' ORDER BY created_at DESC LIMIT 12", []) as any[];
+    const ideas = await db.all('SELECT * FROM commons_ideas ORDER BY created_at DESC LIMIT 12', []) as any[];
     res.json({
       work: opportunities.map((o) => ({
         id: o.id,
@@ -490,10 +486,10 @@ app.get('/api/public/feed', (_req, res) => {
 // ---------------------------------------------------------------------------
 app.get('/api/sbts', (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
-    const tokens = getSbTsForActor(db, identity.actorId);
-    res.json({ tokens, count: tokens.length });
+    const tokens = await getSbTsForActor(db, identity.actorId);
+    res.json({ tokens, count: await tokens.length });
   } catch (err) {
     handleError(res, err);
   }
@@ -501,9 +497,9 @@ app.get('/api/sbts', (req, res) => {
 
 // Mint an SBTS. Only an operator (human admin) may mint one: agents propose,
 // humans decide. The issuer is the operator's session, recorded honestly.
-app.post('/api/sbts/mint', (req, res) => {
+app.post('/api/sbts/mint', async (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
     if (!identity.isOperator) {
       throw new EngineError(403, 'AUTHORITY_DENIED', 'Only an operator may mint SBTS. Agents propose; humans decide.');
@@ -512,7 +508,7 @@ app.post('/api/sbts/mint', (req, res) => {
     if (!actorId || !kind || !title) {
       throw new EngineError(400, 'MISSING_FIELDS', 'actorId, kind and title are required.');
     }
-    const token = mintSbt(db, {
+    const token = await mintSbt(db, {
       actorId: String(actorId),
       personId: identity.personId,
       kind: String(kind) as any,
@@ -528,14 +524,14 @@ app.post('/api/sbts/mint', (req, res) => {
 });
 
 // Revoke an SBTS (operator only). Revocation is how a soulbound token is removed — never transfer.
-app.delete('/api/sbts/:id', (req, res) => {
+app.delete('/api/sbts/:id', async (req, res) => {
   try {
-    const identity = requireIdentity(req, res);
+    const identity = await requireIdentity(req, res);
     if (!identity) return;
     if (!identity.isOperator) {
       throw new EngineError(403, 'AUTHORITY_DENIED', 'Only an operator may revoke SBTS.');
     }
-    const token = revokeSbt(db, req.params.id);
+    const token = await revokeSbt(db, req.params.id);
     res.json({ ok: true, token });
   } catch (err) {
     handleError(res, err);

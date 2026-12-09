@@ -16,6 +16,8 @@ export interface KernelStore {
   all<T = any>(sql: string, params?: readonly unknown[]): Promise<T[]>;
   one<T = any>(sql: string, params?: readonly unknown[]): Promise<T | undefined>;
   run(sql: string, params?: readonly unknown[]): Promise<void>;
+  /** DDL. The kernel schema is applied by db:kernel:migrate; this is for seeds and tests. */
+  exec(sql: string): Promise<void>;
   tx<T>(work: (tx: KernelStore) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
@@ -39,6 +41,9 @@ export function createSqliteStore(db: Database.Database): KernelStore {
     },
     async run(sql: string, params: readonly unknown[] = []) {
       db.prepare(toQuestionMarks(sql)).run(...params);
+    },
+    async exec(sql: string) {
+      db.exec(sql);
     },
     async tx<T>(work: (tx: KernelStore) => Promise<T>) {
       db.exec('BEGIN');
@@ -70,6 +75,9 @@ export function createPgStore(pool: Pool): KernelStore {
     },
     async run(sql: string, params: readonly unknown[] = []) {
       await pool.query(sql, params as unknown[]);
+    },
+    async exec(sql: string) {
+      await pool.query(sql);
     },
     async tx<T>(work: (tx: KernelStore) => Promise<T>) {
       const client: PoolClient = await pool.connect();
@@ -104,6 +112,9 @@ function storeOnClient(client: PoolClient): KernelStore {
     },
     async run(sql: string, params: readonly unknown[] = []) {
       await runOn(sql, params);
+    },
+    async exec(sql: string) {
+      await client.query(sql);
     },
     async tx<T>(work: (tx: KernelStore) => Promise<T>) {
       // A nested tx joins the outer one: the kernel commands are a single

@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import type { KernelStore } from './db/kernel/store.js';
 import type {
   CapitalUnderwritingPacket,
   CellJobRole,
@@ -11,7 +11,7 @@ import type {
 } from '../shared/types.js';
 import { sha256Hex, signPayloadEd25519 } from './crypto.js';
 
-export function initPpeSchema(db: Database.Database): void {
+export function initPpeSchema(db: KernelStore): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS economic_signals (
       id TEXT PRIMARY KEY,
@@ -193,28 +193,21 @@ function mapCapitalPacket(r: any): CapitalUnderwritingPacket {
   };
 }
 
-export function seedPpeIfEmpty(db: Database.Database): void {
+export function seedPpeIfEmpty(db: KernelStore): void {
   initPpeSchema(db);
   // Factory-ready: no prototype production cells, capital packets or economic
   // signals ship with the build. Real cells are created by real people.
 }
 
-export function getPpeBootstrapState(db: Database.Database): PPEBootstrapState {
-  const signals = db
-    .prepare('SELECT * FROM economic_signals ORDER BY created_at ASC')
-    .all()
+
+export async function getPpeBootstrapState(db: KernelStore): Promise<PPEBootstrapState> {
+  const signals = (await db.all('SELECT * FROM economic_signals ORDER BY created_at ASC', []))
     .map(mapSignal);
-  const cells = db
-    .prepare('SELECT * FROM production_cells ORDER BY created_at DESC')
-    .all()
+  const cells = (await db.all('SELECT * FROM production_cells ORDER BY created_at DESC', []))
     .map(mapCell);
-  const ledgers = db
-    .prepare('SELECT * FROM industrial_ledgers ORDER BY recorded_at DESC')
-    .all()
+  const ledgers = (await db.all('SELECT * FROM industrial_ledgers ORDER BY recorded_at DESC', []))
     .map(mapLedger);
-  const capitalPackets = db
-    .prepare('SELECT * FROM capital_packets ORDER BY created_at DESC')
-    .all()
+  const capitalPackets = (await db.all('SELECT * FROM capital_packets ORDER BY created_at DESC', []))
     .map(mapCapitalPacket);
 
   const activeProductionCells = cells.length;
@@ -252,15 +245,15 @@ export function getPpeBootstrapState(db: Database.Database): PPEBootstrapState {
  * Live Productive Possibility Engine: forms a new economically accountable Production Cell
  * from an Economic Signal, creating a linked Undertaking, Rights Ledger record, and Capital Packet!
  */
-export function executeFormProductionCell(
-  db: Database.Database,
+export async function executeFormProductionCell(
+  db: KernelStore,
   signalId: string,
   cellName: string | undefined,
   confirmedPoUnits: number,
   actorId: string,
   institutionId: string
-): { cellId: string; code: string; jobsCreated: number; confirmedPoValueKes: number } {
-  const row = db.prepare('SELECT * FROM economic_signals WHERE id = ?').get(signalId);
+): Promise<{ cellId: string; code: string; jobsCreated: number; confirmedPoValueKes: number }> {
+  const row = await db.one('SELECT * FROM economic_signals WHERE id = $1', [signalId]);
   if (!row) throw new Error(`Economic signal ${signalId} not found.`);
   const sig = mapSignal(row);
 
@@ -268,7 +261,7 @@ export function executeFormProductionCell(
     throw new Error(`Signal ${sig.code} already constituted Production Cell ${sig.formedCellId}.`);
   }
 
-  const count = (db.prepare('SELECT COUNT(*) as c FROM production_cells').get() as { c: number }).c;
+  const count = (await db.one('SELECT COUNT(*) as c FROM production_cells', []) as { c: number }).c;
   const num = String(count + 1).padStart(2, '0');
   const cellId = `CELL-2026-${num}`;
   const units = Math.max(2, confirmedPoUnits || 5);
@@ -279,7 +272,7 @@ export function executeFormProductionCell(
   const name = cellName?.trim() || `${sig.title.split(' ').slice(0, 4).join(' ')} Production Cell`;
   const now = new Date().toISOString();
 
-  db.prepare(`
+  await db.run(`
     INSERT INTO production_cells (
       id, code, name, signal_id, undertaking_id, sector, region, epoch_stage,
       product_spec, demand_anchor, confirmed_po_value_kes, unit_price_kes,
@@ -288,91 +281,39 @@ export function executeFormProductionCell(
       standards_certification, distribution_channel, capital_requirement_kes,
       capital_committed_kes, subsystems_json, jobs_blueprint_json,
       multiplier_spawned_signal_id, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    cellId,
-    cellId,
-    name,
-    sig.id,
-    null,
-    sig.sector,
-    sig.region,
-    'pilot_production',
-    `Locally engineered ${sig.title} · Target unit cost KES ${sig.targetCellUnitPriceKes.toLocaleString()} (${sig.domesticValueCapturePct}% domestic value capture)`,
-    `Confirmed ${units}-Unit Consortium Commitment: ${sig.buyerConsortium.join(', ')}`,
-    confirmedPoValueKes,
-    sig.targetCellUnitPriceKes,
-    sig.importedUnitPriceKes,
-    sig.domesticValueCapturePct,
-    jobsCreated,
-    apprenticeshipsCreated,
-    `Open Industrial Commons v1.2 · 2.5% Creator Royalty to Local Engineering Contributors; local ownership protected`,
-    `60% Local Fabrication & Technical Crew Co-op · 25% Regional Consortium Anchor · 15% Equipment Finance SPV`,
-    `KEBS Industrial Conformity + Independent EAQA Bureau Ed25519 Verification`,
-    `Direct Regional Cooperative Delivery & 48h Local Field Service Network (${sig.region})`,
-    capitalRequirementKes,
-    Math.round(confirmedPoValueKes * 0.35),
-    JSON.stringify(sig.subsystems),
-    JSON.stringify(sig.jobsBlueprint),
-    null,
-    now
-  );
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
+  `, [cellId, cellId, name, sig.id, null, sig.sector, sig.region, 'pilot_production', `Locally engineered ${sig.title} · Target unit cost KES ${sig.targetCellUnitPriceKes.toLocaleString()} (${sig.domesticValueCapturePct}% domestic value capture)`, `Confirmed ${units}-Unit Consortium Commitment: ${sig.buyerConsortium.join(', ')}`, confirmedPoValueKes, sig.targetCellUnitPriceKes, sig.importedUnitPriceKes, sig.domesticValueCapturePct, jobsCreated, apprenticeshipsCreated, `Open Industrial Commons v1.2 · 2.5% Creator Royalty to Local Engineering Contributors; local ownership protected`, `60% Local Fabrication & Technical Crew Co-op · 25% Regional Consortium Anchor · 15% Equipment Finance SPV`, `KEBS Industrial Conformity + Independent EAQA Bureau Ed25519 Verification`, `Direct Regional Cooperative Delivery & 48h Local Field Service Network (${sig.region})`, capitalRequirementKes, Math.round(confirmedPoValueKes * 0.35), JSON.stringify(sig.subsystems), JSON.stringify(sig.jobsBlueprint), null, now]);
 
-  db.prepare('UPDATE economic_signals SET formed_cell_id = ?, status = ? WHERE id = ?').run(
-    cellId,
-    'cell_formed',
-    sig.id
-  );
+  await db.run('UPDATE economic_signals SET formed_cell_id = $1, status = $2 WHERE id = $3', [cellId, 'cell_formed', sig.id]);
 
   // Record in Production & Rights Ledger + Monetary Settlement Ledger automatically
   const rgtCount = (
-    db.prepare("SELECT COUNT(*) as c FROM industrial_ledgers WHERE ledger_type = 'production_rights'").get() as {
+    await db.one("SELECT COUNT(*) as c FROM industrial_ledgers WHERE ledger_type = 'production_rights'", []) as {
       c: number;
     }
   ).c;
   const rgtNum = String(rgtCount + 1).padStart(2, '0');
   const rgtId = `LED-RGHT-${rgtNum}-${Date.now().toString().slice(-4)}`;
-  db.prepare(`
+  await db.run(`
     INSERT INTO industrial_ledgers (
       id, ledger_type, code, cell_id, undertaking_id, title, counterparty,
       metric_value, amount_kes, rights_holder, royalty_pct, evidence_hash, standing, recorded_at
-    ) VALUES (?, 'production_rights', ?, ?, NULL, ?, ?, ?, ?, ?, 2.5, ?, 'corroborated', ?)
-  `).run(
-    rgtId,
-    `RGT-2026-${rgtNum}`,
-    cellId,
-    `${name} — BOM, Process Blueprint & Domestic Ownership Constitution`,
-    sig.subsystems.filter((s) => s.sourcingMode !== 'import_phase_1').map((s) => s.providerInstitution).slice(0, 2).join(' + '),
-    `${sig.domesticValueCapturePct}% Domestic Value Added · ${jobsCreated} roles + ${apprenticeshipsCreated} apprenticeships`,
-    Math.round(confirmedPoValueKes * (sig.domesticValueCapturePct / 100)),
-    `Local Cell Partners & Engineering Contributors (${actorId} / ${institutionId})`,
-    sha256Hex({ cellId, sig: sig.code, now }),
-    now
-  );
+    ) VALUES ($1, 'production_rights', $2, $3, NULL, $4, $5, $6, $7, $8, 2.5, $9, 'corroborated', $10)
+  `, [rgtId, `RGT-2026-${rgtNum}`, cellId, `${name} — BOM, Process Blueprint & Domestic Ownership Constitution`, sig.subsystems.filter((s) => s.sourcingMode !== 'import_phase_1').map((s) => s.providerInstitution).slice(0, 2).join(' + '), `${sig.domesticValueCapturePct}% Domestic Value Added · ${jobsCreated} roles + ${apprenticeshipsCreated} apprenticeships`, Math.round(confirmedPoValueKes * (sig.domesticValueCapturePct / 100)), `Local Cell Partners & Engineering Contributors (${actorId} / ${institutionId})`, sha256Hex({ cellId, sig: sig.code, now }), now]);
 
   const monCount = (
-    db.prepare("SELECT COUNT(*) as c FROM industrial_ledgers WHERE ledger_type = 'monetary_settlement'").get() as {
+    await db.one("SELECT COUNT(*) as c FROM industrial_ledgers WHERE ledger_type = 'monetary_settlement'", []) as {
       c: number;
     }
   ).c;
   const monNum = String(monCount + 1).padStart(2, '0');
   const monId = `LED-MON-${monNum}-${Date.now().toString().slice(-4)}`;
-  db.prepare(`
+  await db.run(`
     INSERT INTO industrial_ledgers (
       id, ledger_type, code, cell_id, undertaking_id, title, counterparty,
       metric_value, amount_kes, rights_holder, royalty_pct, evidence_hash, standing, recorded_at
-    ) VALUES (?, 'monetary_settlement', ?, ?, NULL, ?, ?, ?, ?, NULL, NULL, ?, 'corroborated', ?)
-  `).run(
-    monId,
-    `SET-2026-${monNum}`,
-    cellId,
-    `Anchor Buyer Consortium Purchase Order Commitment (${units} units)`,
-    sig.buyerConsortium[0] ?? 'Regional Buyer Consortium',
-    `${units} units @ KES ${sig.targetCellUnitPriceKes.toLocaleString()}`,
-    confirmedPoValueKes,
-    sha256Hex({ cellId, confirmedPoValueKes, now }),
-    now
-  );
+    ) VALUES ($1, 'monetary_settlement', $2, $3, NULL, $4, $5, $6, $7, NULL, NULL, $8, 'corroborated', $9)
+  `, [monId, `SET-2026-${monNum}`, cellId, `Anchor Buyer Consortium Purchase Order Commitment (${units} units)`, sig.buyerConsortium[0] ?? 'Regional Buyer Consortium', `${units} units @ KES ${sig.targetCellUnitPriceKes.toLocaleString()}`, confirmedPoValueKes, sha256Hex({ cellId, confirmedPoValueKes, now }), now]);
 
   return { cellId, code: cellId, jobsCreated, confirmedPoValueKes };
 }
@@ -380,31 +321,27 @@ export function executeFormProductionCell(
 /**
  * Issues or underwrites an Ed25519-signed Proof-to-Capital Rail Packet for a Production Cell.
  */
-export function executeIssueCapitalPacket(
-  db: Database.Database,
+export async function executeIssueCapitalPacket(
+  db: KernelStore,
   cellId: string,
   facilityType: 'po_financing' | 'equipment_lease' | 'working_capital',
   financierName: string,
   institutionId: string
-): { packetId: string; code: string; packetHash: string } {
-  const row = db.prepare('SELECT * FROM production_cells WHERE id = ?').get(cellId);
+): Promise<{ packetId: string; code: string; packetHash: string }> {
+  const row = await db.one('SELECT * FROM production_cells WHERE id = $1', [cellId]);
   if (!row) throw new Error(`Production Cell ${cellId} not found.`);
   const cell = mapCell(row);
 
   // If an existing packet exists for this cell and is submitted, allow underwriting approval
-  const existing = db
-    .prepare('SELECT * FROM capital_packets WHERE cell_id = ? AND status != ?')
-    .get(cellId, 'underwritten') as any;
+  const existing = await db.one('SELECT * FROM capital_packets WHERE cell_id = $1 AND status != $2', [cellId, 'underwritten']) as any;
 
   if (existing && facilityType === existing.facility_type) {
-    db.prepare('UPDATE capital_packets SET status = ? WHERE id = ?').run('underwritten', existing.id);
-    db.prepare(
-      'UPDATE production_cells SET capital_committed_kes = capital_requirement_kes WHERE id = ?'
-    ).run(cellId);
+    await db.run('UPDATE capital_packets SET status = $1 WHERE id = $2', ['underwritten', existing.id]);
+    await db.run('UPDATE production_cells SET capital_committed_kes = capital_requirement_kes WHERE id = $1', [cellId]);
     return { packetId: existing.id, code: existing.code, packetHash: existing.packet_hash };
   }
 
-  const count = (db.prepare('SELECT COUNT(*) as c FROM capital_packets').get() as { c: number }).c;
+  const count = (await db.one('SELECT COUNT(*) as c FROM capital_packets', []) as { c: number }).c;
   const num = String(count + 1).padStart(2, '0');
   const packetId = `CAP-2026-${num}`;
   const checklist = [
@@ -423,61 +360,33 @@ export function executeIssueCapitalPacket(
     checklist,
   };
   const packetHash = sha256Hex(payload);
-  const instKey = db
-    .prepare('SELECT private_key_pem FROM institutions WHERE id = ?')
-    .get(institutionId) as { private_key_pem: string } | undefined;
+  const instKey = await db.one('SELECT private_key_pem FROM institutions WHERE id = $1', [institutionId]) as { private_key_pem: string } | undefined;
   const sig = instKey ? signPayloadEd25519(payload, instKey.private_key_pem).signatureB64 : 'signed';
   const now = new Date().toISOString();
 
-  db.prepare(`
+  await db.run(`
     INSERT INTO capital_packets (
       id, code, cell_id, cell_name, facility_type, financier_name,
       requested_amount_kes, confirmed_po_kes, domestic_value_added_pct,
       evidence_checklist_json, packet_hash, signature_b64, status, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'underwritten', ?)
-  `).run(
-    packetId,
-    packetId,
-    cell.id,
-    cell.name,
-    facilityType,
-    financierName || 'KCB Industrial & Cooperative Finance Desk',
-    cell.capitalRequirementKes,
-    cell.confirmedPoValueKes,
-    cell.domesticValueAddedPct,
-    JSON.stringify(checklist),
-    packetHash,
-    sig,
-    now
-  );
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'underwritten', $13)
+  `, [packetId, packetId, cell.id, cell.name, facilityType, financierName || 'KCB Industrial & Cooperative Finance Desk', cell.capitalRequirementKes, cell.confirmedPoValueKes, cell.domesticValueAddedPct, JSON.stringify(checklist), packetHash, sig, now]);
 
-  db.prepare(
-    'UPDATE production_cells SET capital_committed_kes = capital_requirement_kes WHERE id = ?'
-  ).run(cell.id);
+  await db.run('UPDATE production_cells SET capital_committed_kes = capital_requirement_kes WHERE id = $1', [cell.id]);
 
   // Also log the underwritten financing disbursement onto the Monetary Settlement Ledger
   const setCount = (
-    db.prepare("SELECT COUNT(*) as c FROM industrial_ledgers WHERE ledger_type = 'monetary_settlement'").get() as {
+    await db.one("SELECT COUNT(*) as c FROM industrial_ledgers WHERE ledger_type = 'monetary_settlement'", []) as {
       c: number;
     }
   ).c;
   const setNum = String(setCount + 1).padStart(2, '0');
-  db.prepare(`
+  await db.run(`
     INSERT INTO industrial_ledgers (
       id, ledger_type, code, cell_id, undertaking_id, title, counterparty,
       metric_value, amount_kes, rights_holder, royalty_pct, evidence_hash, standing, recorded_at
-    ) VALUES (?, 'monetary_settlement', ?, ?, NULL, ?, ?, ?, ?, NULL, NULL, ?, 'independently_verified', ?)
-  `).run(
-    `LED-CAP-${setNum}-${Date.now().toString().slice(-4)}`,
-    `SET-2026-${setNum}`,
-    cell.id,
-    `Proof-to-Capital Facility Underwritten (${facilityType.replace('_', ' ').toUpperCase()})`,
-    financierName || 'KCB Industrial & Cooperative Finance Desk',
-    `PO-Backed ${Math.round((cell.capitalRequirementKes / Math.max(1, cell.confirmedPoValueKes)) * 100)}% Advance · Ed25519 Sealed`,
-    cell.capitalRequirementKes,
-    packetHash,
-    now
-  );
+    ) VALUES ($1, 'monetary_settlement', $2, $3, NULL, $4, $5, $6, $7, NULL, NULL, $8, 'independently_verified', $9)
+  `, [`LED-CAP-${setNum}-${Date.now().toString().slice(-4)}`, `SET-2026-${setNum}`, cell.id, `Proof-to-Capital Facility Underwritten (${facilityType.replace('_', ' ').toUpperCase()})`, financierName || 'KCB Industrial & Cooperative Finance Desk', `PO-Backed ${Math.round((cell.capitalRequirementKes / Math.max(1, cell.confirmedPoValueKes)) * 100)}% Advance · Ed25519 Sealed`, cell.capitalRequirementKes, packetHash, now]);
 
   return { packetId, code: packetId, packetHash };
 }
@@ -487,23 +396,21 @@ export function executeIssueCapitalPacket(
  * Takes a functioning Production Cell and detects an upstream Tier-2 component
  * enterprise opportunity where Enterprise 1 becomes the anchor buyer for Enterprise 2!
  */
-export function executeSpawnMultiplierSignal(
-  db: Database.Database,
+export async function executeSpawnMultiplierSignal(
+  db: KernelStore,
   cellId: string
-): { signalId: string; code: string; title: string } {
-  const row = db.prepare('SELECT * FROM production_cells WHERE id = ?').get(cellId);
+): Promise<{ signalId: string; code: string; title: string }> {
+  const row = await db.one('SELECT * FROM production_cells WHERE id = $1', [cellId]);
   if (!row) throw new Error(`Production Cell ${cellId} not found.`);
   const cell = mapCell(row);
 
   if (cell.multiplierSpawnedSignalId) {
-    const existing = db
-      .prepare('SELECT * FROM economic_signals WHERE id = ?')
-      .get(cell.multiplierSpawnedSignalId) as any;
+    const existing = await db.one('SELECT * FROM economic_signals WHERE id = $1', [cell.multiplierSpawnedSignalId]) as any;
     return { signalId: existing.id, code: existing.code, title: existing.title };
   }
 
   const importBridge = cell.subsystems.find((s) => s.sourcingMode === 'import_phase_1') ?? cell.subsystems[0];
-  const count = (db.prepare('SELECT COUNT(*) as c FROM economic_signals').get() as { c: number }).c;
+  const count = (await db.one('SELECT COUNT(*) as c FROM economic_signals', []) as { c: number }).c;
   const num = String(count + 1).padStart(2, '0');
   const signalId = `SIG-2026-M${num}`;
   const title = `Tier-2 Domestic Component Cell: ${importBridge.name.split(' ').slice(0, 4).join(' ')} & Control Assembly`;
@@ -565,33 +472,17 @@ export function executeSpawnMultiplierSignal(
 
   const targetUnitPrice = Math.round(importBridge.unitCostKes * 0.74);
 
-  db.prepare(`
+  await db.run(`
     INSERT INTO economic_signals (
       id, code, title, signal_type, region, sector, annual_spend_kes,
       imported_unit_price_kes, target_cell_unit_price_kes,
       domestic_value_capture_pct, local_capability_match_pct,
       buyer_consortium_json, problem_evidence, subsystems_json, jobs_blueprint_json,
       derived_from_cell_id, formed_cell_id, status, created_at
-    ) VALUES (?, ?, ?, 'derived_multiplier', ?, 'Tier-2 Industrial Components', ?, ?, ?, 86, 84, ?, ?, ?, ?, ?, NULL, 'feasibility_verified', ?)
-  `).run(
-    signalId,
-    signalId,
-    title,
-    cell.region,
-    Math.round(cell.confirmedPoValueKes * 1.4),
-    importBridge.unitCostKes,
-    targetUnitPrice,
-    JSON.stringify([`${cell.name} (Anchor Enterprise Buyer)`, 'Regional Agro-Equipment Cells (3)', 'County Maintenance Depots']),
-    `INDUSTRIAL MULTIPLICATION: Operating ${cell.code} (${cell.name}) created recurring domestic demand for "${importBridge.name}". Enterprise 1 now anchors a Tier-2 local component manufacturing cell—raising ecosystem domestic value capture from ${cell.domesticValueAddedPct}% toward 86%+.`,
-    JSON.stringify(derivedSubsystems),
-    JSON.stringify(derivedJobs),
-    cell.id,
-    now
-  );
+    ) VALUES ($1, $2, $3, 'derived_multiplier', $4, 'Tier-2 Industrial Components', $5, $6, $7, 86, 84, $8, $9, $10, $11, $12, NULL, 'feasibility_verified', $13)
+  `, [signalId, signalId, title, cell.region, Math.round(cell.confirmedPoValueKes * 1.4), importBridge.unitCostKes, targetUnitPrice, JSON.stringify([`${cell.name} (Anchor Enterprise Buyer)`, 'Regional Agro-Equipment Cells (3)', 'County Maintenance Depots']), `INDUSTRIAL MULTIPLICATION: Operating ${cell.code} (${cell.name}) created recurring domestic demand for "${importBridge.name}". Enterprise 1 now anchors a Tier-2 local component manufacturing cell—raising ecosystem domestic value capture from ${cell.domesticValueAddedPct}% toward 86%+.`, JSON.stringify(derivedSubsystems), JSON.stringify(derivedJobs), cell.id, now]);
 
-  db.prepare(
-    'UPDATE production_cells SET epoch_stage = ?, multiplier_spawned_signal_id = ? WHERE id = ?'
-  ).run('multiplying', signalId, cell.id);
+  await db.run('UPDATE production_cells SET epoch_stage = $1, multiplier_spawned_signal_id = $2 WHERE id = $3', ['multiplying', signalId, cell.id]);
 
   return { signalId, code: signalId, title };
 }

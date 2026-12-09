@@ -368,7 +368,7 @@ export function createSupabaseIdentityGate(
         ...(secret ? { secret } : {}),
         ...(url ? { jwksUrl } : {}),
       });
-      return resolveSupabaseIdentity(pool, claims);
+      return await resolveSupabaseIdentity(pool, claims);
     },
   };
 }

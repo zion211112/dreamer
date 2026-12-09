@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import type { KernelStore } from './db/kernel/store.js';
 import crypto from 'node:crypto';
 import {
   buildClaimSigningPayload,
@@ -382,9 +382,10 @@ function mapProvenance(row: any): ProvenanceEntry {
 
 // ---------- Sovereignty Enforcement (Engine-Level, Never UI-Only) ----------
 
-export function getActorOrThrow(db: Database.Database, actorId: string): Actor {
-  seedHumanFlowIfEmpty(db);
-  const row = db.prepare('SELECT * FROM actors WHERE id = ?').get(actorId);
+
+export async function getActorOrThrow(db: KernelStore, actorId: string): Promise<Actor> {
+  await seedHumanFlowIfEmpty(db);
+  const row = await db.one('SELECT * FROM actors WHERE id = $1', [actorId]);
   if (!row) {
     throw new EngineError(404, 'ACTOR_NOT_FOUND', `Unknown actor identity: ${actorId}`);
   }
@@ -447,8 +448,9 @@ function applyUndertakingRedaction(actor: Actor, u: Undertaking): Undertaking {
   return { ...u, budgetRedacted: false };
 }
 
-function appendProvenance(
-  db: Database.Database,
+
+async function appendProvenance(
+  db: KernelStore,
   params: {
     entityType: string;
     entityId: string;
@@ -457,10 +459,8 @@ function appendProvenance(
     rationale: string;
     payload: unknown;
   }
-): ProvenanceEntry {
-  const last = db
-    .prepare('SELECT seq, entry_hash FROM provenance_log ORDER BY seq DESC LIMIT 1')
-    .get() as { seq: number; entry_hash: string } | undefined;
+): Promise<ProvenanceEntry> {
+  const last = await db.one('SELECT seq, entry_hash FROM provenance_log ORDER BY seq DESC LIMIT 1', []) as { seq: number; entry_hash: string } | undefined;
 
   const seq = (last?.seq ?? 0) + 1;
   const prevLogHash = last?.entry_hash ?? '0'.repeat(64);
@@ -476,24 +476,10 @@ function appendProvenance(
   });
   const id = `PRV-${String(seq).padStart(4, '0')}`;
 
-  db.prepare(`
+  await db.run(`
     INSERT INTO provenance_log (id, seq, entity_type, entity_id, command_name, actor_id, institution_id, actor_type, rationale, payload_hash, prev_log_hash, entry_hash, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    id,
-    seq,
-    params.entityType,
-    params.entityId,
-    params.commandName,
-    params.actor.id,
-    params.actor.institutionId,
-    params.actor.actorType,
-    params.rationale,
-    payloadHash,
-    prevLogHash,
-    entryHash,
-    createdAt
-  );
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+  `, [id, seq, params.entityType, params.entityId, params.commandName, params.actor.id, params.actor.institutionId, params.actor.actorType, params.rationale, payloadHash, prevLogHash, entryHash, createdAt]);
 
   return {
     id,
@@ -512,8 +498,9 @@ function appendProvenance(
   };
 }
 
-function enqueueOutbox(
-  db: Database.Database,
+
+async function enqueueOutbox(
+  db: KernelStore,
   params: {
     eventType: string;
     aggregateId: string;
@@ -522,7 +509,7 @@ function enqueueOutbox(
     payload: Record<string, unknown>;
     idempotencyKey?: string;
   }
-): OutboxEvent {
+): Promise<OutboxEvent> {
   const id = `OBX-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const createdAt = new Date().toISOString();
   const idempotencyKey =
@@ -530,23 +517,10 @@ function enqueueOutbox(
   const payloadJson = JSON.stringify(params.payload);
   const payloadHash = sha256Hex(payloadJson);
 
-  db.prepare(`
+  await db.run(`
     INSERT INTO outbox_events (id, event_type, aggregate_id, actor_id, institution_id, target_system, idempotency_key, payload_json, payload_hash, delivery_status, created_at, delivered_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    id,
-    params.eventType,
-    params.aggregateId,
-    params.actor.id,
-    params.actor.institutionId,
-    params.targetSystem,
-    idempotencyKey,
-    payloadJson,
-    payloadHash,
-    'pending',
-    createdAt,
-    null
-  );
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+  `, [id, params.eventType, params.aggregateId, params.actor.id, params.actor.institutionId, params.targetSystem, idempotencyKey, payloadJson, payloadHash, 'pending', createdAt, null]);
 
   return {
     id,
@@ -564,25 +538,25 @@ function enqueueOutbox(
   };
 }
 
-function getInstitutionPrivateKey(db: Database.Database, institutionId: string): string {
-  const row = db
-    .prepare('SELECT private_key_pem FROM institutions WHERE id = ?')
-    .get(institutionId) as { private_key_pem: string } | undefined;
+
+async function getInstitutionPrivateKey(db: KernelStore, institutionId: string): Promise<string> {
+  const row = await db.one('SELECT private_key_pem FROM institutions WHERE id = $1', [institutionId]) as { private_key_pem: string } | undefined;
   if (!row) throw new EngineError(404, 'INSTITUTION_NOT_FOUND', `Institution ${institutionId} not found`);
   return row.private_key_pem;
 }
 
 // ---------- Bootstrap & Dossier Queries ----------
 
-export function getBootstrap(db: Database.Database, actorId: string): BootstrapPayload {
-  seedPpeIfEmpty(db);
-  seedHumanFlowIfEmpty(db);
 
-  const instRows = db.prepare('SELECT * FROM institutions ORDER BY code').all();
+export async function getBootstrap(db: KernelStore, actorId: string): Promise<BootstrapPayload> {
+  seedPpeIfEmpty(db);
+  await seedHumanFlowIfEmpty(db);
+
+  const instRows = await db.all('SELECT * FROM institutions ORDER BY code', []);
   const institutions = instRows.map(mapInstitution);
   const instMap = new Map(institutions.map((i) => [i.id, i]));
 
-  const actorRows = db.prepare('SELECT * FROM actors').all();
+  const actorRows = await db.all('SELECT * FROM actors', []);
   const actors = actorRows.map((r) => mapActor(r, instMap));
   // Factory-ready: a fresh build has no actors yet, so the current actor may
   // be missing entirely. Fall back to a synthetic personal actor so the
@@ -616,9 +590,7 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
       publicKeyPem: '',
     };
 
-  const allUndertakings = db
-    .prepare('SELECT * FROM undertakings ORDER BY updated_at DESC')
-    .all()
+  const allUndertakings = (await db.all('SELECT * FROM undertakings ORDER BY updated_at DESC', []))
     .map(mapUndertakingRaw);
 
   let redactedPrivateCount = 0;
@@ -641,7 +613,7 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
   );
 
   // Count redacted private decisions
-  const allDecisions = db.prepare('SELECT * FROM decisions').all().map(mapDecision);
+  const allDecisions = (await db.all('SELECT * FROM decisions', [])).map(mapDecision);
   for (const d of allDecisions) {
     if (
       visibleUndIds.has(d.undertakingId) &&
@@ -656,9 +628,7 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
     }
   }
 
-  const intentions = db
-    .prepare('SELECT * FROM intentions ORDER BY recorded_at DESC')
-    .all()
+  const intentions = (await db.all('SELECT * FROM intentions ORDER BY recorded_at DESC', []))
     .map(mapIntention)
     .filter((i) => {
       const parts = i.undertakingId ? undParticipants.get(i.undertakingId) ?? [] : [];
@@ -667,16 +637,12 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
       return ok;
     });
 
-  const resources = db.prepare('SELECT * FROM resources ORDER BY code').all().map(mapResource);
-  const encumbrances = db
-    .prepare('SELECT * FROM resource_encumbrances')
-    .all()
+  const resources = (await db.all('SELECT * FROM resources ORDER BY code', [])).map(mapResource);
+  const encumbrances = (await db.all('SELECT * FROM resource_encumbrances', []))
     .map(mapEncumbrance)
     .filter((e) => visibleUndIds.has(e.undertakingId));
 
-  const claims = db
-    .prepare('SELECT * FROM claims ORDER BY recorded_at DESC')
-    .all()
+  const claims = (await db.all('SELECT * FROM claims ORDER BY recorded_at DESC', []))
     .map(mapClaim)
     .filter((c) => {
       if (!visibleUndIds.has(c.undertakingId)) return false;
@@ -688,9 +654,7 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
       );
     });
 
-  const activities = db
-    .prepare('SELECT * FROM activities ORDER BY recorded_at DESC')
-    .all()
+  const activities = (await db.all('SELECT * FROM activities ORDER BY recorded_at DESC', []))
     .map(mapActivity)
     .filter((a) => {
       if (!visibleUndIds.has(a.undertakingId)) return false;
@@ -702,9 +666,7 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
       );
     });
 
-  const commitments = db
-    .prepare('SELECT * FROM commitments ORDER BY due_date ASC')
-    .all()
+  const commitments = (await db.all('SELECT * FROM commitments ORDER BY due_date ASC', []))
     .map(mapCommitment)
     .filter((c) => {
       if (!visibleUndIds.has(c.undertakingId)) return false;
@@ -715,9 +677,7 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
       return true;
     });
 
-  const knowledge = db
-    .prepare('SELECT * FROM knowledge_records ORDER BY reuse_count DESC, created_at DESC')
-    .all()
+  const knowledge = (await db.all('SELECT * FROM knowledge_records ORDER BY reuse_count DESC, created_at DESC', []))
     .map(mapKnowledge)
     .filter((k) =>
       canViewScope(
@@ -728,19 +688,13 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
       )
     );
 
-  const workflows = db
-    .prepare('SELECT * FROM workflow_definitions ORDER BY code, version DESC')
-    .all()
+  const workflows = (await db.all('SELECT * FROM workflow_definitions ORDER BY code, version DESC', []))
     .map(mapWorkflow);
 
-  const studioExtensions = db
-    .prepare('SELECT * FROM studio_extensions ORDER BY kind, name')
-    .all()
+  const studioExtensions = (await db.all('SELECT * FROM studio_extensions ORDER BY kind, name', []))
     .map(mapStudioExt);
 
-  const outbox = db
-    .prepare('SELECT * FROM outbox_events ORDER BY created_at DESC LIMIT 40')
-    .all()
+  const outbox = (await db.all('SELECT * FROM outbox_events ORDER BY created_at DESC LIMIT 40', []))
     .map(mapOutbox)
     .filter(
       (o) =>
@@ -750,14 +704,12 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
         visibleUndIds.has(o.aggregateId)
     );
 
-  const provenance = db
-    .prepare('SELECT * FROM provenance_log ORDER BY seq DESC LIMIT 60')
-    .all()
+  const provenance = (await db.all('SELECT * FROM provenance_log ORDER BY seq DESC LIMIT 60', []))
     .map(mapProvenance);
   // The window is the newest 60; the total says how much ledger the window hides,
   // so "60 entries in view" is never mistaken for "60 entries exist".
   const provenanceTotal =
-    (db.prepare('SELECT COUNT(*) AS n FROM provenance_log').get() as { n: number } | undefined)?.n ??
+    (await db.one('SELECT COUNT(*) AS n FROM provenance_log', []) as { n: number } | undefined)?.n ??
     provenance.length;
 
   const openSyncConflicts = activities.filter(
@@ -804,7 +756,7 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
       openSyncConflicts,
       openEncumbranceCollisions,
     },
-    ppe: getPpeBootstrapState(db),
+    ppe: await getPpeBootstrapState(db),
     human: getHumanFlowBootstrapState(db, currentActor.id),
   };
 }
@@ -820,28 +772,26 @@ export function getBootstrap(db: Database.Database, actorId: string): BootstrapP
  * and continuity — deletion, reordering, and substituted entry hashes — not the
  * content of the action itself.
  */
-export function verifyProvenanceChain(
-  db: Database.Database,
+export async function verifyProvenanceChain(
+  db: KernelStore,
   options: { fromSeq?: number; toSeq?: number } = {}
-): {
+): Promise<{
   verified: boolean;
   checked: number;
   total: number;
   fromSeq: number | null;
   toSeq: number | null;
   brokenLinkAt: number | null;
-} {
+}> {
   const from = Number.isFinite(options.fromSeq) ? Number(options.fromSeq) : null;
   const to = Number.isFinite(options.toSeq) ? Number(options.toSeq) : null;
   const total =
-    (db.prepare('SELECT COUNT(*) AS n FROM provenance_log').get() as { n: number } | undefined)?.n ?? 0;
+    (await db.one('SELECT COUNT(*) AS n FROM provenance_log', []) as { n: number } | undefined)?.n ?? 0;
   const entries =
     from !== null && to !== null
-      ? db
-          .prepare('SELECT * FROM provenance_log WHERE seq >= ? AND seq <= ? ORDER BY seq DESC LIMIT 400')
-          .all(from, to)
+      ? (await db.all('SELECT * FROM provenance_log WHERE seq >= $1 AND seq <= $2 ORDER BY seq DESC LIMIT 400', [from, to]))
           .map(mapProvenance)
-      : getProvenancePage(db, {}).entries;
+      : await getProvenancePage(db, {}).entries;
   let brokenLinkAt: number | null = null;
 
   for (let i = 0; i < entries.length - 1; i += 1) {
@@ -855,9 +805,7 @@ export function verifyProvenanceChain(
 
   const oldest = entries[entries.length - 1];
   if (brokenLinkAt === null && oldest && oldest.seq > 1) {
-    const predecessor = db
-      .prepare('SELECT entry_hash FROM provenance_log WHERE seq = ?')
-      .get(oldest.seq - 1) as { entry_hash: string } | undefined;
+    const predecessor = await db.one('SELECT entry_hash FROM provenance_log WHERE seq = $1', [oldest.seq - 1]) as { entry_hash: string } | undefined;
     const expected = predecessor?.entry_hash ?? '0'.repeat(64);
     if (oldest.prevLogHash !== expected) brokenLinkAt = oldest.seq;
   } else if (brokenLinkAt === null && oldest && oldest.seq === 1 && oldest.prevLogHash !== '0'.repeat(64)) {
@@ -879,34 +827,35 @@ export function verifyProvenanceChain(
  * window so first paint is one request; older pages come from here, keyed by the
  * seq of the last entry the reader already has.
  */
-export function getProvenancePage(
-  db: Database.Database,
+export async function getProvenancePage(
+  db: KernelStore,
   options: { before?: number; limit?: number } = {}
-): { entries: ProvenanceEntry[]; total: number } {
+): Promise<{ entries: ProvenanceEntry[]; total: number }> {
   const limit = Math.min(Math.max(Number.isFinite(options.limit) ? Number(options.limit) : 60, 1), 200);
   const before = Number.isFinite(options.before) ? Number(options.before) : null;
   const rows =
     before === null
-      ? db.prepare('SELECT * FROM provenance_log ORDER BY seq DESC LIMIT ?').all(limit)
-      : db.prepare('SELECT * FROM provenance_log WHERE seq < ? ORDER BY seq DESC LIMIT ?').all(before, limit);
+      ? await db.all('SELECT * FROM provenance_log ORDER BY seq DESC LIMIT $1', [limit])
+      : await db.all('SELECT * FROM provenance_log WHERE seq < $1 ORDER BY seq DESC LIMIT $2', [before, limit]);
   const total =
-    (db.prepare('SELECT COUNT(*) AS n FROM provenance_log').get() as { n: number } | undefined)?.n ??
+    (await db.one('SELECT COUNT(*) AS n FROM provenance_log', []) as { n: number } | undefined)?.n ??
     rows.length;
   return { entries: rows.map(mapProvenance), total };
 }
 
-export function getUndertakingDossier(
-  db: Database.Database,
+
+export async function getUndertakingDossier(
+  db: KernelStore,
   undertakingId: string,
   actorId: string
-): UndertakingDossier {
-  const actor = getActorOrThrow(db, actorId);
-  const rawRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId);
+): Promise<UndertakingDossier> {
+  const actor = await getActorOrThrow(db, actorId);
+  const rawRow = await db.one('SELECT * FROM undertakings WHERE id = $1', [undertakingId]);
   if (!rawRow) {
     throw new EngineError(404, 'UNDERTAKING_NOT_FOUND', `Undertaking ${undertakingId} not found`);
   }
   const rawUndertaking = mapUndertakingRaw(rawRow);
-  if (!canViewUndertaking(actor, rawUndertaking)) {
+  if (!canViewUndertaking(await actor, rawUndertaking)) {
     throw new EngineError(
       403,
       'SOVEREIGNTY_BOUNDARY_DENIED',
@@ -915,27 +864,23 @@ export function getUndertakingDossier(
   }
 
   let redactedCount = 0;
-  const undertaking = applyUndertakingRedaction(actor, rawUndertaking);
+  const undertaking = applyUndertakingRedaction(await actor, rawUndertaking);
   if (undertaking.budgetRedacted) redactedCount += 1;
 
   const originIntentionRow = undertaking.originIntentionId
-    ? db.prepare('SELECT * FROM intentions WHERE id = ?').get(undertaking.originIntentionId)
+    ? await db.one('SELECT * FROM intentions WHERE id = $1', [undertaking.originIntentionId])
     : null;
   const originIntention = originIntentionRow ? mapIntention(originIntentionRow) : null;
 
-  const wfRow = db
-    .prepare('SELECT * FROM workflow_definitions WHERE id = ?')
-    .get(undertaking.workflowId);
+  const wfRow = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [undertaking.workflowId]);
   const workflow = wfRow ? mapWorkflow(wfRow) : null;
 
-  const allDecisions = db
-    .prepare('SELECT * FROM decisions WHERE undertaking_id = ? ORDER BY adjudicated_at DESC')
-    .all(undertakingId)
+  const allDecisions = (await db.all('SELECT * FROM decisions WHERE undertaking_id = $1 ORDER BY adjudicated_at DESC', [undertakingId]))
     .map(mapDecision);
 
-  const decisions = allDecisions.filter((d) => {
+  const decisions = allDecisions.filter(async (d) => {
     const ok = canViewScope(
-      actor,
+      await actor,
       d.visibilityScope,
       d.institutionId,
       undertaking.participatingInstitutionIds
@@ -944,9 +889,7 @@ export function getUndertakingDossier(
     return ok;
   });
 
-  const commitments = db
-    .prepare('SELECT * FROM commitments WHERE undertaking_id = ? ORDER BY created_at ASC')
-    .all(undertakingId)
+  const commitments = (await db.all('SELECT * FROM commitments WHERE undertaking_id = $1 ORDER BY created_at ASC', [undertakingId]))
     .map(mapCommitment)
     .filter((c) => {
       if (actor.institutionId === 'INST-RVSW-CON') {
@@ -957,13 +900,11 @@ export function getUndertakingDossier(
       return true;
     });
 
-  const activities = db
-    .prepare('SELECT * FROM activities WHERE undertaking_id = ? ORDER BY observed_at DESC')
-    .all(undertakingId)
+  const activities = (await db.all('SELECT * FROM activities WHERE undertaking_id = $1 ORDER BY observed_at DESC', [undertakingId]))
     .map(mapActivity)
-    .filter((a) => {
+    .filter(async (a) => {
       const ok = canViewScope(
-        actor,
+        await actor,
         a.visibilityScope,
         a.institutionId,
         undertaking.participatingInstitutionIds
@@ -973,14 +914,12 @@ export function getUndertakingDossier(
     });
 
   const resMap = new Map(
-    db
-      .prepare('SELECT * FROM resources')
-      .all()
+    (await db.all('SELECT * FROM resources', []))
       .map(mapResource)
       .map((r) => [r.id, r])
   );
 
-  const allEnc = db.prepare('SELECT * FROM resource_encumbrances').all().map(mapEncumbrance);
+  const allEnc = (await db.all('SELECT * FROM resource_encumbrances', [])).map(mapEncumbrance);
   const encumbrances = allEnc
     .filter((e) => e.undertakingId === undertakingId)
     .map((e) => {
@@ -1002,13 +941,11 @@ export function getUndertakingDossier(
       };
     });
 
-  const claims = db
-    .prepare('SELECT * FROM claims WHERE undertaking_id = ? ORDER BY recorded_at DESC')
-    .all(undertakingId)
+  const claims = (await db.all('SELECT * FROM claims WHERE undertaking_id = $1 ORDER BY recorded_at DESC', [undertakingId]))
     .map(mapClaim)
-    .filter((c) => {
+    .filter(async (c) => {
       const ok = canViewScope(
-        actor,
+        await actor,
         c.visibilityScope,
         c.institutionId,
         undertaking.participatingInstitutionIds
@@ -1017,13 +954,11 @@ export function getUndertakingDossier(
       return ok;
     });
 
-  const valueEntries = db
-    .prepare('SELECT * FROM value_entries WHERE undertaking_id = ? ORDER BY recorded_at DESC')
-    .all(undertakingId)
+  const valueEntries = (await db.all('SELECT * FROM value_entries WHERE undertaking_id = $1 ORDER BY recorded_at DESC', [undertakingId]))
     .map(mapValueEntry)
-    .filter((v) => {
+    .filter(async (v) => {
       const ok = canViewScope(
-        actor,
+        await actor,
         v.visibilityScope,
         v.institutionId,
         undertaking.participatingInstitutionIds
@@ -1032,26 +967,18 @@ export function getUndertakingDossier(
       return ok;
     });
 
-  const knowledge = db
-    .prepare(
-      `SELECT * FROM knowledge_records WHERE undertaking_id = ? OR resource_id IN (
-         SELECT affected_resource_id FROM intentions WHERE id = ?
-       ) ORDER BY reuse_count DESC`
-    )
-    .all(undertakingId, undertaking.originIntentionId ?? '')
+  const knowledge = (await db.all(`SELECT * FROM knowledge_records WHERE undertaking_id = $1 OR resource_id IN (
+         SELECT affected_resource_id FROM intentions WHERE id = $2
+       ) ORDER BY reuse_count DESC`, [undertakingId, undertaking.originIntentionId ?? '']))
     .map(mapKnowledge);
 
-  const provenance = db
-    .prepare(
-      `SELECT * FROM provenance_log
-       WHERE entity_id = ?
-          OR entity_id IN (SELECT id FROM claims WHERE undertaking_id = ?)
-          OR entity_id IN (SELECT id FROM activities WHERE undertaking_id = ?)
-          OR entity_id IN (SELECT id FROM commitments WHERE undertaking_id = ?)
-          OR entity_id IN (SELECT id FROM knowledge_records WHERE undertaking_id = ?)
-       ORDER BY seq DESC LIMIT 40`
-    )
-    .all(undertakingId, undertakingId, undertakingId, undertakingId, undertakingId)
+  const provenance = (await db.all(`SELECT * FROM provenance_log
+       WHERE entity_id = $1
+          OR entity_id IN (SELECT id FROM claims WHERE undertaking_id = $2)
+          OR entity_id IN (SELECT id FROM activities WHERE undertaking_id = $3)
+          OR entity_id IN (SELECT id FROM commitments WHERE undertaking_id = $4)
+          OR entity_id IN (SELECT id FROM knowledge_records WHERE undertaking_id = $5)
+       ORDER BY seq DESC LIMIT 40`, [undertakingId, undertakingId, undertakingId, undertakingId, undertakingId]))
     .map(mapProvenance);
 
   const lineage = buildLineageGraph({
@@ -1484,25 +1411,22 @@ function buildLineageGraph(data: {
 
 // ---------- Network Operational Readiness Query ----------
 
-export function queryNetworkReadiness(
-  db: Database.Database,
+
+export async function queryNetworkReadiness(
+  db: KernelStore,
   params: { capability?: string; startDate?: string; endDate?: string }
-) {
+): Promise<void>{
   const cap = (params.capability ?? '').trim().toLowerCase();
   const start = params.startDate ?? '2026-12-01';
   const end = params.endDate ?? '2026-12-10';
 
   const instMap = new Map(
-    db
-      .prepare('SELECT * FROM institutions')
-      .all()
+    (await db.all('SELECT * FROM institutions', []))
       .map(mapInstitution)
       .map((i) => [i.id, i])
   );
 
-  const actors = db
-    .prepare("SELECT * FROM actors WHERE actor_type != 'ai_agent'")
-    .all()
+  const actors = (await db.all("SELECT * FROM actors WHERE actor_type != 'ai_agent'", []))
     .map((r) => mapActor(r, instMap))
     .filter((a) =>
       !cap
@@ -1512,10 +1436,8 @@ export function queryNetworkReadiness(
           a.role.toLowerCase().includes(cap)
     );
 
-  const allEnc = db.prepare('SELECT * FROM resource_encumbrances').all().map(mapEncumbrance);
-  const resources = db
-    .prepare('SELECT * FROM resources')
-    .all()
+  const allEnc = (await db.all('SELECT * FROM resource_encumbrances', [])).map(mapEncumbrance);
+  const resources = (await db.all('SELECT * FROM resources', []))
     .map(mapResource)
     .filter((r) =>
       !cap
@@ -1594,20 +1516,21 @@ export function validateWorkflowDefinition(wf: {
   };
 }
 
-export function simulateWorkflow(
-  db: Database.Database,
+
+export async function simulateWorkflow(
+  db: KernelStore,
   workflowId: string,
   testActorId: string,
   artifactCount: number,
   sameSubmitterAsVerifier: boolean
-) {
-  const wfRow = db.prepare('SELECT * FROM workflow_definitions WHERE id = ?').get(workflowId);
+): Promise<void>{
+  const wfRow = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [workflowId]);
   if (!wfRow) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', `Workflow ${workflowId} not found`);
   const wf = mapWorkflow(wfRow);
-  const actor = getActorOrThrow(db, testActorId);
+  const actor = await getActorOrThrow(db, testActorId);
 
-  const steps = wf.stages.map((stage) => {
-    const hasAuthority = actor.permissions.includes(stage.requiredAuthority);
+  const steps = wf.stages.map(async (stage) => {
+    const hasAuthority = await actor.permissions.includes(stage.requiredAuthority);
     const evidenceMet =
       stage.id === 'capture_assure' ? artifactCount >= stage.minEvidenceArtifacts : true;
     const sodPassed =
@@ -1652,7 +1575,7 @@ export function simulateWorkflow(
 // ---------- Transactional Governed Command Runtime ----------
 
 export function executeCommand(
-  db: Database.Database,
+  db: KernelStore,
   input: {
     actorId: string;
     command: string;
@@ -1661,24 +1584,22 @@ export function executeCommand(
   }
 ): Record<string, unknown> {
   const { actorId, command, payload = {}, idempotencyKey } = input;
-  const actor = getActorOrThrow(db, actorId);
+  const actor = await getActorOrThrow(db, actorId);
 
   // Check idempotency key
   if (idempotencyKey) {
-    const existing = db
-      .prepare('SELECT result_json FROM idempotency_keys WHERE key = ?')
-      .get(idempotencyKey) as { result_json: string } | undefined;
+    const existing = await db.one('SELECT result_json FROM idempotency_keys WHERE key = $1', [idempotencyKey]) as { result_json: string } | undefined;
     if (existing) {
-      return { idempotentReplay: true, ...JSON.parse(existing.result_json) };
+      return { idempotentReplay: true, ...JSON.parse(await existing.result_json) };
     }
   }
 
-  const requirePerm = (perm: string) => {
-    if (!actor.permissions.includes(perm)) {
+  const requirePerm = async (perm: string) => {
+    if (!await actor.permissions.includes(perm)) {
       throw new EngineError(
         403,
         'AUTHORITY_DENIED',
-        `Actor ${actor.name} (${actor.role}) lacks required authority "${perm}" for command "${command}".`
+        `Actor ${actor.name} (${await actor.role}) lacks required authority "${perm}" for command "${command}".`
       );
     }
   };
@@ -1686,29 +1607,29 @@ export function executeCommand(
   // Some capabilities are seeded under a narrower or broader name depending on the
   // institution (e.g. `submit_claim` for builders vs `submit_completion_claim` for
   // contractors). Either satisfies the command; the specific name wins if present.
-  const requireAnyPerm = (perms: string[]) => {
-    if (perms.some((perm) => actor.permissions.includes(perm))) return;
+  const requireAnyPerm = async (perms: string[]) => {
+    if (perms.some((perm) => await actor.permissions.includes(perm))) return;
     throw new EngineError(
       403,
       'AUTHORITY_DENIED',
-      `Actor ${actor.name} (${actor.role}) lacks required authority "${perms.join('" or "')}" for command "${command}".`
+      `Actor ${actor.name} (${await actor.role}) lacks required authority "${perms.join('" or "')}" for command "${command}".`
     );
   };
 
-  const runTx = db.transaction(() => {
+  const runTx = db.tx(async () => {
     const now = new Date().toISOString();
 
     switch (command) {
       // ---------- WORKFLOW A: Intake -> Qualify -> Authorise & Constitute ----------
       case 'submit_intention': {
-        requirePerm('report_need');
+        await requirePerm('report_need');
         const title = String(payload.title ?? '').trim();
         const description = String(payload.description ?? '').trim();
         if (!title || !description) {
           throw new EngineError(400, 'INVALID_PAYLOAD', 'Title and condition description are required.');
         }
         // Automatic duplicate similarity check against existing intentions
-        const existingIntents = db.prepare('SELECT id, code, title, affected_resource_id FROM intentions').all() as any[];
+        const existingIntents = await db.all('SELECT id, code, title, affected_resource_id FROM intentions', []) as any[];
         const lowerTitle = title.toLowerCase();
         const dup = existingIntents.find(
           (i) =>
@@ -1716,36 +1637,16 @@ export function executeCommand(
             lowerTitle.split(/\s+/).filter((w) => w.length > 4 && i.title.toLowerCase().includes(w)).length >= 3
         );
 
-        const count = (db.prepare('SELECT COUNT(*) as c FROM intentions').get() as { c: number }).c;
+        const count = (await db.one('SELECT COUNT(*) as c FROM intentions', []) as { c: number }).c;
         const code = `INT-2026-${String(94 + count).padStart(3, '0')}`;
         const id = code;
 
-        db.prepare(`
+        await db.run(`
           INSERT INTO intentions (id, code, title, description, origin_institution_id, submitted_by, affected_resource_id, location, urgency_score, exposure_score, feasibility_score, rubric_rationale, duplicate_of, visibility_scope, observed_at, recorded_at, lifecycle_state, undertaking_id, domain_pack_id)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          id,
-          code,
-          title,
-          description,
-          actor.institutionId,
-          actor.id,
-          payload.affectedResourceId || null,
-          String(payload.location || 'Kirinyaga County'),
-          Number(payload.urgencyScore ?? 75),
-          Number(payload.exposureScore ?? 75),
-          Number(payload.feasibilityScore ?? 80),
-          String(payload.rubricRationale || 'Submitted via structured operational intake; pending technical qualification.'),
-          dup ? dup.id : null,
-          String(payload.visibilityScope || 'public_commons'),
-          String(payload.observedAt || now),
-          now,
-          'submitted',
-          null,
-          String(payload.domainPackId || 'pack/facilities-maintenance')
-        );
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+        `, [id, code, title, description, actor.institutionId, actor.id, payload.affectedResourceId || null, String(payload.location || 'Kirinyaga County'), Number(payload.urgencyScore ?? 75), Number(payload.exposureScore ?? 75), Number(payload.feasibilityScore ?? 80), String(payload.rubricRationale || 'Submitted via structured operational intake; pending technical qualification.'), dup ? dup.id : null, String(payload.visibilityScope || 'public_commons'), String(payload.observedAt || now), now, 'submitted', null, String(payload.domainPackId || 'pack/facilities-maintenance')]);
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'intention',
           entityId: id,
           commandName: command,
@@ -1760,9 +1661,9 @@ export function executeCommand(
       }
 
       case 'authorise_and_constitute_undertaking': {
-        requirePerm('authorise_undertaking');
+        await requirePerm('authorise_undertaking');
         const intentionId = String(payload.intentionId ?? '');
-        const intRow = db.prepare('SELECT * FROM intentions WHERE id = ?').get(intentionId);
+        const intRow = await db.one('SELECT * FROM intentions WHERE id = $1', [intentionId]);
         if (!intRow) throw new EngineError(404, 'INTENTION_NOT_FOUND', `Intention ${intentionId} not found.`);
         const intention = mapIntention(intRow);
         if (intention.undertakingId) {
@@ -1770,22 +1671,16 @@ export function executeCommand(
         }
 
         // LIVE STUDIO COMPILATION: Pick latest PUBLISHED workflow version for this domain pack!
-        const latestWfRow = db
-          .prepare(
-            `SELECT * FROM workflow_definitions
-             WHERE domain_pack_id = ? AND status = 'published'
-             ORDER BY published_at DESC LIMIT 1`
-          )
-          .get(intention.domainPackId) ??
-          db
-            .prepare("SELECT * FROM workflow_definitions WHERE status = 'published' ORDER BY published_at DESC LIMIT 1")
-            .get();
+        const latestWfRow = await db.one(`SELECT * FROM workflow_definitions
+             WHERE domain_pack_id = $1 AND status = 'published'
+             ORDER BY published_at DESC LIMIT 1`, [intention.domainPackId]) ??
+          await db.one("SELECT * FROM workflow_definitions WHERE status = 'published' ORDER BY published_at DESC LIMIT 1", []);
         if (!latestWfRow) {
           throw new EngineError(500, 'NO_PUBLISHED_WORKFLOW', 'No published Studio workflow found.');
         }
         const wf = mapWorkflow(latestWfRow);
 
-        const undCount = (db.prepare('SELECT COUNT(*) as c FROM undertakings').get() as { c: number }).c;
+        const undCount = (await db.one('SELECT COUNT(*) as c FROM undertakings', []) as { c: number }).c;
         const undCode = `UND-2026-${String(426 + undCount).padStart(4, '0')}`;
         const budgetKes = Number(payload.budgetEnvelopeKes ?? 3250000);
         const rationale = String(
@@ -1794,7 +1689,7 @@ export function executeCommand(
         );
         const mandateText = String(
           payload.mandateText ||
-            `By formal institutional mandate under ${actor.role}, ${undCode} is constituted to execute "${intention.title}", bounded at KES ${budgetKes.toLocaleString()} and governed by pinned workflow ${wf.code}@${wf.version}.`
+            `By formal institutional mandate under ${await actor.role}, ${undCode} is constituted to execute "${intention.title}", bounded at KES ${budgetKes.toLocaleString()} and governed by pinned workflow ${wf.code}@${wf.version}.`
         );
 
         const participants = Array.from(
@@ -1807,75 +1702,27 @@ export function executeCommand(
           ])
         );
 
-        db.prepare(`
+        await db.run(`
           INSERT INTO undertakings (id, code, title, purpose, domain_pack_id, workflow_id, workflow_version, current_stage, lead_institution_id, accountable_actor_id, origin_intention_id, budget_envelope_kes, external_erp_ref, lifecycle_state, obligation_state, execution_state, assurance_state, mandate_text, acceptance_criteria_json, participating_institutions_json, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          undCode,
-          undCode,
-          String(payload.title || intention.title),
-          intention.description,
-          intention.domainPackId,
-          wf.id,
-          wf.version,
-          'assemble_capacity',
-          actor.institutionId,
-          actor.id,
-          intention.id,
-          budgetKes,
-          `IFMIS-KRY-2026-${Math.floor(93000 + Math.random() * 6000)}`,
-          'active',
-          'proposed',
-          'unscheduled',
-          'unverified',
-          mandateText,
-          JSON.stringify(
-            wf.mandatoryEvidenceChecklist.map((item, idx) => ({
-              id: `ac-new-${idx + 1}`,
-              label: item,
-              standardRef: `${wf.code}@${wf.version}`,
-              satisfied: false,
-            }))
-          ),
-          JSON.stringify(participants),
-          now,
-          now
-        );
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+        `, [undCode, undCode, String(payload.title || intention.title), intention.description, intention.domainPackId, wf.id, wf.version, 'assemble_capacity', actor.institutionId, actor.id, intention.id, budgetKes, `IFMIS-KRY-2026-${Math.floor(93000 + Math.random() * 6000)}`, 'active', 'proposed', 'unscheduled', 'unverified', mandateText, JSON.stringify( wf.mandatoryEvidenceChecklist.map((item, idx) => ({ id: `ac-new-${idx + 1}`, label: item, standardRef: `${wf.code}@${wf.version}`, satisfied: false, })) ), JSON.stringify(participants), now, now]);
 
-        db.prepare("UPDATE intentions SET lifecycle_state = 'active', undertaking_id = ? WHERE id = ?").run(
-          undCode,
-          intention.id
-        );
+        await db.run("UPDATE intentions SET lifecycle_state = 'active', undertaking_id = $1 WHERE id = $2", [undCode, intention.id]);
 
         // Sign formal constitution Decision with Ed25519
         const decId = `DEC-2026-${Math.floor(200 + Math.random() * 700)}`;
-        const privKey = getInstitutionPrivateKey(db, actor.institutionId);
+        const privKey = await getInstitutionPrivateKey(db, actor.institutionId);
         const signed = signPayloadEd25519(
           { decId, undCode, budgetKes, workflowVersion: wf.version, rationale, at: now },
           privKey
         );
 
-        db.prepare(`
+        await db.run(`
           INSERT INTO decisions (id, undertaking_id, decision_type, title, rationale, actor_id, institution_id, mandate_authority, visibility_scope, payload_json, payload_hash, signature_b64, adjudicated_at, recorded_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          decId,
-          undCode,
-          'authorise',
-          `Mandate Constitution (${wf.code}@${wf.version})`,
-          rationale,
-          actor.id,
-          actor.institutionId,
-          `${actor.role} Mandate`,
-          'undertaking_scoped',
-          JSON.stringify({ budgetKes, workflowId: wf.id, workflowVersion: wf.version }),
-          signed.payloadHash,
-          signed.signatureB64,
-          now,
-          now
-        );
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        `, [decId, undCode, 'authorise', `Mandate Constitution (${wf.code}@${wf.version})`, rationale, actor.id, actor.institutionId, `${await actor.role} Mandate`, 'undertaking_scoped', JSON.stringify({ budgetKes, workflowId: wf.id, workflowVersion: wf.version }), signed.payloadHash, signed.signatureB64, now, now]);
 
-        enqueueOutbox(db, {
+        await enqueueOutbox(db, {
           eventType: 'undertaking.mandate_authorised',
           aggregateId: undCode,
           actor,
@@ -1883,7 +1730,7 @@ export function executeCommand(
           payload: { undertakingCode: undCode, budgetEnvelopeKes: budgetKes, workflowVersion: wf.version },
         });
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'undertaking',
           entityId: undCode,
           commandName: command,
@@ -1897,35 +1744,19 @@ export function executeCommand(
 
       // ---------- WORKFLOW B: Capacity Mobilisation, Commitments & Encumbrance De-confliction ----------
       case 'submit_offer': {
-        requirePerm('submit_offer');
+        await requirePerm('submit_offer');
         const undertakingId = String(payload.undertakingId ?? '');
-        const und = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId);
+        const und = await db.one('SELECT * FROM undertakings WHERE id = $1', [undertakingId]);
         if (!und) throw new EngineError(404, 'UNDERTAKING_NOT_FOUND', 'Undertaking not found.');
 
-        const cCount = (db.prepare('SELECT COUNT(*) as c FROM commitments').get() as { c: number }).c;
+        const cCount = (await db.one('SELECT COUNT(*) as c FROM commitments', []) as { c: number }).c;
         const code = `COM-${undertakingId.slice(-4)}-${String(cCount + 1).padStart(2, '0')}`;
-        db.prepare(`
+        await db.run(`
           INSERT INTO commitments (id, code, undertaking_id, title, promisor_institution_id, promisor_actor_id, promisee_institution_id, deliverable_summary, terms_json, amount_kes, due_date, obligation_state, visibility_scope, preconditions_json, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          code,
-          code,
-          undertakingId,
-          String(payload.title || 'External Contractor Mobilisation Offer'),
-          actor.institutionId,
-          actor.id,
-          (und as any).lead_institution_id,
-          String(payload.deliverableSummary || 'Turnkey technical execution under pinned specification.'),
-          JSON.stringify(payload.terms ?? ['10% retention pending independent verification']),
-          Number(payload.amountKes ?? 1450000),
-          String(payload.dueDate || '2026-12-22'),
-          'proposed',
-          'undertaking_scoped',
-          JSON.stringify(payload.preconditions ?? ['Site access & encumbrance clearance']),
-          now
-        );
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        `, [code, code, undertakingId, String(payload.title || 'External Contractor Mobilisation Offer'), actor.institutionId, actor.id, (und as any).lead_institution_id, String(payload.deliverableSummary || 'Turnkey technical execution under pinned specification.'), JSON.stringify(payload.terms ?? ['10% retention pending independent verification']), Number(payload.amountKes ?? 1450000), String(payload.dueDate || '2026-12-22'), 'proposed', 'undertaking_scoped', JSON.stringify(payload.preconditions ?? ['Site access & encumbrance clearance']), now]);
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'commitment',
           entityId: code,
           commandName: command,
@@ -1942,7 +1773,7 @@ export function executeCommand(
         // capability, an asset and a need. Nobody else may write it, and it only
         // happens while the undertaking is still at Declare.
         const undertakingId = String(payload.undertakingId ?? '');
-        const row = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId) as
+        const row = await db.one('SELECT * FROM undertakings WHERE id = $1', [undertakingId]) as
           | Record<string, any>
           | undefined;
         if (!row) {
@@ -1982,29 +1813,24 @@ export function executeCommand(
               : criterion
         );
 
-        db.prepare(
-          `UPDATE undertakings
-           SET current_stage = 'mobilise', acceptance_criteria_json = ?, updated_at = ?
-           WHERE id = ?`
-        ).run(JSON.stringify(criteria), now, undertakingId);
+        await db.run(`UPDATE undertakings
+           SET current_stage = 'mobilise', acceptance_criteria_json = $1, updated_at = $2
+           WHERE id = $3`, [JSON.stringify(criteria), now, undertakingId]);
 
         // The declared capability also becomes part of the person's profile:
         // the same words the network will read when deciding who to ask.
-        const actorRow = db.prepare('SELECT capabilities_json FROM actors WHERE id = ?').get(actor.id) as
+        const actorRow = await db.one('SELECT capabilities_json FROM actors WHERE id = $1', [actor.id]) as
           | { capabilities_json: string }
           | undefined;
         if (actorRow) {
           const capabilities = JSON.parse(actorRow.capabilities_json) as string[];
           if (!capabilities.some((entry) => entry.trim().toLowerCase() === capability.toLowerCase())) {
             capabilities.push(capability);
-            db.prepare('UPDATE actors SET capabilities_json = ? WHERE id = ?').run(
-              JSON.stringify(capabilities),
-              actor.id
-            );
+            await db.run('UPDATE actors SET capabilities_json = $1 WHERE id = $2', [JSON.stringify(capabilities), actor.id]);
           }
         }
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'undertaking',
           entityId: undertakingId,
           commandName: command,
@@ -2064,53 +1890,28 @@ export function executeCommand(
           // Defensively establish a personal institution — the actor has none.
           const instCode = `INST-PER-${actor.id.replace('ACT-', '').slice(0, 8).toUpperCase()}`;
           const kp = generateInstitutionKeypair();
-          db.prepare(
-            `INSERT INTO institutions (id, code, name, kind, jurisdiction, public_key_fingerprint, public_key_pem, private_key_pem, accent_role, description)
-             VALUES (?, ?, ?, 'personal', 'Self-hosted', ?, ?, ?, 'personal', ?)`
-          ).run(
-            instCode,
-            instCode.replace('INST-', 'PER-'),
-            `Personal workspace — ${actor.name}`,
-            kp.fingerprint,
-            kp.publicKeyPem,
-            kp.privateKeyPem,
-            `Personal workspace for ${actor.name}.`
-          );
+          await db.run(`INSERT INTO institutions (id, code, name, kind, jurisdiction, public_key_fingerprint, public_key_pem, private_key_pem, accent_role, description)
+             VALUES ($1, $2, $3, 'personal', 'Self-hosted', $4, $5, $6, 'personal', $7)`, [instCode, instCode.replace('INST-', 'PER-'), `Personal workspace — ${actor.name}`, kp.fingerprint, kp.publicKeyPem, kp.privateKeyPem, `Personal workspace for ${actor.name}.`]);
           leadInstitutionId = instCode;
-          db.prepare('UPDATE actors SET institution_id = ? WHERE id = ?').run(leadInstitutionId, actor.id);
+          await db.run('UPDATE actors SET institution_id = $1 WHERE id = $2', [leadInstitutionId, actor.id]);
         }
 
         // Ensure the sovereignty-baseline workflow exists (idempotent) so the
         // undertaking can anchor to it even on a fresh/unseeded workspace.
-        ensureSovereigntyWorkflow(db, actor.id);
+        await ensureSovereigntyWorkflow(db, actor.id);
 
         // Open the intention, then the undertaking on the pinned sovereignty
         // workflow with the template's acceptance criteria. Atomic.
-        const runCreation = db.transaction(() => {
-          const itnCount = (db.prepare('SELECT COUNT(*) as c FROM intentions').get() as { c: number }).c;
+        const runCreation = db.tx(async () => {
+          const itnCount = (await db.one('SELECT COUNT(*) as c FROM intentions', []) as { c: number }).c;
           const itnCode = `ITN-${now.slice(0, 4)}-${String(itnCount + 1).padStart(3, '0')}`;
           const itnId = `itn-${Date.now()}`;
-          db.prepare(`
+          await db.run(`
             INSERT INTO intentions (id, code, title, description, origin_institution_id, submitted_by, location, urgency_score, exposure_score, feasibility_score, rubric_rationale, visibility_scope, observed_at, recorded_at, lifecycle_state, undertaking_id, domain_pack_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'undertaking_scoped', ?, ?, 'active', ?, 'sovereignty')
-          `).run(
-            itnId,
-            itnCode,
-            title,
-            description,
-            leadInstitutionId,
-            actor.id,
-            'Personal',
-            5,
-            5,
-            5,
-            `Personal entry: opened via the ${template.name} template by ${actor.name}.`,
-            now,
-            now,
-            null
-          );
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'undertaking_scoped', $12, $13, 'active', $14, 'sovereignty')
+          `, [itnId, itnCode, title, description, leadInstitutionId, actor.id, 'Personal', 5, 5, 5, `Personal entry: opened via the ${template.name} template by ${actor.name}.`, now, now, null]);
 
-          const undCount = (db.prepare('SELECT COUNT(*) as c FROM undertakings').get() as { c: number }).c;
+          const undCount = (await db.one('SELECT COUNT(*) as c FROM undertakings', []) as { c: number }).c;
           const undCode = `PWL-${String(undCount + 1).padStart(3, '0')}`;
           const undId = `UND-PER-${actor.id.replace('ACT-', '').slice(0, 8).toUpperCase()}-${undCode.slice(-3)}`;
           const criteria = template.acceptanceCriteria.map((criterion) => ({
@@ -2118,28 +1919,11 @@ export function executeCommand(
             satisfied: false,
             statement: null,
           }));
-          db.prepare(
-            `INSERT INTO undertakings (id, code, title, purpose, domain_pack_id, workflow_id, workflow_version, current_stage, lead_institution_id, accountable_actor_id, origin_intention_id, budget_envelope_kes, external_erp_ref, lifecycle_state, obligation_state, execution_state, assurance_state, mandate_text, acceptance_criteria_json, participating_institutions_json, created_at, updated_at)
-             VALUES (?, ?, ?, ?, 'sovereignty', ?, ?, 'declare', ?, ?, ?, 0, NULL, 'draft', 'unbound', 'not_started', 'unverified', ?, ?, ?, ?, ?)`
-          ).run(
-            undId,
-            undCode,
-            title,
-            description,
-            SOVEREIGNTY_WORKFLOW_ID,
-            SOVEREIGNTY_WORKFLOW_VERSION,
-            leadInstitutionId,
-            actor.id,
-            itnId,
-            `Held by ${actor.name}. Opened from the ${template.name} template; the ${template.name.toLowerCase()} acceptance criteria are the bar to clear. No external institution stands behind this work.`,
-            JSON.stringify(criteria),
-            JSON.stringify([leadInstitutionId]),
-            now,
-            now
-          );
-          db.prepare("UPDATE intentions SET undertaking_id = ? WHERE code = ?").run(undId, itnCode);
+          await db.run(`INSERT INTO undertakings (id, code, title, purpose, domain_pack_id, workflow_id, workflow_version, current_stage, lead_institution_id, accountable_actor_id, origin_intention_id, budget_envelope_kes, external_erp_ref, lifecycle_state, obligation_state, execution_state, assurance_state, mandate_text, acceptance_criteria_json, participating_institutions_json, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, 'sovereignty', $5, $6, 'declare', $7, $8, $9, 0, NULL, 'draft', 'unbound', 'not_started', 'unverified', $10, $11, $12, $13, $14)`, [undId, undCode, title, description, SOVEREIGNTY_WORKFLOW_ID, SOVEREIGNTY_WORKFLOW_VERSION, leadInstitutionId, actor.id, itnId, `Held by ${actor.name}. Opened from the ${template.name} template; the ${template.name.toLowerCase()} acceptance criteria are the bar to clear. No external institution stands behind this work.`, JSON.stringify(criteria), JSON.stringify([leadInstitutionId]), now, now]);
+          await db.run("UPDATE intentions SET undertaking_id = $1 WHERE code = $2", [undId, itnCode]);
 
-          enqueueOutbox(db, {
+          await enqueueOutbox(db, {
             eventType: 'undertaking.personal_opened',
             aggregateId: undId,
             actor,
@@ -2147,7 +1931,7 @@ export function executeCommand(
             payload: { undertakingCode: undCode, templateId: template.id, title },
           });
 
-          appendProvenance(db, {
+          await appendProvenance(db, {
             entityType: 'undertaking',
             entityId: undId,
             commandName: command,
@@ -2159,7 +1943,7 @@ export function executeCommand(
           return { undertakingId: undId, code: undCode };
         });
         const created = runCreation();
-        const createdUndRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(created.undertakingId) as Record<string, unknown>;
+        const createdUndRow = await db.one('SELECT * FROM undertakings WHERE id = $1', [created.undertakingId]) as Record<string, unknown>;
         return {
           undertakingId: created.undertakingId,
           code: created.code,
@@ -2170,16 +1954,14 @@ export function executeCommand(
       }
 
       case 'bind_commitment': {
-        requirePerm('bind_commitment');
+        await requirePerm('bind_commitment');
         const commitmentId = String(payload.commitmentId ?? '');
-        const cRow = db.prepare('SELECT * FROM commitments WHERE id = ?').get(commitmentId);
+        const cRow = await db.one('SELECT * FROM commitments WHERE id = $1', [commitmentId]);
         if (!cRow) throw new EngineError(404, 'COMMITMENT_NOT_FOUND', `Commitment ${commitmentId} not found.`);
         const commitment = mapCommitment(cRow);
 
         // Enforce workflow guard: zero active encumbrance collisions!
-        const collisions = db
-          .prepare("SELECT COUNT(*) as c FROM resource_encumbrances WHERE undertaking_id = ? AND status = 'conflict'")
-          .get(commitment.undertakingId) as { c: number };
+        const collisions = await db.one("SELECT COUNT(*) as c FROM resource_encumbrances WHERE undertaking_id = $1 AND status = 'conflict'", [commitment.undertakingId]) as { c: number };
         if (collisions.c > 0) {
           throw new EngineError(
             409,
@@ -2188,14 +1970,12 @@ export function executeCommand(
           );
         }
 
-        db.prepare("UPDATE commitments SET obligation_state = 'bound' WHERE id = ?").run(commitmentId);
-        db.prepare(
-          `UPDATE undertakings
-           SET obligation_state = 'bound', execution_state = 'in_progress', current_stage = 'execute_coordinate', updated_at = ?
-           WHERE id = ?`
-        ).run(now, commitment.undertakingId);
+        await db.run("UPDATE commitments SET obligation_state = 'bound' WHERE id = $1", [commitmentId]);
+        await db.run(`UPDATE undertakings
+           SET obligation_state = 'bound', execution_state = 'in_progress', current_stage = 'execute_coordinate', updated_at = $1
+           WHERE id = $2`, [now, commitment.undertakingId]);
 
-        enqueueOutbox(db, {
+        await enqueueOutbox(db, {
           eventType: 'commitment.bound',
           aggregateId: commitment.undertakingId,
           actor,
@@ -2203,7 +1983,7 @@ export function executeCommand(
           payload: { commitmentCode: commitment.code, promisor: commitment.promisorInstitutionId },
         });
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'commitment',
           entityId: commitmentId,
           commandName: command,
@@ -2216,41 +1996,29 @@ export function executeCommand(
       }
 
       case 'resolve_encumbrance_collision': {
-        requirePerm('resolve_encumbrance');
+        await requirePerm('resolve_encumbrance');
         const encId = String(payload.encumbranceId ?? '');
-        const encRow = db.prepare('SELECT * FROM resource_encumbrances WHERE id = ?').get(encId);
+        const encRow = await db.one('SELECT * FROM resource_encumbrances WHERE id = $1', [encId]);
         if (!encRow) throw new EngineError(404, 'ENCUMBRANCE_NOT_FOUND', `Encumbrance ${encId} not found.`);
         const enc = mapEncumbrance(encRow);
 
         const newStart = String(payload.newStartDate || '2026-12-10');
         const newEnd = String(payload.newEndDate || '2026-12-15');
 
-        db.prepare(
-          `UPDATE resource_encumbrances
-           SET start_date = ?, end_date = ?, status = 'active', notes = ?
-           WHERE id = ?`
-        ).run(
-          newStart,
-          newEnd,
-          `De-conflicted by ${actor.name}: re-slotted to ${newStart}–${newEnd} (zero overlap).`,
-          encId
-        );
+        await db.run(`UPDATE resource_encumbrances
+           SET start_date = $1, end_date = $2, status = 'active', notes = $3
+           WHERE id = $4`, [newStart, newEnd, `De-conflicted by ${actor.name}: re-slotted to ${newStart}–${newEnd} (zero overlap).`, encId]);
 
         // Re-evaluate peer encumbrances on the same resource
-        const peers = db
-          .prepare("SELECT * FROM resource_encumbrances WHERE resource_id = ? AND id != ? AND status = 'conflict'")
-          .all(enc.resourceId, encId)
+        const peers = (await db.all("SELECT * FROM resource_encumbrances WHERE resource_id = $1 AND id != $2 AND status = 'conflict'", [enc.resourceId, encId]))
           .map(mapEncumbrance);
         for (const p of peers) {
           if (p.endDate < newStart || p.startDate > newEnd) {
-            db.prepare("UPDATE resource_encumbrances SET status = 'active', notes = ? WHERE id = ?").run(
-              `Collision cleared after ${enc.undertakingId} re-slotted to ${newStart}–${newEnd}.`,
-              p.id
-            );
+            await db.run("UPDATE resource_encumbrances SET status = 'active', notes = $1 WHERE id = $2", [`Collision cleared after ${enc.undertakingId} re-slotted to ${newStart}–${newEnd}.`, p.id]);
           }
         }
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'resource_encumbrance',
           entityId: encId,
           commandName: command,
@@ -2265,14 +2033,14 @@ export function executeCommand(
       // ---------- WORKFLOW C: Field Execution, Offline Batch Sync & Conflict Resolution ----------
       case 'log_field_activity':
       case 'sync_field_batch': {
-        requirePerm('log_field_activity');
+        await requirePerm('log_field_activity');
         const items: any[] =
           command === 'sync_field_batch' && Array.isArray(payload.items) ? payload.items : [payload];
         const results: Array<{ activityId: string; code: string; conflictDetected: boolean }> = [];
 
         for (const item of items) {
           const undertakingId = String(item.undertakingId ?? 'UND-2026-0422');
-          const actCount = (db.prepare('SELECT COUNT(*) as c FROM activities').get() as { c: number }).c;
+          const actCount = (await db.one('SELECT COUNT(*) as c FROM activities', []) as { c: number }).c;
           const code = `FLD-${undertakingId.slice(-4)}-${String(actCount + 1).padStart(2, '0')}`;
           const id = `ACTV-${Date.now().toString(36).toUpperCase()}-${actCount + 1}`;
           const observedAt = String(item.observedAt || now);
@@ -2308,31 +2076,12 @@ export function executeCommand(
               ]
             : [];
 
-          db.prepare(`
+          await db.run(`
             INSERT INTO activities (id, code, undertaking_id, commitment_id, work_package_title, activity_type, actor_id, institution_id, summary, location_coords, execution_state, observed_at, recorded_at, synced_at, device_id, sync_conflict_json, visibility_scope, attachments_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).run(
-            id,
-            code,
-            undertakingId,
-            item.commitmentId || null,
-            String(item.workPackageTitle || 'Field Progress Capture'),
-            String(item.activityType || 'field_log'),
-            actor.id,
-            actor.institutionId,
-            String(item.summary || 'Recorded field work progress.'),
-            String(item.locationCoords || '-0.4989, 37.2803'),
-            simulateConflict ? 'obstructed' : String(item.executionState || 'in_progress'),
-            observedAt,
-            now,
-            syncedAt,
-            String(item.deviceId || 'WEB-FIELD-SURFACE'),
-            syncConflict ? JSON.stringify(syncConflict) : null,
-            'undertaking_scoped',
-            JSON.stringify(attachments)
-          );
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+          `, [id, code, undertakingId, item.commitmentId || null, String(item.workPackageTitle || 'Field Progress Capture'), String(item.activityType || 'field_log'), actor.id, actor.institutionId, String(item.summary || 'Recorded field work progress.'), String(item.locationCoords || '-0.4989, 37.2803'), simulateConflict ? 'obstructed' : String(item.executionState || 'in_progress'), observedAt, now, syncedAt, String(item.deviceId || 'WEB-FIELD-SURFACE'), syncConflict ? JSON.stringify(syncConflict) : null, 'undertaking_scoped', JSON.stringify(attachments)]);
 
-          appendProvenance(db, {
+          await appendProvenance(db, {
             entityType: 'activity',
             entityId: id,
             commandName: command,
@@ -2350,9 +2099,9 @@ export function executeCommand(
       }
 
       case 'resolve_sync_conflict': {
-        requirePerm('resolve_sync_conflict');
+        await requirePerm('resolve_sync_conflict');
         const activityId = String(payload.activityId ?? '');
-        const actRow = db.prepare('SELECT * FROM activities WHERE id = ?').get(activityId);
+        const actRow = await db.one('SELECT * FROM activities WHERE id = $1', [activityId]);
         if (!actRow) throw new EngineError(404, 'ACTIVITY_NOT_FOUND', `Activity ${activityId} not found.`);
         const act = mapActivity(actRow);
         if (!act.syncConflict) {
@@ -2370,26 +2119,18 @@ export function executeCommand(
           resolutionNote,
         };
 
-        db.prepare(
-          `UPDATE activities SET sync_conflict_json = ?, execution_state = 'in_progress' WHERE id = ?`
-        ).run(JSON.stringify(updatedConflict), activityId);
+        await db.run(`UPDATE activities SET sync_conflict_json = $1, execution_state = 'in_progress' WHERE id = $2`, [JSON.stringify(updatedConflict), activityId]);
 
         // If no more conflicts on undertaking, clear obstructed state if applicable
         const remainingConflicts = (
-          db
-            .prepare(
-              `SELECT COUNT(*) as c FROM activities
-               WHERE undertaking_id = ? AND sync_conflict_json IS NOT NULL AND sync_conflict_json LIKE '%"resolved":false%'`
-            )
-            .get(act.undertakingId) as { c: number }
+          await db.one(`SELECT COUNT(*) as c FROM activities
+               WHERE undertaking_id = $1 AND sync_conflict_json IS NOT NULL AND sync_conflict_json LIKE '%"resolved":false%'`, [act.undertakingId]) as { c: number }
         ).c;
         if (remainingConflicts === 0) {
-          db.prepare(
-            "UPDATE undertakings SET execution_state = 'in_progress', updated_at = ? WHERE id = ? AND execution_state = 'obstructed'"
-          ).run(now, act.undertakingId);
+          await db.run("UPDATE undertakings SET execution_state = 'in_progress', updated_at = $1 WHERE id = $2 AND execution_state = 'obstructed'", [now, act.undertakingId]);
         }
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'activity',
           entityId: activityId,
           commandName: command,
@@ -2405,19 +2146,19 @@ export function executeCommand(
       case 'submit_completion_claim':
       case 'submit_contradictory_claim': {
         const isContra = command === 'submit_contradictory_claim';
-        requireAnyPerm(
+        await requireAnyPerm(
           isContra
             ? ['submit_contradictory_claim', 'submit_claim']
             : ['submit_completion_claim', 'submit_claim']
         );
 
         const undertakingId = String(payload.undertakingId ?? '');
-        const undRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId);
+        const undRow = await db.one('SELECT * FROM undertakings WHERE id = $1', [undertakingId]);
         if (!undRow) throw new EngineError(404, 'UNDERTAKING_NOT_FOUND', 'Undertaking not found.');
         const und = mapUndertakingRaw(undRow);
 
         // Enforce pinned Studio workflow minimum evidence guard for completion claims!
-        const wfRow = db.prepare('SELECT * FROM workflow_definitions WHERE id = ?').get(und.workflowId);
+        const wfRow = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [und.workflowId]);
         const wf = wfRow ? mapWorkflow(wfRow) : null;
         const assureStage = wf?.stages.find((s) => s.id === 'capture_assure');
         const minRequired = assureStage?.minEvidenceArtifacts ?? 2;
@@ -2441,7 +2182,7 @@ export function executeCommand(
           );
         }
 
-        const clmCount = (db.prepare('SELECT COUNT(*) as c FROM claims').get() as { c: number }).c;
+        const clmCount = (await db.one('SELECT COUNT(*) as c FROM claims', []) as { c: number }).c;
         const code = `CLM-${undertakingId.slice(-4)}-${String(clmCount + 1).padStart(2, '0')}`;
         const title = String(
           payload.title ||
@@ -2452,7 +2193,7 @@ export function executeCommand(
         );
         const observedAt = String(payload.observedAt || now);
 
-        const privKey = getInstitutionPrivateKey(db, actor.institutionId);
+        const privKey = await getInstitutionPrivateKey(db, actor.institutionId);
         const signed = signPayloadEd25519(
           buildClaimSigningPayload({
             code,
@@ -2466,45 +2207,18 @@ export function executeCommand(
           privKey
         );
 
-        db.prepare(`
+        await db.run(`
           INSERT INTO claims (id, code, undertaking_id, commitment_id, title, claim_type, assertion_text, submitted_by, institution_id, evidence_artifacts_json, payload_hash, issuer_signature_b64, lifecycle_state, assurance_state, review_disposition, reviewer_id, review_notes, challenged_items_json, adjudicated_at, observed_at, recorded_at, visibility_scope)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          code,
-          code,
-          undertakingId,
-          payload.commitmentId || null,
-          title,
-          isContra ? 'contradictory_account' : 'completion',
-          assertionText,
-          actor.id,
-          actor.institutionId,
-          JSON.stringify(artifacts),
-          signed.payloadHash,
-          signed.signatureB64,
-          'submitted',
-          isContra ? 'contested' : 'unverified',
-          'pending',
-          null,
-          null,
-          JSON.stringify([]),
-          null,
-          observedAt,
-          now,
-          'undertaking_scoped'
-        );
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+        `, [code, code, undertakingId, payload.commitmentId || null, title, isContra ? 'contradictory_account' : 'completion', assertionText, actor.id, actor.institutionId, JSON.stringify(artifacts), signed.payloadHash, signed.signatureB64, 'submitted', isContra ? 'contested' : 'unverified', 'pending', null, null, JSON.stringify([]), null, observedAt, now, 'undertaking_scoped']);
 
         if (isContra) {
-          db.prepare(
-            "UPDATE undertakings SET assurance_state = 'contested', updated_at = ? WHERE id = ?"
-          ).run(now, undertakingId);
+          await db.run("UPDATE undertakings SET assurance_state = 'contested', updated_at = $1 WHERE id = $2", [now, undertakingId]);
         } else {
-          db.prepare(
-            "UPDATE undertakings SET execution_state = 'delivered', current_stage = 'capture_assure', updated_at = ? WHERE id = ?"
-          ).run(now, undertakingId);
+          await db.run("UPDATE undertakings SET execution_state = 'delivered', current_stage = 'capture_assure', updated_at = $1 WHERE id = $2", [now, undertakingId]);
         }
 
-        enqueueOutbox(db, {
+        await enqueueOutbox(db, {
           eventType: isContra ? 'claim.contradictory_account_filed' : 'claim.completion_submitted',
           aggregateId: undertakingId,
           actor,
@@ -2512,7 +2226,7 @@ export function executeCommand(
           payload: { claimCode: code, payloadHash: signed.payloadHash, artifactCount: artifacts.length },
         });
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'claim',
           entityId: code,
           commandName: command,
@@ -2527,9 +2241,9 @@ export function executeCommand(
       }
 
       case 'challenge_claim': {
-        requirePerm('challenge_claim');
+        await requirePerm('challenge_claim');
         const claimId = String(payload.claimId ?? '');
-        const cRow = db.prepare('SELECT * FROM claims WHERE id = ?').get(claimId);
+        const cRow = await db.one('SELECT * FROM claims WHERE id = $1', [claimId]);
         if (!cRow) throw new EngineError(404, 'CLAIM_NOT_FOUND', `Claim ${claimId} not found.`);
         const claim = mapClaim(cRow);
 
@@ -2552,17 +2266,13 @@ export function executeCommand(
           ? Array.from(new Set([...claim.challengedItems, artifactId]))
           : claim.challengedItems;
 
-        db.prepare(
-          `UPDATE claims
-           SET assurance_state = 'contested', review_disposition = 'challenged', reviewer_id = ?, review_notes = ?, evidence_artifacts_json = ?, challenged_items_json = ?, adjudicated_at = ?
-           WHERE id = ?`
-        ).run(actor.id, reason, JSON.stringify(updatedArtifacts), JSON.stringify(challengedItems), now, claimId);
+        await db.run(`UPDATE claims
+           SET assurance_state = 'contested', review_disposition = 'challenged', reviewer_id = $1, review_notes = $2, evidence_artifacts_json = $3, challenged_items_json = $4, adjudicated_at = $5
+           WHERE id = $6`, [actor.id, reason, JSON.stringify(updatedArtifacts), JSON.stringify(challengedItems), now, claimId]);
 
-        db.prepare(
-          "UPDATE undertakings SET assurance_state = 'contested', updated_at = ? WHERE id = ?"
-        ).run(now, claim.undertakingId);
+        await db.run("UPDATE undertakings SET assurance_state = 'contested', updated_at = $1 WHERE id = $2", [now, claim.undertakingId]);
 
-        enqueueOutbox(db, {
+        await enqueueOutbox(db, {
           eventType: 'claim.challenged_rework_dispatched',
           aggregateId: claim.undertakingId,
           actor,
@@ -2570,7 +2280,7 @@ export function executeCommand(
           payload: { claimCode: claim.code, artifactId, reason },
         });
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'claim',
           entityId: claimId,
           commandName: command,
@@ -2584,7 +2294,7 @@ export function executeCommand(
 
       case 'verify_claim': {
         const claimId = String(payload.claimId ?? '');
-        const cRow = db.prepare('SELECT * FROM claims WHERE id = ?').get(claimId);
+        const cRow = await db.one('SELECT * FROM claims WHERE id = $1', [claimId]);
         if (!cRow) throw new EngineError(404, 'CLAIM_NOT_FOUND', `Claim ${claimId} not found.`);
         const claim = mapClaim(cRow);
 
@@ -2596,7 +2306,7 @@ export function executeCommand(
             `SOD-01/02 HARD BLOCK: ${actor.name} (${actor.institutionId}) submitted ${claim.code} and is constitutionally forbidden from independently verifying it.`
           );
         }
-        requirePerm('verify_claim');
+        await requirePerm('verify_claim');
 
         const reviewNotes = String(
           payload.reviewNotes ||
@@ -2604,7 +2314,7 @@ export function executeCommand(
         );
 
         const clearedArtifacts = claim.evidenceArtifacts.map((a) => ({ ...a, challenged: false }));
-        const verifierKey = getInstitutionPrivateKey(db, actor.institutionId);
+        const verifierKey = await getInstitutionPrivateKey(db, actor.institutionId);
         const signed = signPayloadEd25519(
           buildClaimSigningPayload({
             code: claim.code,
@@ -2618,43 +2328,29 @@ export function executeCommand(
           verifierKey
         );
 
-        db.prepare(
-          `UPDATE claims
+        await db.run(`UPDATE claims
            SET lifecycle_state = 'active', assurance_state = 'independently_verified', review_disposition = 'accepted',
-               reviewer_id = ?, review_notes = ?, evidence_artifacts_json = ?, challenged_items_json = '[]',
-               payload_hash = ?, issuer_signature_b64 = ?, adjudicated_at = ?
-           WHERE id = ?`
-        ).run(
-          actor.id,
-          reviewNotes,
-          JSON.stringify(clearedArtifacts),
-          signed.payloadHash,
-          signed.signatureB64,
-          now,
-          claimId
-        );
+               reviewer_id = $1, review_notes = $2, evidence_artifacts_json = $3, challenged_items_json = '[]',
+               payload_hash = $4, issuer_signature_b64 = $5, adjudicated_at = $6
+           WHERE id = $7`, [actor.id, reviewNotes, JSON.stringify(clearedArtifacts), signed.payloadHash, signed.signatureB64, now, claimId]);
 
         // Mark undertaking acceptance criteria satisfied & advance to Realise/Compound
-        const undRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(claim.undertakingId);
+        const undRow = await db.one('SELECT * FROM undertakings WHERE id = $1', [claim.undertakingId]);
         if (undRow) {
           const und = mapUndertakingRaw(undRow);
           const criteria = und.acceptanceCriteria.map((c) => ({ ...c, satisfied: true }));
-          db.prepare(
-            `UPDATE undertakings
+          await db.run(`UPDATE undertakings
              SET assurance_state = 'independently_verified', obligation_state = 'fulfilled',
                  execution_state = 'delivered', current_stage = 'realise_compound',
-                 acceptance_criteria_json = ?, updated_at = ?
-             WHERE id = ?`
-          ).run(JSON.stringify(criteria), now, claim.undertakingId);
+                 acceptance_criteria_json = $1, updated_at = $2
+             WHERE id = $3`, [JSON.stringify(criteria), now, claim.undertakingId]);
         }
 
         if (claim.commitmentId) {
-          db.prepare("UPDATE commitments SET obligation_state = 'fulfilled' WHERE id = ?").run(
-            claim.commitmentId
-          );
+          await db.run("UPDATE commitments SET obligation_state = 'fulfilled' WHERE id = $1", [claim.commitmentId]);
         }
 
-        enqueueOutbox(db, {
+        await enqueueOutbox(db, {
           eventType: 'assurance.vc_attestation_issued',
           aggregateId: claim.undertakingId,
           actor,
@@ -2662,7 +2358,7 @@ export function executeCommand(
           payload: { claimCode: claim.code, assuranceState: 'independently_verified', payloadHash: signed.payloadHash },
         });
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'claim',
           entityId: claimId,
           commandName: command,
@@ -2675,9 +2371,9 @@ export function executeCommand(
       }
 
       case 'adjudicate_dispute': {
-        requirePerm('adjudicate_dispute');
+        await requirePerm('adjudicate_dispute');
         const undertakingId = String(payload.undertakingId ?? '');
-        const undRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(undertakingId);
+        const undRow = await db.one('SELECT * FROM undertakings WHERE id = $1', [undertakingId]);
         if (!undRow) throw new EngineError(404, 'UNDERTAKING_NOT_FOUND', 'Undertaking not found.');
 
         const title = String(payload.title || 'Formal Institutional Dispute Ruling');
@@ -2687,39 +2383,22 @@ export function executeCommand(
         }
         const decisionType = String(payload.decisionType || 'adjudicate_dispute');
         const decId = `DEC-2026-${Math.floor(300 + Math.random() * 650)}`;
-        const privKey = getInstitutionPrivateKey(db, actor.institutionId);
+        const privKey = await getInstitutionPrivateKey(db, actor.institutionId);
         const signed = signPayloadEd25519(
           { decId, undertakingId, decisionType, title, rationale, at: now },
           privKey
         );
 
-        db.prepare(`
+        await db.run(`
           INSERT INTO decisions (id, undertaking_id, decision_type, title, rationale, actor_id, institution_id, mandate_authority, visibility_scope, payload_json, payload_hash, signature_b64, adjudicated_at, recorded_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          decId,
-          undertakingId,
-          decisionType,
-          title,
-          rationale,
-          actor.id,
-          actor.institutionId,
-          `${actor.role} Binding Ruling`,
-          String(payload.visibilityScope || 'undertaking_scoped'),
-          JSON.stringify(payload.extra ?? { resolvedContestedClaims: true }),
-          signed.payloadHash,
-          signed.signatureB64,
-          now,
-          now
-        );
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        `, [decId, undertakingId, decisionType, title, rationale, actor.id, actor.institutionId, `${await actor.role} Binding Ruling`, String(payload.visibilityScope || 'undertaking_scoped'), JSON.stringify(payload.extra ?? { resolvedContestedClaims: true }), signed.payloadHash, signed.signatureB64, now, now]);
 
         if (decisionType === 'reopen') {
-          db.prepare(
-            "UPDATE undertakings SET execution_state = 'reopened', assurance_state = 'contested', current_stage = 'execute_coordinate', updated_at = ? WHERE id = ?"
-          ).run(now, undertakingId);
+          await db.run("UPDATE undertakings SET execution_state = 'reopened', assurance_state = 'contested', current_stage = 'execute_coordinate', updated_at = $1 WHERE id = $2", [now, undertakingId]);
         }
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'decision',
           entityId: decId,
           commandName: command,
@@ -2734,41 +2413,20 @@ export function executeCommand(
       // ---------- WORKFLOW E: Value Accounting, ERP Pointer & Compounding Memory ----------
       case 'record_value_entry':
       case 'link_erp_reference': {
-        requirePerm(command === 'link_erp_reference' ? 'link_erp_reference' : 'record_value');
+        await requirePerm(command === 'link_erp_reference' ? 'link_erp_reference' : 'record_value');
         const undertakingId = String(payload.undertakingId ?? '');
         const valId = `VAL-${Date.now().toString(36).toUpperCase()}`;
         const dimension =
           command === 'link_erp_reference' ? 'external_cost' : String(payload.dimension || 'outcome');
 
-        db.prepare(`
+        await db.run(`
           INSERT INTO value_entries (id, undertaking_id, dimension, title, actor_id, institution_id, quantity, unit, monetary_ref_kes, external_erp_ref, external_system, methodology, variance_note, assurance_standing, visibility_scope, recorded_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          valId,
-          undertakingId,
-          dimension,
-          String(payload.title || 'Reconciled Operational Value Entry'),
-          actor.id,
-          actor.institutionId,
-          Number(payload.quantity ?? 1),
-          String(payload.unit || (dimension === 'external_cost' ? 'ifmis_voucher' : 'units')),
-          payload.monetaryRefKes != null ? Number(payload.monetaryRefKes) : null,
-          payload.externalErpRef ? String(payload.externalErpRef) : null,
-          payload.externalSystem ? String(payload.externalSystem) : dimension === 'external_cost' ? 'Kenya IFMIS Treasury Ledger' : null,
-          String(payload.methodology || 'Directly attributed to verified undertaking activity.'),
-          payload.varianceNote ? String(payload.varianceNote) : null,
-          dimension === 'external_cost' ? 'independently_verified' : 'corroborated',
-          String(payload.visibilityScope || 'undertaking_scoped'),
-          now
-        );
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        `, [valId, undertakingId, dimension, String(payload.title || 'Reconciled Operational Value Entry'), actor.id, actor.institutionId, Number(payload.quantity ?? 1), String(payload.unit || (dimension === 'external_cost' ? 'ifmis_voucher' : 'units')), payload.monetaryRefKes != null ? Number(payload.monetaryRefKes) : null, payload.externalErpRef ? String(payload.externalErpRef) : null, payload.externalSystem ? String(payload.externalSystem) : dimension === 'external_cost' ? 'Kenya IFMIS Treasury Ledger' : null, String(payload.methodology || 'Directly attributed to verified undertaking activity.'), payload.varianceNote ? String(payload.varianceNote) : null, dimension === 'external_cost' ? 'independently_verified' : 'corroborated', String(payload.visibilityScope || 'undertaking_scoped'), now]);
 
         if (payload.externalErpRef) {
-          db.prepare('UPDATE undertakings SET external_erp_ref = ?, updated_at = ? WHERE id = ?').run(
-            String(payload.externalErpRef),
-            now,
-            undertakingId
-          );
-          enqueueOutbox(db, {
+          await db.run('UPDATE undertakings SET external_erp_ref = $1, updated_at = $2 WHERE id = $3', [String(payload.externalErpRef), now, undertakingId]);
+          await enqueueOutbox(db, {
             eventType: 'value.erp_pointer_reconciled',
             aggregateId: undertakingId,
             actor,
@@ -2777,7 +2435,7 @@ export function executeCommand(
           });
         }
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'value_entry',
           entityId: valId,
           commandName: command,
@@ -2790,30 +2448,15 @@ export function executeCommand(
       }
 
       case 'publish_knowledge_record': {
-        requirePerm('publish_knowledge');
-        const kCount = (db.prepare('SELECT COUNT(*) as c FROM knowledge_records').get() as { c: number }).c;
+        await requirePerm('publish_knowledge');
+        const kCount = (await db.one('SELECT COUNT(*) as c FROM knowledge_records', []) as { c: number }).c;
         const code = `KNW-2026-${String(95 + kCount).padStart(3, '0')}`;
-        db.prepare(`
+        await db.run(`
           INSERT INTO knowledge_records (id, code, undertaking_id, resource_id, kind, title, summary, body, reusable_tags_json, author_id, institution_id, visibility_scope, reuse_count, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          code,
-          code,
-          payload.undertakingId || null,
-          payload.resourceId || null,
-          String(payload.kind || 'lesson'),
-          String(payload.title || 'Compounded Institutional Lesson'),
-          String(payload.summary || 'Reusable technical finding captured from active undertaking.'),
-          String(payload.body || payload.summary || ''),
-          JSON.stringify(payload.reusableTags ?? ['institutional_memory', 'validated']),
-          actor.id,
-          actor.institutionId,
-          String(payload.visibilityScope || 'public_commons'),
-          0,
-          now
-        );
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        `, [code, code, payload.undertakingId || null, payload.resourceId || null, String(payload.kind || 'lesson'), String(payload.title || 'Compounded Institutional Lesson'), String(payload.summary || 'Reusable technical finding captured from active undertaking.'), String(payload.body || payload.summary || ''), JSON.stringify(payload.reusableTags ?? ['institutional_memory', 'validated']), actor.id, actor.institutionId, String(payload.visibilityScope || 'public_commons'), 0, now]);
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'knowledge',
           entityId: code,
           commandName: command,
@@ -2827,9 +2470,9 @@ export function executeCommand(
 
       // ---------- STUDIO: Live Draft -> Validate -> Simulate -> Publish & Migrate ----------
       case 'studio_save_draft': {
-        requirePerm('studio_author');
+        await requirePerm('studio_author');
         const workflowId = String(payload.workflowId ?? '');
-        const existing = db.prepare('SELECT * FROM workflow_definitions WHERE id = ?').get(workflowId);
+        const existing = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [workflowId]);
         if (!existing) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', `Workflow ${workflowId} not found.`);
         const wf = mapWorkflow(existing);
 
@@ -2838,14 +2481,7 @@ export function executeCommand(
         const nextChecklist: string[] = payload.mandatoryEvidenceChecklist ?? wf.mandatoryEvidenceChecklist;
 
         if (wf.status === 'draft') {
-          db.prepare(
-            `UPDATE workflow_definitions SET stages_json = ?, transitions_json = ?, mandatory_evidence_json = ? WHERE id = ?`
-          ).run(
-            JSON.stringify(nextStages),
-            JSON.stringify(nextTransitions),
-            JSON.stringify(nextChecklist),
-            wf.id
-          );
+          await db.run(`UPDATE workflow_definitions SET stages_json = $1, transitions_json = $2, mandatory_evidence_json = $3 WHERE id = $4`, [JSON.stringify(nextStages), JSON.stringify(nextTransitions), JSON.stringify(nextChecklist), wf.id]);
           return { workflowId: wf.id, version: wf.version, status: 'draft' };
         }
 
@@ -2854,23 +2490,12 @@ export function executeCommand(
         const nextVer = `${parts[0]}.${(parts[1] ?? 0) + 1}-draft`;
         const newId = `WF-${wf.code.replace(/[^A-Z0-9]/gi, '').toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
 
-        db.prepare(`
+        await db.run(`
           INSERT INTO workflow_definitions (id, code, name, domain_pack_id, version, status, stages_json, transitions_json, mandatory_evidence_json, created_by, published_at, created_at)
-          VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, NULL, ?)
-        `).run(
-          newId,
-          wf.code,
-          wf.name,
-          wf.domainPackId,
-          nextVer,
-          JSON.stringify(nextStages),
-          JSON.stringify(nextTransitions),
-          JSON.stringify(nextChecklist),
-          actor.id,
-          now
-        );
+          VALUES ($1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9, NULL, $10)
+        `, [newId, wf.code, wf.name, wf.domainPackId, nextVer, JSON.stringify(nextStages), JSON.stringify(nextTransitions), JSON.stringify(nextChecklist), actor.id, now]);
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'workflow_definition',
           entityId: newId,
           commandName: command,
@@ -2883,9 +2508,9 @@ export function executeCommand(
       }
 
       case 'studio_publish_workflow': {
-        requirePerm('studio_publish');
+        await requirePerm('studio_publish');
         const workflowId = String(payload.workflowId ?? '');
-        const row = db.prepare('SELECT * FROM workflow_definitions WHERE id = ?').get(workflowId);
+        const row = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [workflowId]);
         if (!row) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', `Workflow ${workflowId} not found.`);
         const wf = mapWorkflow(row);
 
@@ -2899,11 +2524,9 @@ export function executeCommand(
         }
 
         const cleanVersion = wf.version.replace(/-draft$/i, '');
-        db.prepare(
-          `UPDATE workflow_definitions SET version = ?, status = 'published', published_at = ? WHERE id = ?`
-        ).run(cleanVersion, now, wf.id);
+        await db.run(`UPDATE workflow_definitions SET version = $1, status = 'published', published_at = $2 WHERE id = $3`, [cleanVersion, now, wf.id]);
 
-        enqueueOutbox(db, {
+        await enqueueOutbox(db, {
           eventType: 'studio.workflow_published',
           aggregateId: wf.id,
           actor,
@@ -2911,7 +2534,7 @@ export function executeCommand(
           payload: { code: wf.code, version: cleanVersion, domainPackId: wf.domainPackId },
         });
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'workflow_definition',
           entityId: wf.id,
           commandName: command,
@@ -2924,46 +2547,28 @@ export function executeCommand(
       }
 
       case 'migrate_undertaking_workflow': {
-        requirePerm('migrate_workflow');
+        await requirePerm('migrate_workflow');
         const undertakingId = String(payload.undertakingId ?? '');
         const targetWorkflowId = String(payload.targetWorkflowId ?? '');
-        const wfRow = db.prepare("SELECT * FROM workflow_definitions WHERE id = ? AND status = 'published'").get(targetWorkflowId);
+        const wfRow = await db.one("SELECT * FROM workflow_definitions WHERE id = $1 AND status = 'published'", [targetWorkflowId]);
         if (!wfRow) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', 'Target workflow must be published.');
         const wf = mapWorkflow(wfRow);
 
-        db.prepare('UPDATE undertakings SET workflow_id = ?, workflow_version = ?, updated_at = ? WHERE id = ?').run(
-          wf.id,
-          wf.version,
-          now,
-          undertakingId
-        );
+        await db.run('UPDATE undertakings SET workflow_id = $1, workflow_version = $2, updated_at = $3 WHERE id = $4', [wf.id, wf.version, now, undertakingId]);
 
         const decId = `DEC-MIG-${Date.now().toString(36).toUpperCase()}`;
-        const privKey = getInstitutionPrivateKey(db, actor.institutionId);
+        const privKey = await getInstitutionPrivateKey(db, actor.institutionId);
         const rationale = String(
           payload.rationale || `Formal workflow migration to ${wf.code}@${wf.version} approved by mandate holder.`
         );
-        const signed = signPayloadEd25519({ decId, undertakingId, targetWorkflowId, rationale, now }, privKey);
+        const signed = signPayloadEd25519({ decId, undertakingId, targetWorkflowId, rationale, now }, await privKey);
 
-        db.prepare(`
+        await db.run(`
           INSERT INTO decisions (id, undertaking_id, decision_type, title, rationale, actor_id, institution_id, mandate_authority, visibility_scope, payload_json, payload_hash, signature_b64, adjudicated_at, recorded_at)
-          VALUES (?, ?, 'migrate_workflow', ?, ?, ?, ?, ?, 'undertaking_scoped', ?, ?, ?, ?, ?)
-        `).run(
-          decId,
-          undertakingId,
-          `Workflow Version Migration → ${wf.code}@${wf.version}`,
-          rationale,
-          actor.id,
-          actor.institutionId,
-          `${actor.role} Governance Migration`,
-          JSON.stringify({ workflowId: wf.id, version: wf.version }),
-          signed.payloadHash,
-          signed.signatureB64,
-          now,
-          now
-        );
+          VALUES ($1, $2, 'migrate_workflow', $3, $4, $5, $6, $7, 'undertaking_scoped', $8, $9, $10, $11, $12)
+        `, [decId, undertakingId, `Workflow Version Migration → ${wf.code}@${wf.version}`, rationale, actor.id, actor.institutionId, `${await actor.role} Governance Migration`, JSON.stringify({ workflowId: wf.id, version: wf.version }), signed.payloadHash, signed.signatureB64, now, now]);
 
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'undertaking',
           entityId: undertakingId,
           commandName: command,
@@ -2976,34 +2581,18 @@ export function executeCommand(
       }
 
       case 'studio_save_extension': {
-        requirePerm('studio_author');
+        await requirePerm('studio_author');
         const extId = String(payload.id ?? `EXT-${Date.now().toString(36).toUpperCase()}`);
-        const existing = db.prepare('SELECT id FROM studio_extensions WHERE id = ?').get(extId);
+        const existing = await db.one('SELECT id FROM studio_extensions WHERE id = $1', [extId]);
         if (existing) {
-          db.prepare('UPDATE studio_extensions SET config_json = ?, status = ?, updated_by = ?, updated_at = ? WHERE id = ?').run(
-            JSON.stringify(payload.config ?? {}),
-            String(payload.status || 'published'),
-            actor.id,
-            now,
-            extId
-          );
+          await db.run('UPDATE studio_extensions SET config_json = $1, status = $2, updated_by = $3, updated_at = $4 WHERE id = $5', [JSON.stringify(payload.config ?? {}), String(payload.status || 'published'), actor.id, now, extId]);
         } else {
-          db.prepare(`
+          await db.run(`
             INSERT INTO studio_extensions (id, kind, name, domain_pack_id, version, status, config_json, updated_by, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).run(
-            extId,
-            String(payload.kind || 'ontology_field'),
-            String(payload.name || 'Custom Domain Extension'),
-            String(payload.domainPackId || 'pack/facilities-maintenance'),
-            '1.0',
-            'published',
-            JSON.stringify(payload.config ?? {}),
-            actor.id,
-            now
-          );
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+          `, [extId, String(payload.kind || 'ontology_field'), String(payload.name || 'Custom Domain Extension'), String(payload.domainPackId || 'pack/facilities-maintenance'), '1.0', 'published', JSON.stringify(payload.config ?? {}), actor.id, now]);
         }
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'studio_extension',
           entityId: extId,
           commandName: command,
@@ -3016,15 +2605,12 @@ export function executeCommand(
 
       // ---------- CONNECT: Outbox Dispatch ----------
       case 'connect_dispatch_webhook': {
-        requirePerm('connect_dispatch');
+        await requirePerm('connect_dispatch');
         const outboxId = String(payload.outboxId ?? '');
-        const oRow = db.prepare('SELECT * FROM outbox_events WHERE id = ?').get(outboxId);
+        const oRow = await db.one('SELECT * FROM outbox_events WHERE id = $1', [outboxId]);
         if (!oRow) throw new EngineError(404, 'OUTBOX_NOT_FOUND', `Outbox event ${outboxId} not found.`);
-        db.prepare("UPDATE outbox_events SET delivery_status = 'delivered', delivered_at = ? WHERE id = ?").run(
-          now,
-          outboxId
-        );
-        appendProvenance(db, {
+        await db.run("UPDATE outbox_events SET delivery_status = 'delivered', delivered_at = $1 WHERE id = $2", [now, outboxId]);
+        await appendProvenance(db, {
           entityType: 'outbox_event',
           entityId: outboxId,
           commandName: command,
@@ -3040,7 +2626,7 @@ export function executeCommand(
         const signalId = String(payload.signalId ?? '');
         const cellName = payload.cellName ? String(payload.cellName) : undefined;
         const confirmedPoUnits = Number(payload.confirmedPoUnits ?? 5);
-        const formed = executeFormProductionCell(
+        const formed = await executeFormProductionCell(
           db,
           signalId,
           cellName,
@@ -3048,7 +2634,7 @@ export function executeCommand(
           actor.id,
           actor.institutionId
         );
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'production_cell',
           entityId: formed.cellId,
           commandName: command,
@@ -3067,14 +2653,14 @@ export function executeCommand(
           | 'equipment_lease'
           | 'working_capital';
         const financierName = String(payload.financierName ?? 'KCB Industrial & Cooperative Finance Desk');
-        const pkt = executeIssueCapitalPacket(
+        const pkt = await executeIssueCapitalPacket(
           db,
           cellId,
           facilityType,
           financierName,
           actor.institutionId
         );
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'capital_packet',
           entityId: pkt.packetId,
           commandName: command,
@@ -3088,8 +2674,8 @@ export function executeCommand(
       case 'spawn_multiplier_signal': {
         seedPpeIfEmpty(db);
         const cellId = String(payload.cellId ?? '');
-        const spawned = executeSpawnMultiplierSignal(db, cellId);
-        appendProvenance(db, {
+        const spawned = await executeSpawnMultiplierSignal(db, cellId);
+        await appendProvenance(db, {
           entityType: 'economic_signal',
           entityId: spawned.signalId,
           commandName: command,
@@ -3101,7 +2687,7 @@ export function executeCommand(
       }
 
       case 'push_asset_commit': {
-        const res = executePushAssetCommit(
+        const res = await executePushAssetCommit(
           db,
           actor.id,
           actor.name,
@@ -3109,7 +2695,7 @@ export function executeCommand(
           String(payload.commitMessage ?? ''),
           payload.mintUnits != null ? Number(payload.mintUnits) : undefined
         );
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'builder_asset',
           entityId: res.assetId,
           commandName: command,
@@ -3121,14 +2707,14 @@ export function executeCommand(
       }
 
       case 'add_wallet_funds': {
-        const res = executeAddWalletFunds(
+        const res = await executeAddWalletFunds(
           db,
           actor.id,
           actor.name,
           Number(payload.amountKes ?? 50000),
           payload.rail === 'mpesa' ? 'mpesa' : 'sandbox'
         );
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'user_wallet',
           entityId: actor.id,
           commandName: command,
@@ -3140,13 +2726,13 @@ export function executeCommand(
       }
 
       case 'settle_wallet_movement': {
-        const res = executeSettleWalletMovement(
+        const res = await executeSettleWalletMovement(
           db,
           actor.id,
           String(payload.movementId ?? ''),
           payload.outcome === 'failed' ? 'failed' : 'settled'
         );
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'wallet_movement',
           entityId: res.movementId,
           commandName: command,
@@ -3158,14 +2744,14 @@ export function executeCommand(
       }
 
       case 'invest_in_asset': {
-        const res = executeInvestInAsset(
+        const res = await executeInvestInAsset(
           db,
           actor.id,
           actor.name,
           String(payload.assetId ?? 'ASSET-BENBENOS'),
           Number(payload.amountKes ?? 50000)
         );
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'asset_investment',
           entityId: res.investmentId,
           commandName: command,
@@ -3177,14 +2763,14 @@ export function executeCommand(
       }
 
       case 'post_commons_idea': {
-        const res = executePostCommonsIdea(db, actor.id, actor.name, actor.role, {
+        const res = await executePostCommonsIdea(db, actor.id, actor.name, await actor.role, {
           community: (payload.community as any) ?? 'Open Ideas',
           title: String(payload.title ?? ''),
           body: String(payload.body ?? ''),
           seekingCollaborators: Boolean(payload.seekingCollaborators),
           linkedAssetId: payload.linkedAssetId ? String(payload.linkedAssetId) : null,
         });
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'commons_idea',
           entityId: res.ideaId,
           commandName: command,
@@ -3196,18 +2782,18 @@ export function executeCommand(
       }
 
       case 'vote_commons_idea': {
-        return executeVoteCommonsIdea(db, actor.id, String(payload.ideaId ?? ''));
+        return await executeVoteCommonsIdea(db, actor.id, String(payload.ideaId ?? ''));
       }
 
       case 'join_asset_collaborator': {
-        const res = executeJoinAssetCollaborator(
+        const res = await executeJoinAssetCollaborator(
           db,
           actor.id,
           actor.name,
-          actor.role,
+          await actor.role,
           String(payload.assetId ?? 'ASSET-BENBENOS')
         );
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'builder_asset',
           entityId: res.assetId,
           commandName: command,
@@ -3219,13 +2805,13 @@ export function executeCommand(
       }
 
       case 'claim_work_opportunity': {
-        const res = executeClaimWorkOpportunity(
+        const res = await executeClaimWorkOpportunity(
           db,
           actor.id,
           actor.name,
           String(payload.workId ?? '')
         );
-        appendProvenance(db, {
+        await appendProvenance(db, {
           entityType: 'work_opportunity',
           entityId: res.workId,
           commandName: command,
@@ -3241,57 +2827,57 @@ export function executeCommand(
     }
   });
 
-  const result = runTx();
+  const result = await runTx();
   if (idempotencyKey) {
-    db.prepare(
-      'INSERT OR IGNORE INTO idempotency_keys (key, command_name, result_json, created_at) VALUES (?, ?, ?, ?)'
-    ).run(idempotencyKey, command, JSON.stringify(result), new Date().toISOString());
+    await db.run('INSERT OR IGNORE INTO idempotency_keys (key, command_name, result_json, created_at) VALUES ($1, $2, $3, $4)', [idempotencyKey, command, JSON.stringify(result), new Date().toISOString()]);
   }
   return result;
 }
 
 // ---------- W3C Verifiable Credential 2.0 Export & Verification ----------
 
-export function exportClaimVcBundle(
-  db: Database.Database,
+
+export async function exportClaimVcBundle(
+  db: KernelStore,
   claimId: string,
   actorId: string
-): VerifiableEvidenceBundle {
-  getActorOrThrow(db, actorId);
-  const cRow = db.prepare('SELECT * FROM claims WHERE id = ?').get(claimId);
+): Promise<VerifiableEvidenceBundle> {
+  await getActorOrThrow(db, actorId);
+  const cRow = await db.one('SELECT * FROM claims WHERE id = $1', [claimId]);
   if (!cRow) throw new EngineError(404, 'CLAIM_NOT_FOUND', `Claim ${claimId} not found.`);
   const claim = mapClaim(cRow);
 
-  const uRow = db.prepare('SELECT * FROM undertakings WHERE id = ?').get(claim.undertakingId);
+  const uRow = await db.one('SELECT * FROM undertakings WHERE id = $1', [claim.undertakingId]);
   const undertaking = mapUndertakingRaw(uRow);
 
   // Use verifier institution if independently verified, else submitting institution
   const issuerInstId =
     claim.assuranceState === 'independently_verified' ? 'INST-EAQA-VER' : claim.institutionId;
-  const instRow = db.prepare('SELECT * FROM institutions WHERE id = ?').get(issuerInstId) as any;
+  const instRow = await db.one('SELECT * FROM institutions WHERE id = $1', [issuerInstId]) as any;
   const issuerInst = { ...mapInstitution(instRow), privateKeyPem: instRow.private_key_pem };
 
   return buildVerifiableEvidenceBundle(claim, undertaking, issuerInst);
 }
 
-export function verifyBundleAgainstRegistry(
-  db: Database.Database,
+
+export async function verifyBundleAgainstRegistry(
+  db: KernelStore,
   bundle: VerifiableEvidenceBundle
-): VCVerificationResult {
-  const institutions = db.prepare('SELECT * FROM institutions').all().map(mapInstitution);
+): Promise<VCVerificationResult> {
+  const institutions = (await db.all('SELECT * FROM institutions', [])).map(mapInstitution);
   return verifyVerifiableBundle(bundle, institutions);
 }
 
 // ---------- Governed Operational Graph Intelligence Engine ----------
 
-export function runIntelligenceQuery(
-  db: Database.Database,
+export async function runIntelligenceQuery(
+  db: KernelStore,
   actorId: string,
   rawQuery: string
-): IntelligenceResponse {
-  const requestingActor = getActorOrThrow(db, actorId);
-  const aiActor = getActorOrThrow(db, 'ACT-AI-GRAPH');
-  const bootstrap = getBootstrap(db, actorId);
+): Promise<IntelligenceResponse> {
+  const requestingActor = await getActorOrThrow(db, actorId);
+  const aiActor = await getActorOrThrow(db, 'ACT-AI-GRAPH');
+  const bootstrap = await getBootstrap(db, actorId);
   const q = rawQuery.trim().toLowerCase();
 
   const findings: IntelligenceResponse['findings'] = [];
@@ -3299,7 +2885,7 @@ export function runIntelligenceQuery(
   const suggestedActions: IntelligenceResponse['suggestedActions'] = [];
 
   // 1. Contested & under-evidenced claims
-  const contestedClaims = bootstrap.claims.filter(
+  const contestedClaims = await bootstrap.claims.filter(
     (c) => c.assuranceState === 'contested' || c.claimType === 'contradictory_account'
   );
   if (
@@ -3330,7 +2916,7 @@ export function runIntelligenceQuery(
   }
 
   // 2. Resource encumbrance collisions & stalled mobilisation
-  const collisions = bootstrap.encumbrances.filter((e) => e.status === 'conflict');
+  const collisions = await bootstrap.encumbrances.filter((e) => e.status === 'conflict');
   if (
     collisions.length > 0 &&
     (q.includes('bottleneck') || q.includes('resource') || q.includes('crane') || q.includes('mobilis') || q.includes('stall') || q.includes('conflict') || q.includes('risk') || q.includes('all') || q.includes('overview') || !q)
@@ -3352,7 +2938,7 @@ export function runIntelligenceQuery(
           entityType: 'undertaking',
           entityId: uid,
           code: uid,
-          label: bootstrap.undertakings.find((u) => u.id === uid)?.title ?? uid,
+          label: await bootstrap.undertakings.find((u) => u.id === uid)?.title ?? uid,
           undertakingId: uid,
         })),
       ],
@@ -3367,7 +2953,7 @@ export function runIntelligenceQuery(
   }
 
   // 3. Offline Sync Conflicts & Field Obstructions
-  const syncConflicts = bootstrap.activities.filter((a) => a.syncConflict && !a.syncConflict.resolved);
+  const syncConflicts = await bootstrap.activities.filter((a) => a.syncConflict && !a.syncConflict.resolved);
   if (
     syncConflicts.length > 0 &&
     (q.includes('sync') || q.includes('offline') || q.includes('delay') || q.includes('conflict') || q.includes('field') || q.includes('risk') || q.includes('all') || q.includes('overview') || !q)
@@ -3387,7 +2973,7 @@ export function runIntelligenceQuery(
   }
 
   // 4. Unauthorised Qualified Needs & Duplicate Detection
-  const openNeeds = bootstrap.intentions.filter((i) => !i.undertakingId);
+  const openNeeds = await bootstrap.intentions.filter((i) => !i.undertakingId);
   if (
     openNeeds.length > 0 &&
     (q.includes('need') || q.includes('authoris') || q.includes('stall') || q.includes('duplicat') || q.includes('intent') || q.includes('all') || q.includes('overview') || !q)
@@ -3420,20 +3006,20 @@ export function runIntelligenceQuery(
       title: `Institutional Memory Match: Prior Failure Pattern Explains Current Kerugoya Leak`,
       severity: 'verified',
       detail: `Asset history KNW-2024-019 previously documented ridge mastic failure under >45mm/hr highland rain across 3 schools — directly explaining the contested flashing defect on UND-2026-0418. Separately, validated method KNW-2026-088 (Floating Raft Bio-Digester) has been reused 6 times, cutting 10-year sanitation lifecycle cost by 58%.`,
-      citations: bootstrap.knowledge.slice(0, 3).map((k) => ({
+      citations: await bootstrap.knowledge.slice(0, 3).map((k) => ({
         entityType: 'knowledge',
         entityId: k.id,
         code: k.code,
         label: k.title,
-        undertakingId: k.undertakingId ?? undefined,
+        undertakingId: await k.undertakingId ?? undefined,
       })),
     });
   }
 
   // Explicit uncertainty & sovereignty disclosure
-  if (bootstrap.sovereigntyStats.redactedPrivateCount > 0) {
+  if (await bootstrap.sovereigntyStats.redactedPrivateCount > 0) {
     uncertaintyDisclosures.push(
-      `Sovereignty-Bounded Analysis: ${bootstrap.sovereigntyStats.redactedPrivateCount} institutional-private record(s) outside ${requestingActor.institutionId}'s scope were excluded from this graph traversal.`
+      `Sovereignty-Bounded Analysis: ${await bootstrap.sovereigntyStats.redactedPrivateCount} institutional-private record(s) outside ${requestingActor.institutionId}'s scope were excluded from this graph traversal.`
     );
   }
   uncertaintyDisclosures.push(
@@ -3443,7 +3029,7 @@ export function runIntelligenceQuery(
     'AI synthesis reflects current operational graph state only and NEVER confers Verified assurance standing.'
   );
 
-  const prov = appendProvenance(db, {
+  const prov = await appendProvenance(db, {
     entityType: 'intelligence_query',
     entityId: `IQ-${Date.now().toString(36).toUpperCase()}`,
     commandName: 'intelligence_graph_query',
@@ -3453,16 +3039,16 @@ export function runIntelligenceQuery(
   });
 
   return {
-    queryId: prov.entityId,
+    queryId: await prov.entityId,
     query: rawQuery,
     aiActorId: aiActor.id,
     tier: 'recommend',
-    headline: `Operational Graph Synthesis (${findings.length} grounded finding${findings.length === 1 ? '' : 's'} across ${bootstrap.undertakings.length} visible undertakings)`,
+    headline: `Operational Graph Synthesis (${findings.length} grounded finding${findings.length === 1 ? '' : 's'} across ${await bootstrap.undertakings.length} visible undertakings)`,
     findings,
-    methodology: `Deterministic multi-hop graph traversal over SQLite operational ontology (Undertakings × Commitments × ResourceEncumbrances × Claims × Activities × KnowledgeRecords), strictly filtered by ${requestingActor.institutionId} sovereignty boundary (${bootstrap.sovereigntyStats.activeScopeLabel}).`,
+    methodology: `Deterministic multi-hop graph traversal over SQLite operational ontology (Undertakings × Commitments × ResourceEncumbrances × Claims × Activities × KnowledgeRecords), strictly filtered by ${requestingActor.institutionId} sovereignty boundary (${await bootstrap.sovereigntyStats.activeScopeLabel}).`,
     uncertaintyDisclosures,
     suggestedActions,
-    provenanceEntryHash: prov.entryHash,
-    executedAt: prov.createdAt,
+    provenanceEntryHash: await prov.entryHash,
+    executedAt: await prov.createdAt,
   };
 }

@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import type { KernelStore } from './db/kernel/store.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -20,16 +21,15 @@ export interface BackupResult {
   createdAt: string;
 }
 
-export function backupKernel(db: Database.Database, backupDir: string): BackupResult {
+
+export async function backupKernel(db: KernelStore, backupDir: string): Promise<BackupResult> {
   fs.mkdirSync(backupDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backupPath = path.join(backupDir, `aptlabs-${stamp}.db`);
   // VACUUM INTO cannot target an existing file, which is exactly the safety
   // property wanted here: a backup never silently overwrites another.
-  db.prepare(`VACUUM INTO ?`).run(backupPath);
-  const row = db
-    .prepare(`SELECT integrity_check AS report FROM integrity_check LIMIT 1`)
-    .get() as { report: string } | undefined;
+  await db.run(`VACUUM INTO $1`, [backupPath]);
+  const row = await db.one(`SELECT integrity_check AS report FROM integrity_check LIMIT 1`, []) as { report: string } | undefined;
   // The check above ran against the LIVE db; the snapshot gets its own check
   // through a throwaway connection so the copy itself is proven readable.
   const probe = new Database(backupPath, { readonly: true });

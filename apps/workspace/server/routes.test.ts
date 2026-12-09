@@ -265,10 +265,8 @@ describe('ledger provenance', () => {
   it('names the seq where a link stops matching its predecessor', async () => {
     const file = process.env.APT_DB_PATH as string;
     const db = new Database(file);
-    const newest = db
-      .prepare('SELECT seq, prev_log_hash FROM provenance_log ORDER BY seq DESC LIMIT 1')
-      .get() as { seq: number; prev_log_hash: string };
-    db.prepare('UPDATE provenance_log SET prev_log_hash = ? WHERE seq = ?').run('f'.repeat(64), newest.seq);
+    const newest = await db.one('SELECT seq, prev_log_hash FROM provenance_log ORDER BY seq DESC LIMIT 1', []) as { seq: number; prev_log_hash: string };
+    await db.run('UPDATE provenance_log SET prev_log_hash = $1 WHERE seq = $2', ['f'.repeat(64), newest.seq]);
     db.close();
 
     try {

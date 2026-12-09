@@ -6,9 +6,9 @@ import path from 'node:path';
 // Takes a verified snapshot of the kernel into data/backups/ (or APT_BACKUP_DIR).
 const db = getDb();
 const dir = process.env.APT_BACKUP_DIR ?? path.resolve(process.cwd(), 'data', 'backups');
-const result = backupKernel(db, dir);
-if (!result.ok) {
-  console.error(`[APT-LABS BACKUP FAILED] integrity: ${result.integrity}`);
+const result = await backupKernel(db, dir);
+if (!await result.ok) {
+  console.error(`[APT-LABS BACKUP FAILED] integrity: ${await result.integrity}`);
   process.exit(1);
 }
-console.log(`[APT-LABS BACKUP] ${result.backupPath} (${(result.bytes / 1024).toFixed(1)} KiB, integrity ok)`);
+console.log(`[APT-LABS BACKUP] ${await result.backupPath} (${(await result.bytes / 1024).toFixed(1)} KiB, integrity ok)`);

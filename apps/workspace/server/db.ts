@@ -1,6 +1,8 @@
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createSqliteStore, type KernelStore } from './db/kernel/store.js';
+import { kernelStoreFromEnv } from './db/kernel/connect.js';
 import { initPpeSchema } from './ppe.js';
 import { initHumanFlowSchema } from './humanFlow.js';
 import { initAuthSchema } from './auth.js';
@@ -27,10 +29,18 @@ function runtimeDbPath(): string {
   );
 }
 
-let dbInstance: Database.Database | null = null;
+let dbInstance: KernelStore | null = null;
 
-export function getDb(customPath?: string): Database.Database {
+/**
+ * The kernel store. `APT_KERNEL_STORE=postgres` puts the kernel on Supabase
+ * PostgreSQL; anything else keeps the prototype SQLite file (B21, B22).
+ */
+export function getDb(customPath?: string): KernelStore {
   if (dbInstance && !customPath) return dbInstance;
+  if (!customPath && process.env.APT_KERNEL_STORE === 'postgres') {
+    dbInstance = kernelStoreFromEnv();
+    return dbInstance;
+  }
   const target = customPath ?? runtimeDbPath();
   if (target !== ':memory:') {
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -45,14 +55,15 @@ export function getDb(customPath?: string): Database.Database {
   db.pragma('synchronous = NORMAL');
   db.pragma('busy_timeout = 5000');
   db.pragma('cache_size = -16000');
-  initSchema(db);
+  const store = createSqliteStore(db);
+  initSchema(store);
   if (!customPath) {
-    dbInstance = db;
+    dbInstance = store;
   }
-  return db;
+  return store;
 }
 
-export function initSchema(db: Database.Database): void {
+export function initSchema(db: KernelStore): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS institutions (
       id TEXT PRIMARY KEY,

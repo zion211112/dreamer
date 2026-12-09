@@ -6,7 +6,7 @@
  * vouches for the holder, so selling would defeat the purpose. A soulbound
  * token is removed by revocation, never by transfer.
  */
-import type Database from 'better-sqlite3';
+import type { KernelStore } from './db/kernel/store.js';
 import crypto from 'node:crypto';
 
 export type SbTKind = 'skill' | 'work' | 'research' | 'vision';
@@ -26,7 +26,7 @@ export interface SoulboundToken {
   revokedAt: string | null;
 }
 
-export function initSbtSchema(db: Database.Database): void {
+export function initSbtSchema(db: KernelStore): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS soulbound_tokens (
       id TEXT PRIMARY KEY,
@@ -64,8 +64,9 @@ function mapRow(row: any): SoulboundToken {
   };
 }
 
-export function mintSbt(
-  db: Database.Database,
+
+export async function mintSbt(
+  db: KernelStore,
   input: {
     actorId: string;
     personId?: string | null;
@@ -75,56 +76,38 @@ export function mintSbt(
     issuer: string;
     issuerName: string;
   }
-): SoulboundToken {
+): Promise<SoulboundToken> {
   initSbtSchema(db);
-  const count = (db.prepare('SELECT COUNT(*) as c FROM soulbound_tokens').get() as { c: number }).c;
+  const count = (await db.one('SELECT COUNT(*) as c FROM soulbound_tokens', []) as { c: number }).c;
   const tokenCode = `SBT-${String(count + 1).padStart(4, '0')}`;
   const id = `SBT-${crypto.randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase()}`;
   const now = new Date().toISOString();
-  db.prepare(
-    `INSERT INTO soulbound_tokens (id, token_code, actor_id, person_id, kind, title, evidence_hash, issuer, issuer_name, minted_at, status, revoked_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'minted', NULL)`
-  ).run(
-    id,
-    tokenCode,
-    input.actorId,
-    input.personId ?? null,
-    input.kind,
-    input.title,
-    input.evidenceHash,
-    input.issuer,
-    input.issuerName,
-    now
-  );
-  const row = db.prepare('SELECT * FROM soulbound_tokens WHERE id = ?').get(id);
+  await db.run(`INSERT INTO soulbound_tokens (id, token_code, actor_id, person_id, kind, title, evidence_hash, issuer, issuer_name, minted_at, status, revoked_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'minted', NULL)`, [id, tokenCode, input.actorId, input.personId ?? null, input.kind, input.title, input.evidenceHash, input.issuer, input.issuerName, now]);
+  const row = await db.one('SELECT * FROM soulbound_tokens WHERE id = $1', [id]);
   return mapRow(row);
 }
 
-export function getSbTsForActor(db: Database.Database, actorId: string): SoulboundToken[] {
+
+export async function getSbTsForActor(db: KernelStore, actorId: string): Promise<SoulboundToken[]> {
   initSbtSchema(db);
-  return db
-    .prepare('SELECT * FROM soulbound_tokens WHERE actor_id = ? ORDER BY minted_at DESC')
-    .all(actorId)
+  return (await db.all('SELECT * FROM soulbound_tokens WHERE actor_id = $1 ORDER BY minted_at DESC', [actorId]))
     .map(mapRow);
 }
 
-export function getSbTsForPerson(db: Database.Database, personId: string): SoulboundToken[] {
+
+export async function getSbTsForPerson(db: KernelStore, personId: string): Promise<SoulboundToken[]> {
   initSbtSchema(db);
-  return db
-    .prepare('SELECT * FROM soulbound_tokens WHERE person_id = ? ORDER BY minted_at DESC')
-    .all(personId)
+  return (await db.all('SELECT * FROM soulbound_tokens WHERE person_id = $1 ORDER BY minted_at DESC', [personId]))
     .map(mapRow);
 }
 
-export function revokeSbt(db: Database.Database, tokenId: string): SoulboundToken {
+
+export async function revokeSbt(db: KernelStore, tokenId: string): Promise<SoulboundToken> {
   initSbtSchema(db);
-  const row = db.prepare('SELECT * FROM soulbound_tokens WHERE id = ?').get(tokenId);
+  const row = await db.one('SELECT * FROM soulbound_tokens WHERE id = $1', [tokenId]);
   if (!row) throw new Error('SBTS not found.');
-  db.prepare('UPDATE soulbound_tokens SET status = ?, revoked_at = ? WHERE id = ?').run(
-    'revoked',
-    new Date().toISOString(),
-    tokenId
-  );
-  const updated = db.prepare('SELECT * FROM soulbound_tokens WHERE id = ?').get(tokenId);
+  await db.run('UPDATE soulbound_tokens SET status = $1, revoked_at = $2 WHERE id = $3', ['revoked', new Date().toISOString(), tokenId]);
+  const updated = await db.one('SELECT * FROM soulbound_tokens WHERE id = $1', [tokenId]);
   return mapRow(updated);
 }

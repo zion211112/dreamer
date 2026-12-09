@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import type { KernelStore } from './db/kernel/store.js';
 import { getBootstrap } from './engine.js';
 import type { TodayItem, TodayPayload, TodaySeverity } from '../shared/types.js';
 
@@ -28,16 +28,16 @@ function daysBetween(from: Date, to: Date): number {
  * read must never appear in their queue, not even as a count of one.
  */
 export function getToday(
-  db: Database.Database,
+  db: KernelStore,
   actorId: string,
   now: Date = new Date()
 ): TodayPayload {
-  const boot = getBootstrap(db, actorId);
-  const actor = boot.currentActor;
-  const institution = boot.currentInstitution;
-  const institutions = new Map(boot.institutions.map((i) => [i.id, i]));
-  const undertakings = new Map(boot.undertakings.map((u) => [u.id, u]));
-  const actors = new Map(boot.actors.map((a) => [a.id, a]));
+  const boot = await getBootstrap(db, actorId);
+  const actor = await boot.currentActor;
+  const institution = await boot.currentInstitution;
+  const institutions = new Map(await boot.institutions.map((i) => [i.id, i]));
+  const undertakings = new Map(await boot.undertakings.map((u) => [u.id, u]));
+  const actors = new Map(await boot.actors.map((a) => [a.id, a]));
   const items: TodayItem[] = [];
 
   // The queue names the action the reader could take, not the one the system
@@ -47,7 +47,7 @@ export function getToday(
   const canVerify = actor.permissions.includes('verify_claim');
 
   // ---- Assurance: contested accounts first, then work waiting on a reviewer.
-  for (const claim of boot.claims) {
+  for (const claim of await boot.claims) {
     const undertaking = undertakings.get(claim.undertakingId);
     const mine = claim.submittedBy === actor.id;
     const submitter = actors.get(claim.submittedBy)?.name ?? claim.submittedBy;
@@ -102,7 +102,7 @@ export function getToday(
 
   // ---- Commitments: an obligation that has slipped is the most expensive kind
   // of silence in this system, so it outranks ordinary queued work.
-  for (const commitment of boot.commitments) {
+  for (const commitment of await boot.commitments) {
     if (commitment.obligationState === 'fulfilled' || commitment.obligationState === 'breached') {
       continue;
     }
@@ -147,10 +147,10 @@ export function getToday(
   }
 
   // ---- Resource collisions: the same capacity promised twice.
-  for (const encumbrance of boot.encumbrances) {
+  for (const encumbrance of await boot.encumbrances) {
     if (encumbrance.status !== 'conflict') continue;
     const undertaking = undertakings.get(encumbrance.undertakingId);
-    const resource = boot.resources.find((r) => r.id === encumbrance.resourceId);
+    const resource = await boot.resources.find((r) => r.id === encumbrance.resourceId);
     items.push({
       id: `encumbrance:${encumbrance.id}`,
       kind: 'encumbrance_conflict',
@@ -171,7 +171,7 @@ export function getToday(
   }
 
   // ---- Field sync conflicts still open.
-  for (const activity of boot.activities) {
+  for (const activity of await boot.activities) {
     if (!activity.syncConflict || activity.syncConflict.resolved) continue;
     const undertaking = undertakings.get(activity.undertakingId);
     items.push({
@@ -192,7 +192,7 @@ export function getToday(
   }
 
   // ---- Outbound events that never left the building.
-  const undelivered = boot.outbox.filter((o) => o.deliveryStatus !== 'delivered');
+  const undelivered = await boot.outbox.filter((o) => o.deliveryStatus !== 'delivered');
   if (undelivered.length > 0) {
     items.push({
       id: 'outbox:undelivered',
@@ -215,7 +215,7 @@ export function getToday(
   // ---- Money that has been sent but not confirmed. A pending top-up is the
   // reader's own money in limbo; it outranks ordinary context because silence
   // here reads as a lost payment.
-  for (const movement of boot.human.movements) {
+  for (const movement of await boot.human.movements) {
     if (movement.status !== 'pending') continue;
     items.push({
       id: `payment:${movement.id}`,
@@ -232,10 +232,10 @@ export function getToday(
     });
   }
 
-  // ---- Team decisions the reader owes, and their own requests still open.
-  for (const request of boot.human.teamRequests) {
+  // ---- Team decisions the reader owes, and their own requests still await open.
+  for (const request of await boot.human.teamRequests) {
     if (request.status !== 'pending') continue;
-    const asset = boot.human.assets.find((a) => a.id === request.assetId);
+    const asset = await boot.human.assets.find((a) => a.id === request.assetId);
     items.push({
       id: `team:${request.id}`,
       kind: 'team_request',
@@ -252,7 +252,7 @@ export function getToday(
   }
 
   // ---- Agent work that needs a human decision before anything is written.
-  for (const proposal of boot.human.proposals) {
+  for (const proposal of await boot.human.proposals) {
     if (proposal.status !== 'awaiting_approval') continue;
     items.push({
       id: `proposal:${proposal.id}`,
@@ -270,15 +270,15 @@ export function getToday(
   }
 
   // ---- Honest scope note: withheld is stated, never hidden.
-  if (boot.sovereigntyStats.redactedPrivateCount > 0) {
+  if (await boot.sovereigntyStats.redactedPrivateCount > 0) {
     items.push({
       id: 'scope:redacted',
       kind: 'scope_notice',
       severity: 'info',
-      title: `${boot.sovereigntyStats.redactedPrivateCount} private record${boot.sovereigntyStats.redactedPrivateCount === 1 ? '' : 's'} withheld`,
+      title: `${await boot.sovereigntyStats.redactedPrivateCount} private record${await boot.sovereigntyStats.redactedPrivateCount === 1 ? '' : 's'} withheld`,
       detail:
         'Institutional-private and bilateral material stays outside your scope. The count is disclosed so the absence of a record is never mistaken for its absence in reality.',
-      meta: boot.sovereigntyStats.activeScopeLabel,
+      meta: await boot.sovereigntyStats.activeScopeLabel,
       undertakingId: null,
       undertakingCode: null,
       entityId: null,
@@ -303,9 +303,9 @@ export function getToday(
     counts,
     items,
     scope: {
-      visibleUndertakings: boot.undertakings.length,
-      totalUndertakings: boot.sovereigntyStats.totalNetworkUndertakings,
-      redactedPrivate: boot.sovereigntyStats.redactedPrivateCount,
+      visibleUndertakings: await boot.undertakings.length,
+      totalUndertakings: await boot.sovereigntyStats.totalNetworkUndertakings,
+      redactedPrivate: await boot.sovereigntyStats.redactedPrivateCount,
     },
   };
 }

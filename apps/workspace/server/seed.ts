@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import type { KernelStore } from './db/kernel/store.js';
 import { generateInstitutionKeypair } from './crypto.js';
 import type { WorkflowStageDef, WorkflowTransitionDef } from '../shared/types.js';
 
@@ -117,26 +117,14 @@ const BUILDERS = [
  * Seed the kernel with exactly one real institution: BenbenOS — the collective
  * that builds the BenbenOS operating system and the APT-LABS platform.
  */
-export function seedIfEmpty(db: Database.Database): void {
-  const existing = db.prepare('SELECT COUNT(*) as c FROM institutions').get() as { c: number };
+
+export async function seedIfEmpty(db: KernelStore): Promise<void> {
+  const existing = await db.one('SELECT COUNT(*) as c FROM institutions', []) as { c: number };
   if (existing.c > 0) return;
 
   const kp = generateInstitutionKeypair();
-  db.prepare(
-    `INSERT INTO institutions (id, code, name, kind, jurisdiction, public_key_fingerprint, public_key_pem, private_key_pem, accent_role, description)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    BENBENOS_INSTITUTION_ID,
-    'BENBENOS',
-    'BenbenOS',
-    'builder_collective',
-    'Self-hosted',
-    kp.fingerprint,
-    kp.publicKeyPem,
-    kp.privateKeyPem,
-    'authority',
-    'Core software, operating-system, and productive-asset engineering collective building BenbenOS and APT-LABS.'
-  );
+  await db.run(`INSERT INTO institutions (id, code, name, kind, jurisdiction, public_key_fingerprint, public_key_pem, private_key_pem, accent_role, description)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [BENBENOS_INSTITUTION_ID, 'BENBENOS', 'BenbenOS', 'builder_collective', 'Self-hosted', kp.fingerprint, kp.publicKeyPem, kp.privateKeyPem, 'authority', 'Core software, operating-system, and productive-asset engineering collective building BenbenOS and APT-LABS.']);
 }
 
 /**
@@ -144,8 +132,9 @@ export function seedIfEmpty(db: Database.Database): void {
  * Idempotent: every person who signs in sees the same three people, never a
  * growing pile of demo records.
  */
-export function seedCollective(db: Database.Database): void {
-  seedIfEmpty(db);
+
+export async function seedCollective(db: KernelStore): Promise<void> {
+  await seedIfEmpty(db);
   const now = new Date().toISOString();
 
   const insertActor = db.prepare(
@@ -166,26 +155,10 @@ export function seedCollective(db: Database.Database): void {
     );
   }
 
-  const workflow = db
-    .prepare('SELECT COUNT(*) as c FROM workflow_definitions WHERE id = ?')
-    .get(SOVEREIGNTY_WORKFLOW_ID) as { c: number };
+  const workflow = await db.one('SELECT COUNT(*) as c FROM workflow_definitions WHERE id = $1', [SOVEREIGNTY_WORKFLOW_ID]) as { c: number };
   if (workflow.c === 0) {
-    db.prepare(
-      `INSERT INTO workflow_definitions (id, code, name, domain_pack_id, version, status, stages_json, transitions_json, mandatory_evidence_json, created_by, published_at, created_at)
-       VALUES (?, 'SOV-BASELINE', 'Sovereignty Baseline', 'sovereignty', ?, 'published', ?, ?, ?, 'ACT-KEMOLY', ?, ?)`
-    ).run(
-      SOVEREIGNTY_WORKFLOW_ID,
-      SOVEREIGNTY_WORKFLOW_VERSION,
-      JSON.stringify(STAGES),
-      JSON.stringify(TRANSITIONS),
-      JSON.stringify([
-        'The capability in your own words',
-        'The asset or place it is practised',
-        'One thing you need from the network',
-      ]),
-      now,
-      now
-    );
+    await db.run(`INSERT INTO workflow_definitions (id, code, name, domain_pack_id, version, status, stages_json, transitions_json, mandatory_evidence_json, created_by, published_at, created_at)
+       VALUES ($1, 'SOV-BASELINE', 'Sovereignty Baseline', 'sovereignty', $2, 'published', $3, $4, $5, 'ACT-KEMOLY', $6, $7)`, [SOVEREIGNTY_WORKFLOW_ID, SOVEREIGNTY_WORKFLOW_VERSION, JSON.stringify(STAGES), JSON.stringify(TRANSITIONS), JSON.stringify([ 'The capability in your own words', 'The asset or place it is practised', 'One thing you need from the network', ]), now, now]);
   }
 }
 
@@ -195,32 +168,16 @@ export function seedCollective(db: Database.Database): void {
  * this via seedCollective, but a fresh workspace (or a test) may not have run
  * it yet, so callers that create personal undertakings can ensure it directly.
  */
-export function ensureSovereigntyWorkflow(
-  db: Database.Database,
+
+export async function ensureSovereigntyWorkflow(
+  db: KernelStore,
   createdByActorId: string
-): void {
+): Promise<void> {
   const now = new Date().toISOString();
-  const workflow = db
-    .prepare('SELECT COUNT(*) as c FROM workflow_definitions WHERE id = ?')
-    .get(SOVEREIGNTY_WORKFLOW_ID) as { c: number };
+  const workflow = await db.one('SELECT COUNT(*) as c FROM workflow_definitions WHERE id = $1', [SOVEREIGNTY_WORKFLOW_ID]) as { c: number };
   if (workflow.c !== 0) return;
-  db.prepare(
-    `INSERT INTO workflow_definitions (id, code, name, domain_pack_id, version, status, stages_json, transitions_json, mandatory_evidence_json, created_by, published_at, created_at)
-     VALUES (?, 'SOV-BASELINE', 'Sovereignty Baseline', 'sovereignty', ?, 'published', ?, ?, ?, ?, ?, ?)`
-  ).run(
-    SOVEREIGNTY_WORKFLOW_ID,
-    SOVEREIGNTY_WORKFLOW_VERSION,
-    JSON.stringify(STAGES),
-    JSON.stringify(TRANSITIONS),
-    JSON.stringify([
-      'The capability in your own words',
-      'The asset or place it is practised',
-      'One thing you need from the network',
-    ]),
-    createdByActorId,
-    now,
-    now
-  );
+  await db.run(`INSERT INTO workflow_definitions (id, code, name, domain_pack_id, version, status, stages_json, transitions_json, mandatory_evidence_json, created_by, published_at, created_at)
+     VALUES ($1, 'SOV-BASELINE', 'Sovereignty Baseline', 'sovereignty', $2, 'published', $3, $4, $5, $6, $7, $8)`, [SOVEREIGNTY_WORKFLOW_ID, SOVEREIGNTY_WORKFLOW_VERSION, JSON.stringify(STAGES), JSON.stringify(TRANSITIONS), JSON.stringify([ 'The capability in your own words', 'The asset or place it is practised', 'One thing you need from the network', ]), createdByActorId, now, now]);
 }
 
 /**
@@ -228,42 +185,21 @@ export function ensureSovereigntyWorkflow(
  * baseline. Held by them, anchored by the collective, and empty of promises
  * until they make one.
  */
-export function ensurePersonalBaseline(
-  db: Database.Database,
+
+export async function ensurePersonalBaseline(
+  db: KernelStore,
   actorId: string,
   actorName: string,
   institutionId: string
-): string {
-  seedCollective(db);
-  const existing = db
-    .prepare('SELECT id FROM undertakings WHERE accountable_actor_id = ? AND workflow_id = ?')
-    .get(actorId, SOVEREIGNTY_WORKFLOW_ID) as { id: string } | undefined;
+): Promise<string> {
+  await seedCollective(db);
+  const existing = await db.one('SELECT id FROM undertakings WHERE accountable_actor_id = $1 AND workflow_id = $2', [actorId, SOVEREIGNTY_WORKFLOW_ID]) as { id: string } | undefined;
   if (existing) return existing.id;
 
   const now = new Date().toISOString();
   const suffix = actorId.replace('ACT-', '').slice(0, 8).toUpperCase();
   const id = `UND-SOV-${suffix}`;
-  db.prepare(
-    `INSERT OR IGNORE INTO undertakings (id, code, title, purpose, domain_pack_id, workflow_id, workflow_version, current_stage, lead_institution_id, accountable_actor_id, origin_intention_id, budget_envelope_kes, external_erp_ref, lifecycle_state, obligation_state, execution_state, assurance_state, mandate_text, acceptance_criteria_json, participating_institutions_json, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 'sovereignty', ?, ?, 'declare', ?, ?, NULL, 0, NULL, 'authorised', 'unbound', 'not_started', 'unverified', ?, ?, ?, ?, ?)`
-  ).run(
-    id,
-    `SOV-${suffix}`,
-    'Your sovereignty baseline',
-    `Name the capability you can be paid for, the asset it is practised on, and what you need from the network. ${actorName} holds this; BenbenOS anchors it. Nothing here binds you to the collective — it makes you legible to it.`,
-    SOVEREIGNTY_WORKFLOW_ID,
-    SOVEREIGNTY_WORKFLOW_VERSION,
-    institutionId,
-    actorId,
-    'Held by the person. Anchored by BenbenOS so the record outlives any single platform.',
-    JSON.stringify([
-      { id: 'capability', label: 'One capability named in your own words', satisfied: false, standardRef: null },
-      { id: 'asset', label: 'One asset you control named, with where it is', satisfied: false, standardRef: null },
-      { id: 'need', label: 'One thing you need from the network stated plainly', satisfied: false, standardRef: null },
-    ]),
-    JSON.stringify([institutionId, BENBENOS_INSTITUTION_ID]),
-    now,
-    now
-  );
+  await db.run(`INSERT OR IGNORE INTO undertakings (id, code, title, purpose, domain_pack_id, workflow_id, workflow_version, current_stage, lead_institution_id, accountable_actor_id, origin_intention_id, budget_envelope_kes, external_erp_ref, lifecycle_state, obligation_state, execution_state, assurance_state, mandate_text, acceptance_criteria_json, participating_institutions_json, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, 'sovereignty', $5, $6, 'declare', $7, $8, NULL, 0, NULL, 'authorised', 'unbound', 'not_started', 'unverified', $9, $10, $11, $12, $13)`, [id, `SOV-${suffix}`, 'Your sovereignty baseline', `Name the capability you can be paid for, the asset it is practised on, and what you need from the network. ${actorName} holds this; BenbenOS anchors it. Nothing here binds you to the collective — it makes you legible to it.`, SOVEREIGNTY_WORKFLOW_ID, SOVEREIGNTY_WORKFLOW_VERSION, institutionId, actorId, 'Held by the person. Anchored by BenbenOS so the record outlives any single platform.', JSON.stringify([ { id: 'capability', label: 'One capability named in your own words', satisfied: false, standardRef: null }, { id: 'asset', label: 'One asset you control named, with where it is', satisfied: false, standardRef: null }, { id: 'need', label: 'One thing you need from the network stated plainly', satisfied: false, standardRef: null }, ]), JSON.stringify([institutionId, BENBENOS_INSTITUTION_ID]), now, now]);
   return id;
 }

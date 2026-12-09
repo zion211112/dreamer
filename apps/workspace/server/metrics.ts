@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import type { KernelStore } from './db/kernel/store.js';
 
 /**
  * Kernel metrics — honest aggregates, computed by SQL at read time.
@@ -26,9 +26,10 @@ export interface WorkspaceMetrics {
   fieldSync: { pendingBatches: number };
 }
 
-export function getWorkspaceMetrics(db: Database.Database): WorkspaceMetrics {
+
+export async function getWorkspaceMetrics(db: KernelStore): Promise<WorkspaceMetrics> {
   const group = (sql: string): { key: string; count: number }[] =>
-    db.prepare(sql).all() as { key: string; count: number }[];
+    await db.all(sql, []) as { key: string; count: number }[];
 
   const undertakings = group(
     "SELECT lifecycle_state AS key, COUNT(*) AS count FROM undertakings GROUP BY lifecycle_state ORDER BY count DESC"
@@ -40,45 +41,27 @@ export function getWorkspaceMetrics(db: Database.Database): WorkspaceMetrics {
     "SELECT assurance_state AS key, COUNT(*) AS count FROM claims GROUP BY assurance_state ORDER BY count DESC"
   );
 
-  const prov = db
-    .prepare(
-      `SELECT
+  const prov = await db.one(`SELECT
          (SELECT COUNT(*) FROM provenance_log) AS totalEntries,
          (SELECT COUNT(*) FROM provenance_log WHERE created_at >= datetime('now', '-7 days')) AS last7d,
          (SELECT COUNT(*) FROM provenance_log WHERE created_at >= datetime('now', '-30 days')) AS last30d,
-         (SELECT COALESCE(MAX(seq), 0) FROM provenance_log) AS latestSeq`
-    )
-    .get() as { totalEntries: number; last7d: number; last30d: number; latestSeq: number };
+         (SELECT COALESCE(MAX(seq), 0) FROM provenance_log) AS latestSeq`, []) as { totalEntries: number; last7d: number; last30d: number; latestSeq: number };
 
   const value = (
-    db
-      .prepare(
-        `SELECT dimension AS key, SUM(monetary_ref_kes) AS total, COUNT(*) AS unitCount
-         FROM value_entries GROUP BY dimension ORDER BY total DESC`
-      )
-      .all() as { key: string; total: number | null; unitCount: number }[]
+    await db.all(`SELECT dimension AS key, SUM(monetary_ref_kes) AS total, COUNT(*) AS unitCount
+         FROM value_entries GROUP BY dimension ORDER BY total DESC`, []) as { key: string; total: number | null; unitCount: number }[]
   ).map((r) => ({ dimension: r.key, total: r.total ?? 0, unitCount: r.unitCount }));
 
-  const knowledge = db
-    .prepare(
-      'SELECT COUNT(*) AS records, COALESCE(SUM(reuse_count), 0) AS reuseTotal FROM knowledge_records'
-    )
-    .get() as { records: number; reuseTotal: number };
+  const knowledge = await db.one('SELECT COUNT(*) AS records, COALESCE(SUM(reuse_count), 0) AS reuseTotal FROM knowledge_records', []) as { records: number; reuseTotal: number };
 
-  const sbtsRows = db
-    .prepare('SELECT status AS key, COUNT(*) AS count FROM soulbound_tokens GROUP BY status')
-    .all() as { key: string; count: number }[];
+  const sbtsRows = await db.all('SELECT status AS key, COUNT(*) AS count FROM soulbound_tokens GROUP BY status', []) as { key: string; count: number }[];
   const sbts = {
     active: sbtsRows.find((r) => r.key === 'active')?.count ?? 0,
     revoked: sbtsRows.find((r) => r.key === 'revoked')?.count ?? 0,
   };
 
   // Offline sync backlog: field captures observed but not yet synced.
-  const fieldSync = db
-    .prepare(
-      "SELECT COUNT(*) AS pending FROM activities WHERE synced_at IS NULL AND device_id IS NOT NULL"
-    )
-    .get() as { pending: number };
+  const fieldSync = await db.one("SELECT COUNT(*) AS pending FROM activities WHERE synced_at IS NULL AND device_id IS NOT NULL", []) as { pending: number };
 
   return {
     generatedAt: new Date().toISOString(),
