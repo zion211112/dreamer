@@ -1,7 +1,7 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getDb } from './db.js';
+import { getDb, getRawSqliteDb } from './db.js';
 import { seedIfEmpty } from './seed.js';
 import { seedHumanFlowIfEmpty } from './humanFlow.js';
 import { INTEGRATION_CATALOG, fetchKenyaSdg } from './integrations.js';
@@ -41,8 +41,12 @@ initSbtSchema(db);
 // workspace starts empty. APT_E2E is set only by playwright.config.ts, and the
 // suite already runs on a throwaway database.
 if (process.env.APT_E2E === '1') {
-  ensureE2eAccounts(db);
-  seedE2eDataset(db);
+  const fixtures = getRawSqliteDb();
+  if (!fixtures) {
+    throw new Error('APT_E2E=1 needs the SQLite kernel store; the fixtures do not run on PostgreSQL.');
+  }
+  ensureE2eAccounts(fixtures);
+  seedE2eDataset(fixtures);
 } else {
   await seedIfEmpty(db);
 }
@@ -199,15 +203,20 @@ function handleError(res: express.Response, err: unknown) {
 app.get('/api/health', async (_req, res) => {
   let dbState: Record<string, unknown> = { attached: false };
   try {
-    const wal = db.pragma('journal_mode', { simple: true });
-    const entries = await db.one('SELECT COUNT(*) AS n FROM provenance_log', []) as { n: number };
-    // PRAGMA quick_check takes no LIMIT clause (SQLite rejects it); one row is
-    // returned on success and the first failing row on corruption.
-    const integrity = (
-      await db.one('PRAGMA quick_check', []) as { quick_check: string }
-    ).quick_check;
+    const entries = (await db.one('SELECT COUNT(*) AS n FROM provenance_log', [])) as { n: number };
+    // SQLite reports its own durability mode and self-check; PostgreSQL is
+    // reached over the network, so the read that answered is the check.
+    const wal =
+      db.dialect === 'sqlite'
+        ? String(((await db.one('PRAGMA journal_mode')) as { journal_mode: string }).journal_mode)
+        : 'postgres';
+    const integrity =
+      db.dialect === 'sqlite'
+        ? String(((await db.one('PRAGMA quick_check')) as { quick_check: string }).quick_check)
+        : 'ok';
     dbState = {
       attached: true,
+      engine: db.dialect,
       journalMode: wal,
       integrity,
       provenanceEntries: entries.n,
@@ -233,7 +242,7 @@ app.get('/api/health', async (_req, res) => {
 
 // Kernel metrics — real SQL aggregates over the whole kernel (operator-grade
 // lens; scoped per-actor reads live in bootstrap/today).
-app.get('/api/integrations/catalog', (req, res) => {
+app.get('/api/integrations/catalog', async (req, res) => {
   const identity = await requireIdentity(req, res);
   if (!identity) return;
   res.json({ sources: INTEGRATION_CATALOG });
@@ -267,7 +276,7 @@ app.get('/api/metrics', async (req, res) => {
 
 // Bootstrap scoped by the signed-in identity. A platform operator may request
 // another actor explicitly ("view as"); everyone else is pinned to their own.
-app.get('/api/bootstrap', (req, res) => {
+app.get('/api/bootstrap', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
@@ -283,7 +292,7 @@ app.get('/api/bootstrap', (req, res) => {
 
 // The ledger's older pages. Same window as bootstrap, keyed by the seq the
 // reader already holds, so a long ledger is reachable without a fat first read.
-app.get('/api/provenance', (req, res) => {
+app.get('/api/provenance', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
@@ -301,7 +310,7 @@ app.get('/api/provenance', (req, res) => {
 });
 
 // Recompute the chain over the same window the reader is looking at.
-app.get('/api/provenance/verify', (req, res) => {
+app.get('/api/provenance/verify', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
@@ -319,18 +328,18 @@ app.get('/api/provenance/verify', (req, res) => {
 });
 
 // Today — what needs this actor next, derived at their visibility scope.
-app.get('/api/today', (req, res) => {
+app.get('/api/today', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
-    res.json(getToday(db, identity.actorId));
+    res.json(await getToday(db, identity.actorId));
   } catch (err) {
     handleError(res, err);
   }
 });
 
 // Undertaking Dossier
-app.get('/api/undertakings/:id', (req, res) => {
+app.get('/api/undertakings/:id', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
@@ -343,7 +352,7 @@ app.get('/api/undertakings/:id', (req, res) => {
 });
 
 // Network Operational Readiness Query
-app.get('/api/network/readiness', (req, res) => {
+app.get('/api/network/readiness', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
@@ -357,7 +366,7 @@ app.get('/api/network/readiness', (req, res) => {
 });
 
 // Unified Transactional Governed Command Runtime
-app.post('/api/commands/execute', (req, res) => {
+app.post('/api/commands/execute', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
@@ -365,7 +374,7 @@ app.post('/api/commands/execute', (req, res) => {
     if (!command) {
       throw new EngineError(400, 'MISSING_COMMAND', 'command is required.');
     }
-    const result = executeCommand(db, {
+    const result = await executeCommand(db, {
       actorId: identity.actorId,
       command,
       payload: payload ?? {},
@@ -378,7 +387,7 @@ app.post('/api/commands/execute', (req, res) => {
 });
 
 // Studio Workflow Validation & Simulation
-app.post('/api/studio/validate', (req, res) => {
+app.post('/api/studio/validate', async (req, res) => {
   try {
     const { stages, transitions, mandatoryEvidenceChecklist } = req.body ?? {};
     res.json(
@@ -393,7 +402,7 @@ app.post('/api/studio/validate', (req, res) => {
   }
 });
 
-app.post('/api/studio/simulate', (req, res) => {
+app.post('/api/studio/simulate', async (req, res) => {
   try {
     const { workflowId, testActorId, artifactCount, sameSubmitterAsVerifier } = req.body ?? {};
     res.json(
@@ -411,7 +420,7 @@ app.post('/api/studio/simulate', (req, res) => {
 });
 
 // W3C Verifiable Credential 2.0 Export & Independent Cryptographic Verification
-app.get('/api/claims/:id/vc-bundle', (req, res) => {
+app.get('/api/claims/:id/vc-bundle', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
@@ -421,7 +430,7 @@ app.get('/api/claims/:id/vc-bundle', (req, res) => {
   }
 });
 
-app.post('/api/vc/verify', (req, res) => {
+app.post('/api/vc/verify', async (req, res) => {
   try {
     const { bundle } = req.body ?? {};
     if (!bundle || !bundle.credentialSubject || !bundle.proof) {
@@ -434,7 +443,7 @@ app.post('/api/vc/verify', (req, res) => {
 });
 
 // Grounded Operational Graph Intelligence
-app.post('/api/intelligence/query', (req, res) => {
+app.post('/api/intelligence/query', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
@@ -449,7 +458,7 @@ app.post('/api/intelligence/query', (req, res) => {
 // Public feed — the unlocked page. No session required: open work and visions
 // are free for anyone. Nothing else is readable without a session.
 // ---------------------------------------------------------------------------
-app.get('/api/public/feed', (_req, res) => {
+app.get('/api/public/feed', async (_req, res) => {
   try {
     const opportunities = await db.all("SELECT * FROM work_opportunities WHERE status = 'open' ORDER BY created_at DESC LIMIT 12", []) as any[];
     const ideas = await db.all('SELECT * FROM commons_ideas ORDER BY created_at DESC LIMIT 12', []) as any[];
@@ -484,7 +493,7 @@ app.get('/api/public/feed', (_req, res) => {
 // ---------------------------------------------------------------------------
 // SBTS — soulbound tokens. Non-transferable, person-bound, issuer-vouched.
 // ---------------------------------------------------------------------------
-app.get('/api/sbts', (req, res) => {
+app.get('/api/sbts', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
@@ -581,13 +590,18 @@ if (!process.env.VERCEL && !process.env.VITEST) {
   const shutdown = (signal: string) => {
     console.log(`[apt-labs] ${signal} received — draining`);
     server.close(() => {
-      try {
-        db.pragma('wal_checkpoint(TRUNCATE)');
-        db.close();
-      } catch (err) {
-        console.error('[apt-labs] shutdown close failed', err);
-      }
-      process.exit(0);
+      void (async () => {
+        try {
+          // WAL means the database file is already consistent on a hard kill;
+          // the checkpoint only saves the next start some work. PostgreSQL has
+          // no equivalent, so there is nothing to do but close the pool.
+          if (db.dialect === 'sqlite') await db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+          await db.close();
+        } catch (err) {
+          console.error('[apt-labs] shutdown close failed', err);
+        }
+        process.exit(0);
+      })();
     });
     // Orchestrators do not wait forever.
     setTimeout(() => process.exit(0), 5000).unref();

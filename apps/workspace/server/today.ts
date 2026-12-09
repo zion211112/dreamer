@@ -27,11 +27,11 @@ function daysBetween(from: Date, to: Date): number {
  * redaction rules the rest of the kernel applies. Anything the actor cannot
  * read must never appear in their queue, not even as a count of one.
  */
-export function getToday(
+export async function getToday(
   db: KernelStore,
   actorId: string,
   now: Date = new Date()
-): TodayPayload {
+): Promise<TodayPayload> {
   const boot = await getBootstrap(db, actorId);
   const actor = await boot.currentActor;
   const institution = await boot.currentInstitution;

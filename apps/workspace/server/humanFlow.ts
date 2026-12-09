@@ -200,18 +200,23 @@ export async function initHumanFlowSchema(db: KernelStore): Promise<void> {
 
   // Older files predate the pending-payment column; adding it in place keeps a
   // developer's existing kernel usable instead of forcing a wipe.
-  ensureColumn(db, 'user_wallets', 'pending_kes', 'INTEGER NOT NULL DEFAULT 0');
+  await ensureColumn(db, 'user_wallets', 'pending_kes', 'INTEGER NOT NULL DEFAULT 0');
 }
 
-function ensureColumn(
+async function ensureColumn(
   db: KernelStore,
   table: string,
   column: string,
   definition: string
-): void {
-  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+): Promise<void> {
+  if (db.dialect === 'postgres') {
+    // PostgreSQL has its own idempotent form; no catalog read needed.
+    await db.exec(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${definition}`);
+    return;
+  }
+  const columns = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);
   if (!columns.some((c) => c.name === column)) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    await db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
 }
 
@@ -300,22 +305,36 @@ export async function seedHumanFlowIfEmpty(db: KernelStore): Promise<void> {
   // One open piece of work for BenbenOS — the only open work that ships with
   // the build. Everything else is created by real people signing up.
   await db.run(`
-    INSERT OR IGNORE INTO work_opportunities (
+    INSERT INTO work_opportunities (
       id, code, title, community, asset_id, asset_name, reward_kes,
       commitment_type, description, posted_by_actor_id, claimed_by_actor_id,
       claimed_by_name, status, created_at
     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, NULL, 'open', $11)
+    ON CONFLICT DO NOTHING
   `, ['WRK-05', 'WORK-105', 'BenbenOS 1.0: measure the homemade neural network on your own machine', 'Builders', 'ASSET-BENBENOS', 'BenbenOS', 120000, 'Sprint · 6 days', 'The BenbenOS shell carries a neural network written from scratch — no framework, no CUDA, no cloud. Take the 1.0 branch, run the training loop on hardware you own, and report tokens per second, the memory ceiling, and the point where it stops learning. One provenance entry per run; your numbers become the release benchmark. Pays KES 120,000 + minted BenbenOS units on a verified completion claim.', null, now]);
 
   // Two posts from the collective. Neither is work for hire; both are people
   // saying plainly what they hold and what they need from the network.
-  const insertIdea = db.prepare(`
-    INSERT OR IGNORE INTO commons_ideas (
-      id, author_actor_id, author_name, author_role, community, title, body,
-      seeking_collaborators, votes, linked_asset_id, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
-  `);
-  insertIdea.run(
+  const insertIdea = async (
+    id: string,
+    authorActorId: string,
+    authorName: string,
+    authorRole: string,
+    community: string,
+    title: string,
+    body: string,
+    seekingCollaborators: number,
+    votes: number
+  ) =>
+    db.run(
+      `INSERT INTO commons_ideas (
+        id, author_actor_id, author_name, author_role, community, title, body,
+        seeking_collaborators, votes, linked_asset_id, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10)
+      ON CONFLICT (id) DO NOTHING`,
+      [id, authorActorId, authorName, authorRole, community, title, body, seekingCollaborators, votes, now]
+    );
+  await insertIdea(
     'IDEA-CHRISTINE-01',
     'ACT-CHRISTINE',
     'Christine Wathimu',
@@ -324,10 +343,9 @@ export async function seedHumanFlowIfEmpty(db: KernelStore): Promise<void> {
     'Cultural identity roots, and what the modern world does to them',
     'I am researching where cultural identity roots intersect with the modern world — how people keep a self while the systems around them standardise language, work and land. I need cases, not theory: a family, a trade, a place where something old is still being practised. If you have one, tell me here.',
     1,
-    3,
-    now
+    3
   );
-  insertIdea.run(
+  await insertIdea(
     'IDEA-PETERSON-01',
     'ACT-PETERSON',
     'Peterson Njogu',
@@ -336,12 +354,14 @@ export async function seedHumanFlowIfEmpty(db: KernelStore): Promise<void> {
     'Macadamia to sell, and four acres I do not know how to make pay',
     'I have macadamia ready to sell and no buyer who will not take the whole margin. I have four acres. I want to hear from agribusiness people: what else can four acres carry between nut seasons, and how do I sell without a middleman owning the price? Advice I can act on this season, not a report.',
     1,
-    2,
-    now
+    2
   );
 }
 
-export function getHumanFlowBootstrapState(db: KernelStore, actorId: string): HumanFlowBootstrapState {
+export async function getHumanFlowBootstrapState(
+  db: KernelStore,
+  actorId: string
+): Promise<HumanFlowBootstrapState> {
   await seedHumanFlowIfEmpty(db);
 
   const now = new Date().toISOString();
@@ -503,8 +523,8 @@ export function getHumanFlowBootstrapState(db: KernelStore, actorId: string): Hu
       outcomeNote: r.outcome_note,
     }));
 
-  const collectives: Collective[] = (await db.all('SELECT * FROM collectives ORDER BY created_at DESC', []))
-    .map((r: any) => ({
+  const collectives: Collective[] = await Promise.all(
+    (await db.all('SELECT * FROM collectives ORDER BY created_at DESC', [])).map(async (r: any) => ({
       id: r.id,
       code: r.code,
       name: r.name,
@@ -522,7 +542,8 @@ export function getHumanFlowBootstrapState(db: KernelStore, actorId: string): Hu
       createdByActorId: r.created_by_actor_id,
       createdByName: r.created_by_name,
       createdAt: r.created_at,
-    }));
+    }))
+  );
 
   const collectiveMembers: CollectiveMember[] = (await db.all('SELECT * FROM collective_members ORDER BY joined_at DESC', []))
     .map((r: any) => ({
@@ -732,14 +753,14 @@ export async function executeSettleWalletMovement(
 
   const now = new Date().toISOString();
   const amount = Number(row.amount_kes);
-  db.tx(async () => {
+  await db.tx(async () => {
     await db.run('UPDATE wallet_movements SET status = $1, settled_at = $2 WHERE id = $3', [outcome, outcome === 'settled' ? now : null, movementId]);
     if (outcome === 'settled') {
       await db.run('UPDATE user_wallets SET cash_kes = cash_kes + $1, pending_kes = MAX(0, pending_kes - $2), updated_at = $3 WHERE actor_id = $4', [amount, amount, now, actorId]);
     } else {
       await db.run('UPDATE user_wallets SET pending_kes = MAX(0, pending_kes - $1), updated_at = $2 WHERE actor_id = $3', [amount, now, actorId]);
     }
-  })();
+  });
 
   const wallet = await db.one('SELECT cash_kes, pending_kes FROM user_wallets WHERE actor_id = $1', [actorId]) as { cash_kes: number; pending_kes: number };
 
@@ -776,7 +797,7 @@ export async function executeInvestInAsset(
   const cleanAmt = Math.max(5000, Math.round(Number(amountKes) || 50000));
   const now = new Date().toISOString();
 
-  await db.run('INSERT OR IGNORE INTO user_wallets (actor_id, cash_kes, minted_units, invested_kes, updated_at) VALUES ($1, 150000, 0, 0, $2)', [actorId, now]);
+  await db.run('INSERT INTO user_wallets (actor_id, cash_kes, minted_units, invested_kes, updated_at) VALUES ($1, 150000, 0, 0, $2) ON CONFLICT DO NOTHING', [actorId, now]);
 
   const wallet = await db.one('SELECT * FROM user_wallets WHERE actor_id = $1', [actorId]) as any;
   if (Number(wallet.cash_kes) < cleanAmt) {
@@ -893,10 +914,10 @@ export async function executeVoteCommonsIdea(
   // One backing per person: a second call is a no-op, not a second vote.
   const existing = await db.one('SELECT 1 FROM idea_votes WHERE idea_id = $1 AND actor_id = $2', [ideaId, actorId]);
   if (!existing) {
-    db.tx(async () => {
+    await db.tx(async () => {
       await db.run('INSERT INTO idea_votes (idea_id, actor_id, created_at) VALUES ($1, $2, $3)', [ideaId, actorId, new Date().toISOString()]);
       await db.run('UPDATE commons_ideas SET votes = votes + 1 WHERE id = $1', [ideaId]);
-    })();
+    });
   }
 
   const row = await db.one('SELECT votes FROM commons_ideas WHERE id = $1', [ideaId]) as { votes: number };

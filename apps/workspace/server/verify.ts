@@ -10,6 +10,7 @@ import {
   verifyProvenanceChain,
 } from './engine.js';
 import { initSbtSchema, mintSbt, getSbTsForActor, getSbTsForPerson, revokeSbt } from './sbt.js';
+import type { KernelStore } from './db/kernel/store.js';
 
 /**
  * Kernel contract suite for the factory-ready build.
@@ -22,8 +23,34 @@ import { initSbtSchema, mintSbt, getSbTsForActor, getSbTsForPerson, revokeSbt } 
  * lifecycle.
  */
 
+/**
+ * Empty the kernel tables before a suite run, so a store that survives the run
+ * can be tested again. Only runs when APT_KERNEL_RESET=1 is set on purpose:
+ * this deletes data. It refuses on SQLite, where the suite already uses a
+ * throwaway :memory: database, and it never touches the identity tables, which
+ * hold Supabase's own users.
+ */
+async function resetKernelForSuite(db: KernelStore): Promise<void> {
+  if (db.dialect !== 'postgres') return;
+  const rows = (await db.all(
+    `SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
+    []
+  )) as { table_name: string }[];
+  const skip = new Set(['spatial_ref_sys']);
+  const tables = rows.map((r) => r.table_name).filter((name) => !skip.has(name));
+  if (!tables.length) return;
+  // Quoted identifiers, and CASCADE keeps the foreign keys from blocking.
+  const list = tables.map((name) => `"${name.replace(/"/g, '""')}"`).join(', ');
+  await db.exec(`TRUNCATE TABLE ${list} CASCADE`);
+}
+
 async function runSuite() {
-  const db = getDb(':memory:');
+  // The suite runs against the SQLite kernel by default. With
+  // APT_KERNEL_STORE=postgres it runs against the same store the server uses,
+  // which is the point: one kernel, two databases, one contract.
+  const db = process.env.APT_KERNEL_STORE === 'postgres' ? getDb() : getDb(':memory:');
+  if (process.env.APT_KERNEL_RESET === '1') await resetKernelForSuite(db);
   await seedIfEmpty(db);
   await seedHumanFlowIfEmpty(db);
 
@@ -83,11 +110,11 @@ async function runSuite() {
   assert.equal(await token.status, 'minted');
   assert.match(await token.tokenCode, /^SBT-\d{4}$/);
   const scoped = await getSbTsForActor(db, 'ACT-NONE');
-  assert.equal(await scoped.length, 1, 'Tokens must be scoped to the actor');
+  assert.equal((await scoped).length, 1, 'Tokens must be scoped to the actor');
   assert.equal(scoped[0].id, token.id);
-  assert.equal(await getSbTsForPerson(db, 'PER-NONE').length, 0, 'Tokens must not leak to unrelated persons');
+  assert.equal((await getSbTsForPerson(db, 'PER-NONE')).length, 0, 'Tokens must not leak to unrelated persons');
   const revoked = await revokeSbt(db, token.id);
-  assert.equal(await revoked.status, 'revoked');
+  assert.equal((await revoked).status, 'revoked');
   assert.ok(await revoked.revokedAt, 'Revocation must record when');
 
   // 4. Governor end-to-end on the real seed: a minimal personal actor claims
@@ -101,7 +128,7 @@ async function runSuite() {
   await db.run(`INSERT INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [actorId, 'Verifier', 'Builder', instId, 'human', 'VE', '[]', '[]', '[]', 'Verify workspace fixture.']);
 
-  const claim = executeCommand(db, {
+  const claim = await executeCommand(db, {
     actorId,
     command: 'claim_work_opportunity',
     payload: { workId: 'WRK-05' },
@@ -129,7 +156,7 @@ async function runSuite() {
   // 5. A claim that names a nonexistent work must be refused, not half-applied.
   let refused = false;
   try {
-    executeCommand(db, { actorId, command: 'claim_work_opportunity', payload: { workId: 'WRK-DOES-NOT-EXIST' } });
+    await executeCommand(db, { actorId, command: 'claim_work_opportunity', payload: { workId: 'WRK-DOES-NOT-EXIST' } });
   } catch (err) {
     assert.ok(err instanceof EngineError || err instanceof Error);
     refused = true;
@@ -155,7 +182,7 @@ async function runSuite() {
   // the entry path ensures it exists before creating the undertaking.
   await ensureSovereigntyWorkflow(db, 'ACT-SOLO');
 
-  const solo = executeCommand(db, {
+  const solo = await executeCommand(db, {
     actorId: 'ACT-SOLO',
     command: 'create_personal_undertaking',
     payload: { templateId: 'build_or_repair', title: 'Repair the gatehouse water tank', description: 'Weld the cracked panel.' },
@@ -172,7 +199,7 @@ async function runSuite() {
   // Idempotence: a second create for the same person must reuse the same
   // institution, not mint a duplicate.
   const beforeInstitutions = await db.one("SELECT COUNT(*) as c FROM institutions WHERE kind = 'personal' AND id = $1", [soloInstitution.institution_id]) as { c: number };
-  executeCommand(db, {
+  await executeCommand(db, {
     actorId: 'ACT-SOLO',
     command: 'create_personal_undertaking',
     payload: { templateId: 'test_an_idea', title: 'Try a new alloy', description: 'Weld test.' },
@@ -184,7 +211,7 @@ async function runSuite() {
     // Record a contribution on the first undertaking and confirm it lands in the
   //    dossier without touching the baseline gate. Activities are governed
   //    work records: only a real action creates one, never a suggestion.
-  const contribute = executeCommand(db, {
+  const contribute = await executeCommand(db, {
     actorId: 'ACT-SOLO',
     command: 'log_field_activity',
     payload: { undertakingId: solo.undertaking.id, summary: 'Cut and fit the replacement panel to the gatehouse opening.' },
@@ -198,7 +225,7 @@ async function runSuite() {
   //    same personal institution, never mint a duplicate one. Capture the solo
   //    actor's institution before and after and require it to be unchanged.
   const soloInstBefore = (await db.one("SELECT institution_id FROM actors WHERE id = 'ACT-SOLO'", []) as { institution_id: string }).institution_id;
-  executeCommand(db, {
+  await executeCommand(db, {
     actorId: 'ACT-SOLO',
     command: 'create_personal_undertaking',
     payload: { templateId: 'investigate', title: 'Trace the tank rust source', description: 'Find where the corrosion starts.' },
@@ -212,7 +239,7 @@ async function runSuite() {
   //    same one.
   await db.run(`INSERT INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, ['ACT-PROF', 'Dr. R. Njoroge', 'Researcher', 'INST-BENBENOS', 'human', 'RN', '[]', '[]', JSON.stringify(['create_personal_undertaking']), 'A professor within the seeded institution.']);
-  const prof = executeCommand(db, {
+  const prof = await executeCommand(db, {
     actorId: 'ACT-PROF',
     command: 'create_personal_undertaking',
     payload: { templateId: 'investigate', title: 'Study the tank corrosion pattern', description: 'Metallurgical survey.' },
@@ -228,13 +255,13 @@ async function runSuite() {
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [gradInstId, 'PER-GRAD', 'Mwangi', 'personal', 'Self-hosted', gradKp.fingerprint, gradKp.publicKeyPem, gradKp.privateKeyPem, 'personal', 'A graduate workspace.']);
   await db.run(`INSERT INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, ['ACT-GRAD', 'K. Mwangi', 'Student', gradInstId, 'human', 'KM', '[]', '[]', JSON.stringify(['create_personal_undertaking', 'log_field_activity']), 'A graduate starting out.']);
-  const gradOwn = executeCommand(db, {
+  const gradOwn = await executeCommand(db, {
     actorId: 'ACT-GRAD',
     command: 'create_personal_undertaking',
     payload: { templateId: 'practise_a_skill', title: 'Weld to certification', description: 'Practise TIG on mild steel.' },
   }) as { undertaking: { id: string } };
   assert.ok(gradOwn.undertaking.id, 'The graduate must be able to open work of their own');
-  const gradJoined = executeCommand(db, {
+  const gradJoined = await executeCommand(db, {
     actorId: 'ACT-GRAD',
     command: 'log_field_activity',
     payload: { undertakingId: solo.undertaking.id, summary: 'TIG the panel seam; welded the replacement panel to the tank.' },
@@ -252,7 +279,8 @@ async function runSuite() {
   // evidence about the kernel's rules, not about a deployment: it says nothing
   // about authenticated tenant isolation, production identity, or operations.
   // Name what was proven so nobody reads more into it than is there.
-  console.log('✓ Kernel contract suite passed (prototype SQLite).');
+  const store = (db as any).dialect === 'postgres' ? 'Supabase PostgreSQL' : 'prototype SQLite';
+  console.log(`✓ Kernel contract suite passed (${store}).`);
   console.log('  Proven: the kernel commands, the provenance hash chain, stage gates and');
   console.log('  separation of duties over seeded records.');
   console.log('  Not proven: production identity, tenant isolation, or deployment readiness.');

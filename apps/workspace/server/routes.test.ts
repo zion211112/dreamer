@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import Database from 'better-sqlite3';
+import { createSqliteStore } from './db/kernel/store.js';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -264,10 +265,10 @@ describe('ledger provenance', () => {
 
   it('names the seq where a link stops matching its predecessor', async () => {
     const file = process.env.APT_DB_PATH as string;
-    const db = new Database(file);
+    const db = createSqliteStore(new Database(file));
     const newest = await db.one('SELECT seq, prev_log_hash FROM provenance_log ORDER BY seq DESC LIMIT 1', []) as { seq: number; prev_log_hash: string };
     await db.run('UPDATE provenance_log SET prev_log_hash = $1 WHERE seq = $2', ['f'.repeat(64), newest.seq]);
-    db.close();
+    await db.close();
 
     try {
       const response = await fetch(base + '/api/provenance/verify', { headers: { cookie: builder.cookie } });

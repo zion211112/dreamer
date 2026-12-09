@@ -30,6 +30,19 @@ function runtimeDbPath(): string {
 }
 
 let dbInstance: KernelStore | null = null;
+let rawSqlite: Database.Database | null = null;
+
+/**
+ * The raw SQLite handle, for the browser suite's fixtures only.
+ *
+ * Those fixtures build a fixed world with synchronous inserts and run only when
+ * APT_E2E=1 against a throwaway file. They are test scaffolding, not kernel
+ * code, so they are not part of the PostgreSQL port. Returns null when the
+ * kernel runs on PostgreSQL.
+ */
+export function getRawSqliteDb(): Database.Database | null {
+  return rawSqlite;
+}
 
 /**
  * The kernel store. `APT_KERNEL_STORE=postgres` puts the kernel on Supabase
@@ -59,6 +72,7 @@ export function getDb(customPath?: string): KernelStore {
   initSchema(store);
   if (!customPath) {
     dbInstance = store;
+    rawSqlite = db;
   }
   return store;
 }

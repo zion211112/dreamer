@@ -757,7 +757,7 @@ export async function getBootstrap(db: KernelStore, actorId: string): Promise<Bo
       openEncumbranceCollisions,
     },
     ppe: await getPpeBootstrapState(db),
-    human: getHumanFlowBootstrapState(db, currentActor.id),
+    human: await getHumanFlowBootstrapState(db, currentActor.id),
   };
 }
 
@@ -1582,7 +1582,7 @@ export async function executeCommand(
     payload: Record<string, any>;
     idempotencyKey?: string;
   }
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const { actorId, command, payload = {}, idempotencyKey } = input;
   const actor = await getActorOrThrow(db, actorId);
 
@@ -1616,7 +1616,8 @@ export async function executeCommand(
     );
   };
 
-  const runTx = db.tx(async () => {
+  const runTx = () =>
+    db.tx(async () => {
     const now = new Date().toISOString();
 
     switch (command) {
@@ -1902,7 +1903,8 @@ export async function executeCommand(
 
         // Open the intention, then the undertaking on the pinned sovereignty
         // workflow with the template's acceptance criteria. Atomic.
-        const runCreation = db.tx(async () => {
+        const runCreation = () =>
+          db.tx(async () => {
           const itnCount = (await db.one('SELECT COUNT(*) as c FROM intentions', []) as { c: number }).c;
           const itnCode = `ITN-${now.slice(0, 4)}-${String(itnCount + 1).padStart(3, '0')}`;
           const itnId = `itn-${Date.now()}`;
@@ -2829,7 +2831,7 @@ export async function executeCommand(
 
   const result = await runTx();
   if (idempotencyKey) {
-    await db.run('INSERT OR IGNORE INTO idempotency_keys (key, command_name, result_json, created_at) VALUES ($1, $2, $3, $4)', [idempotencyKey, command, JSON.stringify(result), new Date().toISOString()]);
+    await db.run('INSERT INTO idempotency_keys (key, command_name, result_json, created_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [idempotencyKey, command, JSON.stringify(result), new Date().toISOString()]);
   }
   return result;
 }
@@ -3006,12 +3008,12 @@ export async function runIntelligenceQuery(
       title: `Institutional Memory Match: Prior Failure Pattern Explains Current Kerugoya Leak`,
       severity: 'verified',
       detail: `Asset history KNW-2024-019 previously documented ridge mastic failure under >45mm/hr highland rain across 3 schools — directly explaining the contested flashing defect on UND-2026-0418. Separately, validated method KNW-2026-088 (Floating Raft Bio-Digester) has been reused 6 times, cutting 10-year sanitation lifecycle cost by 58%.`,
-      citations: await bootstrap.knowledge.slice(0, 3).map((k) => ({
+      citations: bootstrap.knowledge.slice(0, 3).map((k) => ({
         entityType: 'knowledge',
         entityId: k.id,
         code: k.code,
         label: k.title,
-        undertakingId: await k.undertakingId ?? undefined,
+        undertakingId: k.undertakingId ?? undefined,
       })),
     });
   }

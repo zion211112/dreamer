@@ -23,6 +23,14 @@ export interface BackupResult {
 
 
 export async function backupKernel(db: KernelStore, backupDir: string): Promise<BackupResult> {
+  if (db.dialect === 'postgres') {
+    // A SQLite snapshot cannot be taken from PostgreSQL. The hosted database is
+    // backed up by Supabase itself; a kernel-side dump needs pg_dump, which is
+    // not installed in the API image. Refusing beats writing a false "ok".
+    throw new Error(
+      'BACKUP_NOT_AVAILABLE: the kernel runs on PostgreSQL. Take the snapshot with Supabase backup or pg_dump, not the kernel.'
+    );
+  }
   fs.mkdirSync(backupDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backupPath = path.join(backupDir, `aptlabs-${stamp}.db`);

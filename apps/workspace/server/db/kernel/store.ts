@@ -13,6 +13,8 @@ import type Database from 'better-sqlite3';
 import type { Pool, PoolClient } from 'pg';
 
 export interface KernelStore {
+  /** Which SQL dialect is behind the port. Migrations and health checks branch on it. */
+  readonly dialect: 'sqlite' | 'postgres';
   all<T = any>(sql: string, params?: readonly unknown[]): Promise<T[]>;
   one<T = any>(sql: string, params?: readonly unknown[]): Promise<T | undefined>;
   run(sql: string, params?: readonly unknown[]): Promise<void>;
@@ -32,7 +34,9 @@ export function toQuestionMarks(sql: string): string {
 }
 
 export function createSqliteStore(db: Database.Database): KernelStore {
+  let txDepth = 0;
   const store: KernelStore = {
+    dialect: 'sqlite',
     async all<T>(sql: string, params: readonly unknown[] = []) {
       return db.prepare(toQuestionMarks(sql)).all(...params) as T[];
     },
@@ -46,7 +50,12 @@ export function createSqliteStore(db: Database.Database): KernelStore {
       db.exec(sql);
     },
     async tx<T>(work: (tx: KernelStore) => Promise<T>) {
+      // A nested tx joins the outer one. Kernel commands are one transaction
+      // each, and a command that seeds on first use must not start a second
+      // BEGIN inside the first.
+      if (txDepth > 0) return work(store);
       db.exec('BEGIN');
+      txDepth += 1;
       try {
         const result = await work(store);
         db.exec('COMMIT');
@@ -54,6 +63,8 @@ export function createSqliteStore(db: Database.Database): KernelStore {
       } catch (error) {
         db.exec('ROLLBACK');
         throw error;
+      } finally {
+        txDepth -= 1;
       }
     },
     async close() {
@@ -65,6 +76,7 @@ export function createSqliteStore(db: Database.Database): KernelStore {
 
 export function createPgStore(pool: Pool): KernelStore {
   const store: KernelStore = {
+    dialect: 'postgres',
     async all<T>(sql: string, params: readonly unknown[] = []) {
       const result = await pool.query(sql, params as unknown[]);
       return result.rows as T[];
@@ -104,6 +116,7 @@ export function createPgStore(pool: Pool): KernelStore {
 function storeOnClient(client: PoolClient): KernelStore {
   const runOn = async (sql: string, params: readonly unknown[]) => client.query(sql, params as unknown[]);
   const scoped: KernelStore = {
+    dialect: 'postgres',
     async all<T>(sql: string, params: readonly unknown[] = []) {
       return (await runOn(sql, params)).rows as T[];
     },

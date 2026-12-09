@@ -137,21 +137,22 @@ export async function seedCollective(db: KernelStore): Promise<void> {
   await seedIfEmpty(db);
   const now = new Date().toISOString();
 
-  const insertActor = db.prepare(
-    `INSERT OR IGNORE INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
-     VALUES (?, ?, ?, ?, 'human', ?, ?, ?, ?, ?)`
-  );
   for (const person of BUILDERS) {
-    insertActor.run(
-      person.id,
-      person.name,
-      person.role,
-      BENBENOS_INSTITUTION_ID,
-      person.monogram,
-      JSON.stringify(person.capabilities),
-      JSON.stringify(person.certifications),
-      JSON.stringify(person.permissions),
-      person.summary
+    await db.run(
+      `INSERT INTO actors (id, name, role, institution_id, actor_type, monogram, capabilities_json, certifications_json, permissions_json, summary)
+       VALUES ($1, $2, $3, $4, 'human', $5, $6, $7, $8, $9)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        person.id,
+        person.name,
+        person.role,
+        BENBENOS_INSTITUTION_ID,
+        person.monogram,
+        JSON.stringify(person.capabilities),
+        JSON.stringify(person.certifications),
+        JSON.stringify(person.permissions),
+        person.summary,
+      ]
     );
   }
 
@@ -199,7 +200,8 @@ export async function ensurePersonalBaseline(
   const now = new Date().toISOString();
   const suffix = actorId.replace('ACT-', '').slice(0, 8).toUpperCase();
   const id = `UND-SOV-${suffix}`;
-  await db.run(`INSERT OR IGNORE INTO undertakings (id, code, title, purpose, domain_pack_id, workflow_id, workflow_version, current_stage, lead_institution_id, accountable_actor_id, origin_intention_id, budget_envelope_kes, external_erp_ref, lifecycle_state, obligation_state, execution_state, assurance_state, mandate_text, acceptance_criteria_json, participating_institutions_json, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, 'sovereignty', $5, $6, 'declare', $7, $8, NULL, 0, NULL, 'authorised', 'unbound', 'not_started', 'unverified', $9, $10, $11, $12, $13)`, [id, `SOV-${suffix}`, 'Your sovereignty baseline', `Name the capability you can be paid for, the asset it is practised on, and what you need from the network. ${actorName} holds this; BenbenOS anchors it. Nothing here binds you to the collective — it makes you legible to it.`, SOVEREIGNTY_WORKFLOW_ID, SOVEREIGNTY_WORKFLOW_VERSION, institutionId, actorId, 'Held by the person. Anchored by BenbenOS so the record outlives any single platform.', JSON.stringify([ { id: 'capability', label: 'One capability named in your own words', satisfied: false, standardRef: null }, { id: 'asset', label: 'One asset you control named, with where it is', satisfied: false, standardRef: null }, { id: 'need', label: 'One thing you need from the network stated plainly', satisfied: false, standardRef: null }, ]), JSON.stringify([institutionId, BENBENOS_INSTITUTION_ID]), now, now]);
+  await db.run(`INSERT INTO undertakings (id, code, title, purpose, domain_pack_id, workflow_id, workflow_version, current_stage, lead_institution_id, accountable_actor_id, origin_intention_id, budget_envelope_kes, external_erp_ref, lifecycle_state, obligation_state, execution_state, assurance_state, mandate_text, acceptance_criteria_json, participating_institutions_json, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, 'sovereignty', $5, $6, 'declare', $7, $8, NULL, 0, NULL, 'authorised', 'unbound', 'not_started', 'unverified', $9, $10, $11, $12, $13)
+     ON CONFLICT DO NOTHING`, [id, `SOV-${suffix}`, 'Your sovereignty baseline', `Name the capability you can be paid for, the asset it is practised on, and what you need from the network. ${actorName} holds this; BenbenOS anchors it. Nothing here binds you to the collective — it makes you legible to it.`, SOVEREIGNTY_WORKFLOW_ID, SOVEREIGNTY_WORKFLOW_VERSION, institutionId, actorId, 'Held by the person. Anchored by BenbenOS so the record outlives any single platform.', JSON.stringify([ { id: 'capability', label: 'One capability named in your own words', satisfied: false, standardRef: null }, { id: 'asset', label: 'One asset you control named, with where it is', satisfied: false, standardRef: null }, { id: 'need', label: 'One thing you need from the network stated plainly', satisfied: false, standardRef: null }, ]), JSON.stringify([institutionId, BENBENOS_INSTITUTION_ID]), now, now]);
   return id;
 }

@@ -28,24 +28,32 @@ export interface WorkspaceMetrics {
 
 
 export async function getWorkspaceMetrics(db: KernelStore): Promise<WorkspaceMetrics> {
-  const group = (sql: string): { key: string; count: number }[] =>
-    await db.all(sql, []) as { key: string; count: number }[];
+  const group = async (sql: string): Promise<{ key: string; count: number }[]> =>
+    (await db.all(sql, [])) as { key: string; count: number }[];
 
-  const undertakings = group(
+  const undertakings = await group(
     "SELECT lifecycle_state AS key, COUNT(*) AS count FROM undertakings GROUP BY lifecycle_state ORDER BY count DESC"
   );
-  const commitments = group(
+  const commitments = await group(
     "SELECT obligation_state AS key, COUNT(*) AS count FROM commitments GROUP BY obligation_state ORDER BY count DESC"
   );
-  const claims = group(
+  const claims = await group(
     "SELECT assurance_state AS key, COUNT(*) AS count FROM claims GROUP BY assurance_state ORDER BY count DESC"
   );
 
-  const prov = await db.one(`SELECT
+  // The clock is read in the kernel, not in SQL: `datetime('now', ...)` is a
+  // SQLite function, and the cutoffs must be the same string on either store.
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const weekAgo = new Date(Date.now() - 7 * DAY_MS).toISOString();
+  const monthAgo = new Date(Date.now() - 30 * DAY_MS).toISOString();
+  const prov = (await db.one(
+    `SELECT
          (SELECT COUNT(*) FROM provenance_log) AS totalEntries,
-         (SELECT COUNT(*) FROM provenance_log WHERE created_at >= datetime('now', '-7 days')) AS last7d,
-         (SELECT COUNT(*) FROM provenance_log WHERE created_at >= datetime('now', '-30 days')) AS last30d,
-         (SELECT COALESCE(MAX(seq), 0) FROM provenance_log) AS latestSeq`, []) as { totalEntries: number; last7d: number; last30d: number; latestSeq: number };
+         (SELECT COUNT(*) FROM provenance_log WHERE created_at >= $1) AS last7d,
+         (SELECT COUNT(*) FROM provenance_log WHERE created_at >= $2) AS last30d,
+         (SELECT COALESCE(MAX(seq), 0) FROM provenance_log) AS latestSeq`,
+    [weekAgo, monthAgo]
+  )) as { totalEntries: number; last7d: number; last30d: number; latestSeq: number };
 
   const value = (
     await db.all(`SELECT dimension AS key, SUM(monetary_ref_kes) AS total, COUNT(*) AS unitCount
