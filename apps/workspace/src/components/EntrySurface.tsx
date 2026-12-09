@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
+import { loadDoor, signIn, type Door } from '../auth';
 import { AptLabsMark } from './AptLabsMark';
 import '../styles/auth.css';
 
@@ -15,12 +16,18 @@ type Props = {
 /**
  * The inner door.
  *
- * Credentials go to the auth layer, which issues an HttpOnly session. There is
- * no shared operator key and no published demo account: a person signs in or
- * creates their own account. Open work is still free — the unlocked door is
- * offered alongside the form.
+ * There is no shared operator key and no published demo account: a person
+ * signs in with credentials of their own. Open work is still free — the
+ * unlocked door is offered alongside the form.
+ *
+ * Two credential sources exist, and the deployment picks one at `/api/auth/config`.
+ * A Supabase deployment signs in at Supabase and holds a bearer token that the
+ * kernel verifies on every call. A prototype deployment posts to the SQLite
+ * door, which issues an HttpOnly session cookie. Until the answer arrives the
+ * form shows sign-in only, so no tab appears and then disappears.
  */
 export function EntrySurface({ stage, onStage, onEnter, onUnlocked, notice }: Props) {
+  const [door, setDoor] = useState<Door | null>(null);
   const [mode, setMode] = useState<'signin' | 'register'>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -28,11 +35,32 @@ export function EntrySurface({ stage, onStage, onEnter, onUnlocked, notice }: Pr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // The door is asked once, when the page mounts.
+  useEffect(() => {
+    let cancelled = false;
+    loadDoor().then((next) => {
+      if (!cancelled) setDoor(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const bearer = door?.identity === 'supabase';
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
+      if (bearer) {
+        // Supabase proves the account. The kernel then names the person and the
+        // actor, provisioning the person on a first sign-in.
+        await signIn(email.trim(), password);
+        const session = await api.session();
+        onEnter(session.actorId);
+        return;
+      }
       const result =
         mode === 'signin'
           ? await api.login(email.trim(), password)
@@ -76,28 +104,32 @@ export function EntrySurface({ stage, onStage, onEnter, onUnlocked, notice }: Pr
         </section>
 
         <form className="au-form" onSubmit={submit}>
-          <div className="au-tabs" role="tablist" aria-label="Sign in or create an account">
-            <button
-              className={`au-tab ${mode === 'signin' ? 'active' : ''}`}
-              type="button"
-              role="tab"
-              aria-selected={mode === 'signin'}
-              onClick={() => setMode('signin')}
-            >
-              Sign in
-            </button>
-            <button
-              className={`au-tab ${mode === 'register' ? 'active' : ''}`}
-              type="button"
-              role="tab"
-              aria-selected={mode === 'register'}
-              onClick={() => setMode('register')}
-            >
-              Create account
-            </button>
-          </div>
+          {/* Accounts on a Supabase deployment are created by an operator or by
+              invitation, so there is no self-serve tab here. */}
+          {door?.identity === 'session' ? (
+            <div className="au-tabs" role="tablist" aria-label="Sign in or create an account">
+              <button
+                className={`au-tab ${mode === 'signin' ? 'active' : ''}`}
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signin'}
+                onClick={() => setMode('signin')}
+              >
+                Sign in
+              </button>
+              <button
+                className={`au-tab ${mode === 'register' ? 'active' : ''}`}
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                onClick={() => setMode('register')}
+              >
+                Create account
+              </button>
+            </div>
+          ) : null}
 
-          {mode === 'register' ? (
+          {mode === 'register' && door?.identity === 'session' ? (
             <div className="au-field">
               <label className="au-label" htmlFor="au-name">
                 Your name
@@ -145,7 +177,7 @@ export function EntrySurface({ stage, onStage, onEnter, onUnlocked, notice }: Pr
               onChange={(event) => setPassword(event.target.value)}
               autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
               spellCheck={false}
-              minLength={10}
+              minLength={mode === 'register' ? 10 : undefined}
               required
             />
             {mode === 'register' ? (

@@ -10,6 +10,8 @@ import type {
   VCVerificationResult,
 } from '../shared/types';
 
+import { accessToken, bearerSession, hasBearerSession, signOut } from './auth';
+
 // Set by sign-in/session. The server requires it on unsafe requests in
 // addition to the SameSite session cookie.
 let csrfToken: string | null = null;
@@ -19,14 +21,19 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
     'Content-Type': 'application/json',
     ...((init?.headers as Record<string, string>) ?? {}),
   };
-  if (csrfToken && init?.method && init.method !== 'GET') {
+  // A Supabase bearer is the credential under test when one is held; the
+  // kernel verifies it and never falls back to a cookie for the same request.
+  const token = await accessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (csrfToken && init?.method && init.method !== 'GET' && !token) {
     headers['X-CSRF-Token'] = csrfToken;
   }
   const res = await fetch(url, { ...init, headers });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !url.startsWith('/api/auth/')) {
-    // The session cookie is gone or expired. What that means for the shell is
-    // not the client's call, so the answer is announced and the shell decides.
+    // The credential is gone or expired. What that means for the shell is not
+    // the client's call, so the answer is announced and the shell decides.
+    if (hasBearerSession()) signOut();
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('apt:session-expired'));
     }
@@ -50,6 +57,31 @@ export interface WorkspaceSession {
   actorId: string;
   isOperator: boolean;
   csrfToken: string;
+}
+
+/**
+ * What the bearer routes answer. A verified token is not an ambient
+ * credential, so there is no CSRF token to carry beside it.
+ */
+interface IdentitySession {
+  personId: string;
+  displayName: string;
+  email: string;
+  actorId: string;
+  isOperator: boolean;
+}
+
+/**
+ * The name a first sign-in is provisioned under. Supabase holds no name of its
+ * own for an invited account, so the address before the @ is the fallback.
+ */
+function displayNameFrom(email: string): string {
+  const local = email.split('@')[0] ?? '';
+  return local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
 }
 
 export interface PublicFeedPayload {
@@ -138,13 +170,36 @@ export const api = {
     return apiFetch<TodayPayload>('/api/today');
   },
 
+  /**
+   * Who the reader is. A held Supabase session is probed first, and the person
+   * is provisioned on the first sign-in; otherwise the session cookie is used.
+   */
   async session(): Promise<WorkspaceSession> {
-    const session = await apiFetch<WorkspaceSession>('/api/auth/session');
-    csrfToken = session.csrfToken;
-    return session;
+    if (!hasBearerSession()) {
+      const session = await apiFetch<WorkspaceSession>('/api/auth/session');
+      csrfToken = session.csrfToken;
+      return session;
+    }
+    try {
+      const identity = await apiFetch<IdentitySession>('/api/identity/session');
+      return { ...identity, csrfToken: '' };
+    } catch (err) {
+      if ((err as { code?: string }).code !== 'PERSON_NOT_PROVISIONED') throw err;
+      // First sign-in: the account is proven, the person is not. Provisioning
+      // is idempotent, so a second load takes the probe above instead.
+      const identity = await apiFetch<IdentitySession>('/api/identity/provision', {
+        method: 'POST',
+        body: JSON.stringify({ displayName: displayNameFrom(bearerSession()?.email ?? '') }),
+      });
+      return { ...identity, csrfToken: '' };
+    }
   },
 
-  logout() {
+  async logout(): Promise<{ ok: boolean }> {
+    if (hasBearerSession()) {
+      await signOut();
+      return { ok: true };
+    }
     return apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST', body: '{}' });
   },
 

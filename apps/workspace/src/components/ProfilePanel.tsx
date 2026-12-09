@@ -201,7 +201,9 @@ export function ProfilePanel({
         <button
           className="profile-action danger"
           onClick={async () => {
-            await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+            // One call for both doors: it drops the bearer session or the
+            // session cookie, whichever this reader holds.
+            await api.logout().catch(() => undefined);
             window.location.href = '/';
           }}
         >

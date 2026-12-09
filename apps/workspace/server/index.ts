@@ -206,6 +206,28 @@ app.use(async (req, res, next) => {
   next();
 });
 
+/**
+ * Which door the browser must use. `supabase` means the client signs in at
+ * Supabase and presents a bearer token on every call; `session` means the
+ * SQLite cookie door in auth.ts. The bearer door is offered only when the
+ * kernel itself runs on PostgreSQL, because a bearer resolves to an actor that
+ * the SQLite kernel does not know. *
+ * The Supabase project address and publishable key are public by design, so
+ * they travel with the answer instead of being duplicated into a build-time
+ * variable.
+ */
+app.get('/api/auth/config', (_req, res) => {
+  const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
+  const anonKey = process.env.SUPABASE_ANON_KEY?.trim();
+  const bearerDoor = Boolean(supabaseGate) && getDb().dialect === 'postgres' && Boolean(url && anonKey);
+  res.setHeader('Cache-Control', 'no-store');
+  if (!bearerDoor) {
+    res.json({ identity: 'session' });
+    return;
+  }
+  res.json({ identity: 'supabase', supabaseUrl: url, supabaseAnonKey: anonKey });
+});
+
 // Session and account endpoints (login, logout, session, password).
 app.use('/api/auth', await createAuthRouter(db));
 
@@ -214,7 +236,7 @@ app.use('/api/auth', await createAuthRouter(db));
 // between institutions. Express 5 has no `req.locals`; the bearer middleware
 // writes to `res.locals`, so that is the one place these read from.
 interface IdentityLocals {
-  identity?: { personId?: string; isOperator?: boolean };
+  identity?: WorkspaceIdentity;
   memberships?: { organizationId: string }[];
 }
 
@@ -232,6 +254,31 @@ function requireOperator(res: express.Response): boolean {
   }
   return true;
 }
+
+/**
+ * The bearer session probe. The middleware above has already resolved the
+ * token into `res.locals.identity`, so this only reports it. A valid token
+ * whose person is not provisioned yet answers 403 PERSON_NOT_PROVISIONED,
+ * which is the signal for the client to provision first.
+ */
+app.get(
+  '/api/identity/session',
+  identityRoute(
+    { code: 'IDENTITY_READ_FAILED', message: 'The session could not be read.' },
+    async (_req, res) => {
+      const identity = identityLocals(res).identity;
+      if (!identity) return unauthenticated(res);
+      res.json({
+        ok: true,
+        personId: identity.personId,
+        displayName: identity.displayName,
+        email: identity.email,
+        actorId: identity.actorId,
+        isOperator: Boolean(identity.isOperator),
+      });
+    },
+  ),
+);
 
 app.get(
   '/api/identity/memberships',
@@ -332,8 +379,10 @@ app.post(
       res.json({
         ok: true,
         ...provisioned,
-        actorId: resolved.actorId,
         personId: resolved.personId,
+        displayName: resolved.displayName,
+        email: resolved.email,
+        actorId: resolved.actorId,
         isOperator: resolved.isOperator,
         memberships: resolved.memberships,
       });
