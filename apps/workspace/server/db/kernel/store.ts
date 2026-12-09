@@ -6,11 +6,10 @@
  *
  * Both stores speak the SAME SQL. Ported modules write PostgreSQL placeholders
  * (`$1`, `$2`, ...); the SQLite adapter rewrites them to `?`. That lets one
- * module run against either store, which is what keeps the prototype suite
- * green while the port moves table by table.
+ * module run against either store.
  */
 import type Database from 'better-sqlite3';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool, PoolClient, QueryResult } from 'pg';
 
 export interface KernelStore {
   /** Which SQL dialect is behind the port. Migrations and health checks branch on it. */
@@ -74,29 +73,46 @@ export function createSqliteStore(db: Database.Database): KernelStore {
   return store;
 }
 
-export function createPgStore(pool: Pool): KernelStore {
+type Query = (sql: string, params: readonly unknown[]) => Promise<QueryResult>;
+
+/**
+ * A PostgreSQL store over one query channel: the pool, or the client of an
+ * open transaction. A nested tx joins the channel it is given, so the four
+ * query methods are written once and the transaction is the only difference.
+ */
+function pgStore(query: Query): KernelStore {
   const store: KernelStore = {
     dialect: 'postgres',
     async all<T>(sql: string, params: readonly unknown[] = []) {
-      const result = await pool.query(sql, params as unknown[]);
-      return result.rows as T[];
+      return (await query(sql, params)).rows as T[];
     },
     async one<T>(sql: string, params: readonly unknown[] = []) {
-      const result = await pool.query(sql, params as unknown[]);
-      return result.rows[0] as T | undefined;
+      return (await query(sql, params)).rows[0] as T | undefined;
     },
     async run(sql: string, params: readonly unknown[] = []) {
-      await pool.query(sql, params as unknown[]);
+      await query(sql, params);
     },
     async exec(sql: string) {
-      await pool.query(sql);
+      await query(sql, []);
     },
     async tx<T>(work: (tx: KernelStore) => Promise<T>) {
+      return work(store);
+    },
+    async close() {
+      /* the owner of the channel closes it */
+    },
+  };
+  return store;
+}
+
+export function createPgStore(pool: Pool): KernelStore {
+  return {
+    ...pgStore((sql, params) => pool.query(sql, params as unknown[])),
+    async tx<T>(work: (tx: KernelStore) => Promise<T>) {
       const client: PoolClient = await pool.connect();
-      const scoped = storeOnClient(client);
       try {
         await client.query('BEGIN');
-        const result = await work(scoped);
+        const result = await work(pgStore((sql, params) => client.query(sql, params as unknown[])));
         await client.query('COMMIT');
         return result;
       } catch (error) {
@@ -110,33 +126,4 @@ export function createPgStore(pool: Pool): KernelStore {
       await pool.end();
     },
   };
-  return store;
-}
-
-function storeOnClient(client: PoolClient): KernelStore {
-  const runOn = async (sql: string, params: readonly unknown[]) => client.query(sql, params as unknown[]);
-  const scoped: KernelStore = {
-    dialect: 'postgres',
-    async all<T>(sql: string, params: readonly unknown[] = []) {
-      return (await runOn(sql, params)).rows as T[];
-    },
-    async one<T>(sql: string, params: readonly unknown[] = []) {
-      return (await runOn(sql, params)).rows[0] as T | undefined;
-    },
-    async run(sql: string, params: readonly unknown[] = []) {
-      await runOn(sql, params);
-    },
-    async exec(sql: string) {
-      await client.query(sql);
-    },
-    async tx<T>(work: (tx: KernelStore) => Promise<T>) {
-      // A nested tx joins the outer one: the kernel commands are a single
-      // transaction each, and nesting must not silently commit the outer.
-      return work(scoped);
-    },
-    async close() {
-      throw new Error('A scoped transaction store cannot be closed.');
-    },
-  };
-  return scoped;
 }

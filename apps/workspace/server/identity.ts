@@ -17,8 +17,10 @@
  */
 import crypto from 'node:crypto';
 import { Pool } from 'pg';
+import { kernelPool } from './db/kernel/connect.js';
 
 export type IdentityErrorCode =
+  | 'UNAUTHENTICATED'
   | 'INVALID_TOKEN'
   | 'TOKEN_EXPIRED'
   | 'UNSUPPORTED_ALG'
@@ -27,6 +29,8 @@ export type IdentityErrorCode =
   | 'MEMBERSHIP_REQUIRED'
   | 'ACTOR_NOT_PROVISIONED'
   | 'INSTITUTION_NOT_FOUND'
+  | 'INVITATION_REJECTED'
+  | 'MEMBERSHIP_REJECTED'
   | 'PROVISION_FAILED';
 
 export class IdentityError extends Error {
@@ -347,6 +351,12 @@ export interface SupabaseIdentityGate {
   resolve(token: string): Promise<ResolvedIdentity>;
   /** Prove the token without requiring a person. Provisioning needs this. */
   verify(token: string): Promise<SupabaseClaims>;
+  /**
+   * The connection this gate resolved the token with. Provisioning and
+   * membership write the same database, so they share this pool rather than
+   * opening a second one to the same host.
+   */
+  readonly pool: Pool;
 }
 
 /**
@@ -364,7 +374,7 @@ export function createSupabaseIdentityGate(
     throw new Error('DATABASE_URL is required when Supabase identity is configured.');
   }
   const jwksUrl = `${url ?? ''}/auth/v1/.well-known/jwks.json`;
-  const pool = new Pool({ connectionString: databaseUrl, max: 5, idleTimeoutMillis: 30_000 });
+  const pool = kernelPool(databaseUrl);
 
   const verify = async (token: string): Promise<SupabaseClaims> =>
     verifySupabaseJwt(token, {
@@ -373,6 +383,7 @@ export function createSupabaseIdentityGate(
     });
 
   return {
+    pool,
     async resolve(token: string) {
       return await resolveSupabaseIdentity(pool, await verify(token));
     },

@@ -79,7 +79,7 @@ describeIf('membership administration', () => {
     // Another account cannot accept it.
     await expect(
       acceptInvitation(pool, { sub: randomUUID(), email: 'stranger@example.test', exp: 0 }, invitation.token, 'Stranger')
-    ).rejects.toMatchObject({ code: 'PROVISION_FAILED' });
+    ).rejects.toMatchObject({ code: 'INVITATION_REJECTED', statusCode: 403 });
 
     const invitee = await provisionPerson(
       pool,
@@ -105,7 +105,7 @@ describeIf('membership administration', () => {
     // The same token cannot be used twice.
     await expect(
       acceptInvitation(pool, { sub: inviteeSubject, email: inviteeEmail, exp: 0 }, invitation.token, 'Wanjiku Njoroge')
-    ).rejects.toMatchObject({ code: 'PROVISION_FAILED' });
+    ).rejects.toMatchObject({ code: 'INVITATION_REJECTED', statusCode: 409 });
 
     const membership = rows.find((row) => row.actorId === invitee.actorId);
     expect(membership).toBeDefined();

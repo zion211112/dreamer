@@ -3,15 +3,16 @@
  *
  * A token proves an account. It does not prove a person, an institution or a
  * membership, and the kernel refuses to act for an account that has none. This
- * module creates the four rows that make an account usable, in one transaction:
+ * module creates the rows that make an account usable, in one transaction:
  *
  *   apt_persons              the person, bound to auth.users by auth_user_id
  *   organizations            the institution on the identity side
  *   organization_memberships the person holds inside that institution
  *   actors + actor_memberships the kernel identity the person acts through
  *
- * It is idempotent: every row is looked up before it is written, so a second
- * call returns the same identity instead of a second person or a second actor.
+ * It is idempotent: each row is inserted "or do nothing" and then read back, so
+ * a second call returns the same identity instead of a second person. The actor
+ * id is derived from the subject, because `actors` has no other natural key.
  *
  * The institution must already exist in the kernel. Creating one is a governed
  * act with its own permissions, not a side effect of signing in.
@@ -31,17 +32,13 @@ const MEMBER_PERMISSIONS = [
   'log_field_activity',
   'submit_completion_claim',
   'publish_knowledge',
-] as const;
+];
 
 export interface ProvisionOptions {
   /** Defaults to the seeded institution. */
   institutionId?: string;
   /** Identity-side role. Defaults to `member`. */
   role?: string;
-  /** Kernel actor role, shown on records. Defaults to `Builder`. */
-  kernelRole?: string;
-  /** Kernel permissions. Defaults to MEMBER_PERMISSIONS. */
-  permissions?: readonly string[];
 }
 
 export interface ProvisionResult {
@@ -53,9 +50,9 @@ export interface ProvisionResult {
   created: { person: boolean; organization: boolean; membership: boolean; actor: boolean };
 }
 
-function stableId(prefix: string, seed: string, length = 16): string {
+function stableId(prefix: string, seed: string): string {
   const hash = crypto.createHash('sha256').update(seed).digest('hex').toUpperCase();
-  return `${prefix}-${hash.slice(0, length)}`;
+  return `${prefix}-${hash.slice(0, 16)}`;
 }
 
 function monogramOf(name: string): string {
@@ -76,8 +73,6 @@ export async function provisionPerson(
 ): Promise<ProvisionResult> {
   const institutionId = options.institutionId ?? SEED_INSTITUTION_ID;
   const role = options.role ?? 'member';
-  const kernelRole = options.kernelRole ?? 'Builder';
-  const permissions = options.permissions ?? MEMBER_PERMISSIONS;
   const name = displayName.trim();
 
   if (name.length < 2) {
@@ -87,9 +82,7 @@ export async function provisionPerson(
     throw new IdentityError('INVALID_TOKEN', 401, 'The token names no subject to provision.');
   }
 
-  const personId = stableId('PER', claims.sub);
   const actorId = stableId('ACT', claims.sub);
-  const membershipId = stableId('MEM', `${claims.sub}:${institutionId}`);
   const created: ProvisionResult['created'] = {
     person: false,
     organization: false,
@@ -102,10 +95,9 @@ export async function provisionPerson(
     await client.query('begin');
 
     // 1. The institution must already be in the kernel.
-    const institution = await client.query<{ id: string; name: string }>(
-      'select id, name from institutions where id = $1',
-      [institutionId],
-    );
+    const institution = await client.query<{ name: string }>('select name from institutions where id = $1', [
+      institutionId,
+    ]);
     if (institution.rowCount === 0) {
       throw new IdentityError(
         'INSTITUTION_NOT_FOUND',
@@ -113,113 +105,96 @@ export async function provisionPerson(
         `The institution ${institutionId} is not in the kernel. Seed it first; provisioning does not create institutions.`,
       );
     }
-    const institutionName = institution.rows[0].name;
+
+    /**
+     * Insert when the row is missing, then read it back. `on conflict do
+     * nothing` carries the "or it is already there" case, so no id is ever
+     * reused against a row this call cannot see, and two calls for one account
+     * cannot make two people.
+     */
+    const ensure = async (
+      insert: string,
+      params: readonly unknown[],
+      read: string,
+      readParams: readonly unknown[],
+    ): Promise<{ id: string; role?: string; inserted: boolean }> => {
+      const inserted = (await client.query(insert, params as unknown[])).rowCount === 1;
+      const found = await client.query<{ id: string; role: string }>(read, readParams as unknown[]);
+      if (found.rowCount === 0) {
+        throw new IdentityError('PROVISION_FAILED', 409, 'Provisioning could not create a row.');
+      }
+      return { ...found.rows[0], inserted };
+    };
 
     // 2. The person, bound to the verified subject.
-    let person = await client.query<{ id: string }>('select id from apt_persons where auth_user_id = $1', [
-      claims.sub,
-    ]);
-    if (person.rowCount === 0) {
-      await client.query(
-        `insert into apt_persons (id, auth_user_id, display_name, updated_at)
-         values ($1, $2, $3, now())
-         on conflict (auth_user_id) do nothing`,
-        [personId, claims.sub, name],
-      );
-      person = await client.query<{ id: string }>('select id from apt_persons where auth_user_id = $1', [
-        claims.sub,
-      ]);
-      if (person.rowCount === 0) {
-        throw new IdentityError('PROVISION_FAILED', 409, 'The person could not be created.');
-      }
-      created.person = true;
-    }
-    const resolvedPersonId = person.rows[0].id;
+    const person = await ensure(
+      `insert into apt_persons (id, auth_user_id, display_name, updated_at)
+       values ($1, $2, $3, now()) on conflict (auth_user_id) do nothing`,
+      [crypto.randomUUID(), claims.sub, name],
+      'select id from apt_persons where auth_user_id = $1',
+      [claims.sub],
+    );
+    created.person = person.inserted;
 
     // 3. The organization on the identity side, keyed to the kernel institution.
-    let organization = await client.query<{ id: string }>('select id from organizations where id = $1', [
-      institutionId,
-    ]);
-    if (organization.rowCount === 0) {
-      await client.query(
-        `insert into organizations (id, name, standing, created_by_person_id, updated_at)
-         values ($1, $2, 'provisional', $3, now())`,
-        [institutionId, institutionName, resolvedPersonId],
-      );
-      organization = await client.query<{ id: string }>('select id from organizations where id = $1', [
-        institutionId,
-      ]);
-      created.organization = true;
-    }
+    const organization = await ensure(
+      `insert into organizations (id, name, standing, created_by_person_id, updated_at)
+       values ($1, $2, 'provisional', $3, now()) on conflict (id) do nothing`,
+      [institutionId, institution.rows[0].name, person.id],
+      'select id from organizations where id = $1',
+      [institutionId],
+    );
+    created.organization = organization.inserted;
 
     // 4. The membership. One active membership per person per institution.
-    let membership = await client.query<{ id: string; role: string }>(
+    const membership = await ensure(
+      `insert into organization_memberships (id, organization_id, person_id, role, granted_by_person_id)
+       values ($1, $2, $3, $4, $3) on conflict do nothing`,
+      [crypto.randomUUID(), institutionId, person.id, role],
       `select id, role from organization_memberships
         where organization_id = $1 and person_id = $2 and revoked_at is null`,
-      [institutionId, resolvedPersonId],
+      [institutionId, person.id],
     );
-    if (membership.rowCount === 0) {
-      await client.query(
-        `insert into organization_memberships (id, organization_id, person_id, role, granted_by_person_id)
-         values ($1, $2, $3, $4, $5)`,
-        [membershipId, institutionId, resolvedPersonId, role, resolvedPersonId],
-      );
-      membership = await client.query<{ id: string; role: string }>(
-        `select id, role from organization_memberships
-          where organization_id = $1 and person_id = $2 and revoked_at is null`,
-        [institutionId, resolvedPersonId],
-      );
-      created.membership = true;
-    }
+    created.membership = membership.inserted;
 
     // 5. The kernel actor the person acts through.
-    let actor = await client.query<{ id: string }>('select id from actors where id = $1', [actorId]);
-    if (actor.rowCount === 0) {
-      await client.query(
-        `insert into actors (id, name, role, institution_id, actor_type, monogram,
-           capabilities_json, certifications_json, permissions_json, summary)
-         values ($1, $2, $3, $4, 'human', $5, $6, $7, $8, $9)
-         on conflict (id) do nothing`,
-        [
-          actorId,
-          name,
-          kernelRole,
-          institutionId,
-          monogramOf(name),
-          JSON.stringify([]),
-          JSON.stringify([]),
-          JSON.stringify([...permissions]),
-          `Provisioned from a verified Supabase account (${claims.email ?? 'no email'}).`,
-        ],
-      );
-      actor = await client.query<{ id: string }>('select id from actors where id = $1', [actorId]);
-      if (actor.rowCount === 0) {
-        throw new IdentityError('PROVISION_FAILED', 409, 'The actor could not be created.');
-      }
-      created.actor = true;
-    }
+    const actor = await ensure(
+      `insert into actors (id, name, role, institution_id, actor_type, monogram,
+            capabilities_json, certifications_json, permissions_json, summary)
+       values ($1, $2, $3, $4, 'human', $5, $6, $7, $8, $9) on conflict (id) do nothing`,
+      [
+        actorId,
+        name,
+        'Builder',
+        institutionId,
+        monogramOf(name),
+        '[]',
+        '[]',
+        JSON.stringify(MEMBER_PERMISSIONS),
+        `Provisioned from a verified Supabase account (${claims.email ?? 'no email'}).`,
+      ],
+      'select id from actors where id = $1',
+      [actorId],
+    );
+    created.actor = actor.inserted;
 
     // 6. Link the actor to the membership, so resolution can find it.
-    const link = await client.query<{ id: string }>(
+    await ensure(
+      `insert into actor_memberships (id, organization_id, membership_id, actor_id)
+       values ($1, $2, $3, $4) on conflict do nothing`,
+      [crypto.randomUUID(), institutionId, membership.id, actorId],
       `select id from actor_memberships
         where membership_id = $1 and revoked_at is null`,
-      [membership.rows[0].id],
+      [membership.id],
     );
-    if (link.rowCount === 0) {
-      await client.query(
-        `insert into actor_memberships (id, organization_id, membership_id, actor_id)
-         values ($1, $2, $3, $4)`,
-        [stableId('AM', `${claims.sub}:${institutionId}`), institutionId, membership.rows[0].id, actor.rows[0].id],
-      );
-    }
 
     await client.query('commit');
 
     return {
-      personId: resolvedPersonId,
-      actorId: actor.rows[0].id,
+      personId: person.id,
+      actorId,
       organizationId: institutionId,
-      role: membership.rows[0].role,
+      role: membership.role ?? role,
       created,
     };
   } catch (error) {

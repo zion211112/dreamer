@@ -2,8 +2,8 @@
  * Membership administration.
  *
  * Provisioning lets a verified account become a person. It cannot let an
- * operator decide WHO may act, or take it back. These three actions close that:
- * an invitation names an email and a role, acceptance binds the account that
+ * operator decide WHO may act, or take it back. These actions close that: an
+ * invitation names an email and a role, acceptance binds the account that
  * presents it, and revocation ends the membership at once.
  *
  * Every row here is server-controlled. No request may name a person id, an
@@ -16,14 +16,10 @@ import { IdentityError, type SupabaseClaims } from './identity.js';
 import { provisionPerson, type ProvisionResult } from './provision.js';
 
 const INVITATION_TTL_DAYS = 7;
-const ROLES = new Set(['owner', 'member', 'viewer']);
+const ROLES = ['owner', 'member', 'viewer'] as const;
 
-function stableId(prefix: string, seed: string, length = 16): string {
-  const hash = crypto.createHash('sha256').update(seed).digest('hex').toUpperCase();
-  return `${prefix}-${hash.slice(0, length)}`;
-}
-
-export function hashInvitationToken(token: string): string {
+/** Only the hash is stored, so a leaked database does not leak live invitations. */
+function hashInvitationToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
@@ -36,8 +32,7 @@ export interface InvitationResult {
 }
 
 /**
- * Create an invitation. The token is returned once and never stored: the table
- * keeps only its hash, so a leaked database does not leak live invitations.
+ * Create an invitation. The token is returned once and never stored.
  */
 export async function createInvitation(
   pool: Pool,
@@ -45,21 +40,27 @@ export async function createInvitation(
 ): Promise<InvitationResult> {
   const email = input.email.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    throw new IdentityError('PROVISION_FAILED', 400, 'The invitation needs a valid email address.');
+    throw new IdentityError('INVITATION_REJECTED', 400, 'The invitation needs a valid email address.');
   }
-  const role = ROLES.has(input.role) ? input.role : 'member';
+  if (!ROLES.includes(input.role as (typeof ROLES)[number])) {
+    throw new IdentityError(
+      'INVITATION_REJECTED',
+      400,
+      `The invitation role must be one of ${ROLES.join(', ')}.`,
+    );
+  }
 
   const token = crypto.randomBytes(24).toString('base64url');
-  const id = stableId('INV', `${email}:${input.organizationId}:${Date.now()}`);
+  const id = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000);
 
   await pool.query(
     `insert into invitations (id, organization_id, email, role, token_hash, expires_at, created_by_person_id)
      values ($1, $2, $3, $4, $5, $6, $7)`,
-    [id, input.organizationId, email, role, hashInvitationToken(token), expiresAt, input.createdByPersonId],
+    [id, input.organizationId, email, input.role, hashInvitationToken(token), expiresAt, input.createdByPersonId],
   );
 
-  return { id, email, role, token, expiresAt: expiresAt.toISOString() };
+  return { id, email, role: input.role, token, expiresAt: expiresAt.toISOString() };
 }
 
 export interface MembershipRow {
@@ -111,7 +112,7 @@ export async function acceptInvitation(
 ): Promise<ProvisionResult> {
   const email = (claims.email ?? '').trim().toLowerCase();
   if (!email) {
-    throw new IdentityError('PROVISION_FAILED', 400, 'The token carries no email address.');
+    throw new IdentityError('INVITATION_REJECTED', 400, 'The token carries no email address.');
   }
 
   const found = await pool.query<{
@@ -128,17 +129,17 @@ export async function acceptInvitation(
     [hashInvitationToken(token)],
   );
   if (found.rowCount === 0) {
-    throw new IdentityError('PROVISION_FAILED', 404, 'That invitation does not exist.');
+    throw new IdentityError('INVITATION_REJECTED', 404, 'That invitation does not exist.');
   }
   const invitation = found.rows[0];
   if (invitation.accepted_at || invitation.revoked_at) {
-    throw new IdentityError('PROVISION_FAILED', 409, 'That invitation is already closed.');
+    throw new IdentityError('INVITATION_REJECTED', 409, 'That invitation is already closed.');
   }
   if (new Date(invitation.expires_at).getTime() < Date.now()) {
-    throw new IdentityError('PROVISION_FAILED', 410, 'That invitation has expired.');
+    throw new IdentityError('INVITATION_REJECTED', 410, 'That invitation has expired.');
   }
   if (invitation.email !== email) {
-    throw new IdentityError('PROVISION_FAILED', 403, 'That invitation belongs to another account.');
+    throw new IdentityError('INVITATION_REJECTED', 403, 'That invitation belongs to another account.');
   }
 
   const provisioned = await provisionPerson(pool, claims, displayName, {
@@ -162,9 +163,10 @@ export async function revokeMembership(pool: Pool, membershipId: string): Promis
     [membershipId],
   );
   if (result.rowCount === 0) {
-    throw new IdentityError('PROVISION_FAILED', 404, 'That membership is not active.');
+    throw new IdentityError('MEMBERSHIP_REJECTED', 404, 'That membership is not active.');
   }
-  await pool.query('update actor_memberships set revoked_at = now() where membership_id = $1 and revoked_at is null', [
-    membershipId,
-  ]);
+  await pool.query(
+    'update actor_memberships set revoked_at = now() where membership_id = $1 and revoked_at is null',
+    [membershipId],
+  );
 }

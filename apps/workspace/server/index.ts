@@ -15,7 +15,12 @@ import {
   tokensMatch,
   type WorkspaceIdentity,
 } from './auth.js';
-import { IdentityError, bearerToken, createSupabaseIdentityGate } from './identity.js';
+import {
+  IdentityError,
+  bearerToken,
+  createSupabaseIdentityGate,
+  type SupabaseIdentityGate,
+} from './identity.js';
 import { provisionPerson } from './provision.js';
 import {
   acceptInvitation,
@@ -23,7 +28,6 @@ import {
   listMemberships,
   revokeMembership,
 } from './memberships.js';
-import { kernelPool, kernelUrlFromEnv } from './db/kernel/connect.js';
 import { getToday } from './today.js';
 import { getWorkspaceMetrics } from './metrics.js';
 import { initSbtSchema, mintSbt, getSbTsForActor, getSbTsForPerson, revokeSbt } from './sbt.js';
@@ -97,12 +101,46 @@ app.set('trust proxy', process.env.VERCEL ? 1 : false);
 // failure answers 401/403 rather than falling back to a cookie, because a
 // silent fallback would hide a broken integration behind a working one.
 const supabaseGate = createSupabaseIdentityGate(process.env);
-// Provisioning writes to the same database as the kernel, so it borrows the
-// kernel's pool. On SQLite there is no Supabase identity and this is unused.
-const provisionPool = supabaseGate ? kernelPool(kernelUrlFromEnv()) : null!;
 
-// Routes that carry a bearer token but no resolved identity yet. Provisioning
-// is the one case: the account is proven, the person does not exist, so the
+/**
+ * The gate, or a 401. Every identity route starts here, so the pool the
+ * identity tables are written on is the one the gate verifies tokens with.
+ */
+function requireGate(): SupabaseIdentityGate {
+  if (!supabaseGate) {
+    throw new IdentityError('UNAUTHENTICATED', 401, 'This deployment accepts no bearer tokens.');
+  }
+  return supabaseGate;
+}
+
+function unauthenticated(res: express.Response): void {
+  res.status(401).json({ error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
+}
+
+/**
+ * Run one identity route. An IdentityError answers as itself. Anything else is
+ * a 500 with a fixed message, because a raw database error names a table.
+ */
+function identityRoute(
+  failure: { code: string; message: string },
+  handler: (req: express.Request, res: express.Response) => Promise<void>,
+) {
+  return async (req: express.Request, res: express.Response) => {
+    try {
+      await handler(req, res);
+    } catch (err) {
+      if (err instanceof IdentityError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        return;
+      }
+      console.error(`[apt-labs] ${failure.code}`, err);
+      res.status(500).json({ error: failure.message, code: failure.code });
+    }
+  };
+}
+
+// Routes that carry a bearer token but no resolved identity yet. Both are the
+// case where the account is proven and the person does not exist, so the
 // resolver would refuse before the route could act.
 const BEARER_ONLY = new Set(['/api/identity/provision', '/api/identity/invitations/accept']);
 
@@ -173,145 +211,135 @@ app.use('/api/auth', await createAuthRouter(db));
 
 // Membership administration. The caller's own institution comes from the
 // resolved identity, never from the request: a body cannot move a person
-// between institutions.
-function callerOrganization(res: express.Response): string | null {
-  const memberships = (res as any).locals?.memberships as { organizationId: string }[] | undefined;
-  return memberships?.[0]?.organizationId ?? null;
+// between institutions. Express 5 has no `req.locals`; the bearer middleware
+// writes to `res.locals`, so that is the one place these read from.
+interface IdentityLocals {
+  identity?: { personId?: string; isOperator?: boolean };
+  memberships?: { organizationId: string }[];
 }
 
-function requireOperator(req: express.Request, res: express.Response): boolean {
-  const identity = (req as any).locals?.identity as { isOperator?: boolean } | undefined;
-  if (!identity?.isOperator) {
+const identityLocals = (res: express.Response): IdentityLocals => res.locals as IdentityLocals;
+
+/** The caller's own institution, or null when the account holds none. */
+const callerOrganization = (res: express.Response): string | null =>
+  identityLocals(res).memberships?.[0]?.organizationId ?? null;
+
+/** True, or false after answering 403. */
+function requireOperator(res: express.Response): boolean {
+  if (!identityLocals(res).identity?.isOperator) {
     res.status(403).json({ error: 'Only an operator may manage membership.', code: 'OPERATOR_REQUIRED' });
     return false;
   }
   return true;
 }
 
-app.get('/api/identity/memberships', async (req, res) => {
-  if (!requireOperator(req, res)) return;
-  const organizationId = callerOrganization(res);
-  if (!organizationId) {
-    res.status(403).json({ error: 'This account holds no membership.', code: 'MEMBERSHIP_REQUIRED' });
-    return;
-  }
-  try {
-    res.json({ ok: true, organizationId, memberships: await listMemberships(provisionPool, organizationId) });
-  } catch (err) {
-    console.error('[apt-labs] membership list failed', err);
-    res.status(500).json({ error: 'Memberships could not be read.', code: 'MEMBERSHIP_READ_FAILED' });
-  }
-});
+app.get(
+  '/api/identity/memberships',
+  identityRoute(
+    { code: 'MEMBERSHIP_READ_FAILED', message: 'Memberships could not be read.' },
+    async (_req, res) => {
+      if (!requireOperator(res)) return;
+      const organizationId = callerOrganization(res);
+      if (!organizationId) {
+        res.status(403).json({ error: 'This account holds no membership.', code: 'MEMBERSHIP_REQUIRED' });
+        return;
+      }
+      res.json({
+        ok: true,
+        organizationId,
+        memberships: await listMemberships(requireGate().pool, organizationId),
+      });
+    },
+  ),
+);
 
-app.post('/api/identity/invitations', async (req, res) => {
-  if (!requireOperator(req, res)) return;
-  const organizationId = callerOrganization(res);
-  const identity = (req as any).locals?.identity as { personId?: string } | undefined;
-  if (!organizationId || !identity?.personId) {
-    res.status(403).json({ error: 'This account holds no membership.', code: 'MEMBERSHIP_REQUIRED' });
-    return;
-  }
-  try {
-    const { email, role } = (req.body ?? {}) as { email?: string; role?: string };
-    const invitation = await createInvitation(provisionPool, {
-      organizationId,
-      email: String(email ?? ''),
-      role: String(role ?? 'member'),
-      createdByPersonId: identity.personId,
-    });
-    res.json({ ok: true, invitation });
-  } catch (err) {
-    if (err instanceof IdentityError) {
-      res.status(err.statusCode).json({ error: err.message, code: err.code });
-      return;
-    }
-    console.error('[apt-labs] invitation failed', err);
-    res.status(500).json({ error: 'The invitation could not be created.', code: 'INVITE_FAILED' });
-  }
-});
+app.post(
+  '/api/identity/invitations',
+  identityRoute(
+    { code: 'INVITE_FAILED', message: 'The invitation could not be created.' },
+    async (req, res) => {
+      if (!requireOperator(res)) return;
+      const organizationId = callerOrganization(res);
+      const personId = identityLocals(res).identity?.personId;
+      if (!organizationId || !personId) {
+        res.status(403).json({ error: 'This account holds no membership.', code: 'MEMBERSHIP_REQUIRED' });
+        return;
+      }
+      const { email, role } = (req.body ?? {}) as { email?: string; role?: string };
+      const invitation = await createInvitation(requireGate().pool, {
+        organizationId,
+        email: String(email ?? ''),
+        role: String(role ?? 'member'),
+        createdByPersonId: personId,
+      });
+      res.json({ ok: true, invitation });
+    },
+  ),
+);
 
-app.post('/api/identity/invitations/accept', async (req, res) => {
-  if (!supabaseGate) {
-    res.status(401).json({ error: 'This deployment accepts no bearer tokens.', code: 'UNAUTHENTICATED' });
-    return;
-  }
-  const token = bearerToken(req.headers.authorization);
-  if (!token) {
-    res.status(401).json({ error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
-    return;
-  }
-  try {
-    const claims = await supabaseGate.verify(token);
-    const body = (req.body ?? {}) as { invitationToken?: string; displayName?: string };
-    const provisioned = await acceptInvitation(
-      provisionPool,
-      claims,
-      String(body.invitationToken ?? ''),
-      String(body.displayName ?? '')
-    );
-    const resolved = await supabaseGate.resolve(token);
-    res.json({ ok: true, ...provisioned, actorId: resolved.actorId, personId: resolved.personId });
-  } catch (err) {
-    if (err instanceof IdentityError) {
-      res.status(err.statusCode).json({ error: err.message, code: err.code });
-      return;
-    }
-    console.error('[apt-labs] invitation acceptance failed', err);
-    res.status(500).json({ error: 'The invitation could not be accepted.', code: 'INVITE_ACCEPT_FAILED' });
-  }
-});
+app.post(
+  '/api/identity/invitations/accept',
+  identityRoute(
+    { code: 'INVITE_ACCEPT_FAILED', message: 'The invitation could not be accepted.' },
+    async (req, res) => {
+      const gate = requireGate();
+      const token = bearerToken(req.headers.authorization);
+      if (!token) return unauthenticated(res);
+      const claims = await gate.verify(token);
+      const body = (req.body ?? {}) as { invitationToken?: string; displayName?: string };
+      const provisioned = await acceptInvitation(
+        gate.pool,
+        claims,
+        String(body.invitationToken ?? ''),
+        String(body.displayName ?? ''),
+      );
+      // Resolve again now that the rows exist, so the caller gets the identity
+      // the server will use for every later request.
+      const resolved = await gate.resolve(token);
+      res.json({ ok: true, ...provisioned, actorId: resolved.actorId, personId: resolved.personId });
+    },
+  ),
+);
 
-app.delete('/api/identity/memberships/:id', async (req, res) => {
-  if (!requireOperator(req, res)) return;
-  try {
-    await revokeMembership(provisionPool, String(req.params.id));
-    res.json({ ok: true });
-  } catch (err) {
-    if (err instanceof IdentityError) {
-      res.status(err.statusCode).json({ error: err.message, code: err.code });
-      return;
-    }
-    console.error('[apt-labs] revocation failed', err);
-    res.status(500).json({ error: 'The membership could not be revoked.', code: 'REVOKE_FAILED' });
-  }
-});
+app.delete(
+  '/api/identity/memberships/:id',
+  identityRoute(
+    { code: 'REVOKE_FAILED', message: 'The membership could not be revoked.' },
+    async (req, res) => {
+      if (!requireOperator(res)) return;
+      await revokeMembership(requireGate().pool, String(req.params.id));
+      res.json({ ok: true });
+    },
+  ),
+);
 
 // Provisioning: a verified Supabase account becomes a person, a membership and
 // a kernel actor. Idempotent, and it never creates an institution.
-app.post('/api/identity/provision', async (req, res) => {
-  if (!supabaseGate) {
-    res.status(401).json({ error: 'This deployment accepts no bearer tokens.', code: 'UNAUTHENTICATED' });
-    return;
-  }
-  const token = bearerToken(req.headers.authorization);
-  if (!token) {
-    res.status(401).json({ error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
-    return;
-  }
-  try {
-    const claims = await supabaseGate.verify(token);
-    const displayName = String((req.body as { displayName?: string } | undefined)?.displayName ?? '');
-    const provisioned = await provisionPerson(provisionPool, claims, displayName);
-    // Resolve again now that the rows exist, so the caller gets the identity the
-    // server will actually use for every later request.
-    const resolved = await supabaseGate.resolve(token);
-    res.json({
-      ok: true,
-      ...provisioned,
-      actorId: resolved.actorId,
-      personId: resolved.personId,
-      isOperator: resolved.isOperator,
-      memberships: resolved.memberships,
-    });
-  } catch (err) {
-    if (err instanceof IdentityError) {
-      res.status(err.statusCode).json({ error: err.message, code: err.code });
-      return;
-    }
-    console.error('[apt-labs] provisioning failed', err);
-    res.status(500).json({ error: 'The account could not be provisioned.', code: 'PROVISION_FAILED' });
-  }
-});
+app.post(
+  '/api/identity/provision',
+  identityRoute(
+    { code: 'PROVISION_FAILED', message: 'The account could not be provisioned.' },
+    async (req, res) => {
+      const gate = requireGate();
+      const token = bearerToken(req.headers.authorization);
+      if (!token) return unauthenticated(res);
+      const claims = await gate.verify(token);
+      const displayName = String((req.body as { displayName?: string } | undefined)?.displayName ?? '');
+      const provisioned = await provisionPerson(gate.pool, claims, displayName);
+      // Resolve again now that the rows exist, so the caller gets the identity
+      // the server will use for every later request.
+      const resolved = await gate.resolve(token);
+      res.json({
+        ok: true,
+        ...provisioned,
+        actorId: resolved.actorId,
+        personId: resolved.personId,
+        isOperator: resolved.isOperator,
+        memberships: resolved.memberships,
+      });
+    },
+  ),
+);
 
 async function resolveIdentity(req: express.Request): Promise<WorkspaceIdentity | null> {
   const attached = req.res?.locals.identity as WorkspaceIdentity | undefined;
