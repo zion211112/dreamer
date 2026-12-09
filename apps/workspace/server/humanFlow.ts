@@ -17,7 +17,21 @@ import type {
   WorkOpportunity,
 } from '../shared/types.js';
 
-export async function initHumanFlowSchema(db: KernelStore): Promise<void> {
+/**
+ * The human-flow schema, built once.
+ *
+ * Boot calls it directly and the seed calls it again. Two runs at once race on
+ * `ensureColumn`: both read the catalog, both see the column missing, and the
+ * second ALTER fails. One promise, shared by every caller, removes the race.
+ */
+let humanFlowSchema: Promise<void> | null = null;
+
+export function initHumanFlowSchema(db: KernelStore): Promise<void> {
+  humanFlowSchema ??= createHumanFlowSchema(db);
+  return humanFlowSchema;
+}
+
+async function createHumanFlowSchema(db: KernelStore): Promise<void> {
   db.exec(`
     CREATE TABLE IF NOT EXISTS user_wallets (
       actor_id TEXT PRIMARY KEY,

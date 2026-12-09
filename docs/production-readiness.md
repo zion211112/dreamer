@@ -1,6 +1,6 @@
 # Production readiness — what is verified and what is not
 
-Last updated: 2026-12-08. This file exists because the mission's ninth gate asks for
+Last updated: 2026-12-09. This file exists because the mission's ninth gate asks for
 honest documented limitations, and because a passing test suite is routinely read as
 more than it is.
 
@@ -17,6 +17,19 @@ not production-grade), **TARGET** (planned, not built), **UNKNOWN** (no evidence
 | Row-level security is on | All 46 public tables have RLS enabled. The API role `postgres` has `bypassrls`, which is why the kernel can write; the tenant boundary still holds for `authenticated`. |
 | Kernel write path | A rolled-back probe inserted an institution through the pooler. A provenance row then failed on its actor foreign key — the expected result, since no actor exists yet. |
 | Connection route | The direct host `db.<ref>.supabase.co` does not resolve here. The session pooler `aws-1-eu-west-1.pooler.supabase.com:5432` works, with user `postgres.<ref>`. |
+
+## Verified: the kernel runs on Supabase (2026-12-09)
+
+| Area | Evidence |
+|---|---|
+| Data port | `apps/workspace/server/db/kernel/store.ts` is one async port (`all`, `one`, `run`, `exec`, `tx`). The SQLite adapter rewrites `$n` to `?`, so one module serves both stores. |
+| Kernel moved | 269 SQL statements were converted from `db.prepare(...)` to the port. `APT_KERNEL_STORE=postgres` selects the hosted store; SQLite stays the default for the browser suite. |
+| Contract suite on both stores | `npm run test:server` passes on SQLite, and `APT_KERNEL_STORE=postgres APT_KERNEL_RESET=1 npm run test:server` passes on Supabase. Two runs in a row, exit 0. |
+| Unit suite after the move | `npm test` — 49 passed across 6 files. `npm run build:api` exit 0. |
+| Dialect fixes | `COUNT(*)` is a number on both stores (the pg int8 parser is set once). `INSERT OR IGNORE` became `ON CONFLICT DO NOTHING`. Metrics read the clock in the kernel, not in SQL. |
+| Nested transactions | A command that seeds on first use joins the outer transaction instead of failing with "cannot start a transaction within a transaction". |
+| Provisioning | `npm run test:provision` — 2 passed against Supabase. A verified subject becomes a person, an organization, a membership, a kernel actor and a link between them, in one transaction. A second call returns the same identity. |
+| Provisioning route | `POST /api/identity/provision` carries a bearer token, verifies it, provisions, then resolves the identity the server will use. |
 
 ## Verified in this change set
 
@@ -42,16 +55,16 @@ immediately; and an invitation is readable only by the person whose email claim 
 
 ## Not done — do not read the above as production readiness
 
-- **The kernel still reads SQLite, although its PostgreSQL schema now exists and is applied.**
-  The port is in progress. Nothing reads the hosted kernel tables yet.
-- **The bearer path resolves identity in PostgreSQL, but the kernel still reads SQLite.**
-  A verified token now yields the right person and actor, yet the domain records live in
-  the prototype SQLite store. A bearer write therefore answers 404 `ACTOR_NOT_FOUND` —
-  the actor is real in Postgres and unknown to the kernel. Moving the kernel onto
-  PostgreSQL is the next structural task, not a configuration change.
-- **Nothing provisions a person from a sign-up.** An account that has no `apt_persons`
-  row gets `PERSON_NOT_PROVISIONED`, by design; the operator flow that creates the
-  person, institution, membership and actor does not exist yet.
+- **The kernel is not yet switched on in production.** `APT_KERNEL_STORE=postgres` is
+  proven by the contract suite, but the deployed API still starts on SQLite until the
+  variable is set in the hosting environment and the hosted database is seeded.
+- **Provisioning is a route, not a flow.** `POST /api/identity/provision` creates the
+  rows for a verified subject, but nothing calls it: the client has no sign-up screen,
+  and an invitation round trip does not exist. A person who signs in at Supabase and
+  never calls that route still gets `PERSON_NOT_PROVISIONED`.
+- **Provisioning grants one fixed permission set.** Every provisioned person gets the
+  same six member permissions and the `member` role. Role assignment, revocation and
+  operator promotion are still operator actions done in SQL.
 - **The browser still signs in through the SQLite door.** The gate accepts a Supabase
   token, but the client has no Supabase sign-in screen, so the cookie path is what a
   user actually uses today.

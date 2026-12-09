@@ -16,6 +16,8 @@ import {
   type WorkspaceIdentity,
 } from './auth.js';
 import { IdentityError, bearerToken, createSupabaseIdentityGate } from './identity.js';
+import { provisionPerson } from './provision.js';
+import { kernelPool, kernelUrlFromEnv } from './db/kernel/connect.js';
 import { getToday } from './today.js';
 import { getWorkspaceMetrics } from './metrics.js';
 import { initSbtSchema, mintSbt, getSbTsForActor, getSbTsForPerson, revokeSbt } from './sbt.js';
@@ -89,10 +91,19 @@ app.set('trust proxy', process.env.VERCEL ? 1 : false);
 // failure answers 401/403 rather than falling back to a cookie, because a
 // silent fallback would hide a broken integration behind a working one.
 const supabaseGate = createSupabaseIdentityGate(process.env);
+// Provisioning writes to the same database as the kernel, so it borrows the
+// kernel's pool. On SQLite there is no Supabase identity and this is unused.
+const provisionPool = supabaseGate ? kernelPool(kernelUrlFromEnv()) : null!;
+
+// Routes that carry a bearer token but no resolved identity yet. Provisioning
+// is the one case: the account is proven, the person does not exist, so the
+// resolver would refuse before the route could act.
+const BEARER_ONLY = new Set(['/api/identity/provision']);
 
 app.use(async (req, res, next) => {
   const token = bearerToken(req.headers.authorization);
   if (!token) return next();
+  if (BEARER_ONLY.has(req.path)) return next();
   if (!supabaseGate) {
     res.status(401).json({
       error: 'This deployment accepts no bearer tokens. Sign in at the door.',
@@ -134,6 +145,7 @@ const PUBLIC_WRITES = new Set(['/api/auth/login', '/api/auth/register', '/api/au
 app.use(async (req, res, next) => {
   if (!MUTATING_METHODS.has(req.method)) return next();
   if (PUBLIC_WRITES.has(req.path)) return next();
+  if (BEARER_ONLY.has(req.path)) return next();
   // A verified bearer token is not an ambient credential: no browser attaches
   // it, so cross-site forgery has nothing to ride on.
   if (res.locals.identity) return next();
@@ -152,6 +164,43 @@ app.use(async (req, res, next) => {
 
 // Session and account endpoints (login, logout, session, password).
 app.use('/api/auth', await createAuthRouter(db));
+
+// Provisioning: a verified Supabase account becomes a person, a membership and
+// a kernel actor. Idempotent, and it never creates an institution.
+app.post('/api/identity/provision', async (req, res) => {
+  if (!supabaseGate) {
+    res.status(401).json({ error: 'This deployment accepts no bearer tokens.', code: 'UNAUTHENTICATED' });
+    return;
+  }
+  const token = bearerToken(req.headers.authorization);
+  if (!token) {
+    res.status(401).json({ error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
+    return;
+  }
+  try {
+    const claims = await supabaseGate.verify(token);
+    const displayName = String((req.body as { displayName?: string } | undefined)?.displayName ?? '');
+    const provisioned = await provisionPerson(provisionPool, claims, displayName);
+    // Resolve again now that the rows exist, so the caller gets the identity the
+    // server will actually use for every later request.
+    const resolved = await supabaseGate.resolve(token);
+    res.json({
+      ok: true,
+      ...provisioned,
+      actorId: resolved.actorId,
+      personId: resolved.personId,
+      isOperator: resolved.isOperator,
+      memberships: resolved.memberships,
+    });
+  } catch (err) {
+    if (err instanceof IdentityError) {
+      res.status(err.statusCode).json({ error: err.message, code: err.code });
+      return;
+    }
+    console.error('[apt-labs] provisioning failed', err);
+    res.status(500).json({ error: 'The account could not be provisioned.', code: 'PROVISION_FAILED' });
+  }
+});
 
 async function resolveIdentity(req: express.Request): Promise<WorkspaceIdentity | null> {
   const attached = req.res?.locals.identity as WorkspaceIdentity | undefined;

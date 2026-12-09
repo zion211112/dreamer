@@ -25,7 +25,9 @@ export type IdentityErrorCode =
   | 'MISSING_KEY'
   | 'PERSON_NOT_PROVISIONED'
   | 'MEMBERSHIP_REQUIRED'
-  | 'ACTOR_NOT_PROVISIONED';
+  | 'ACTOR_NOT_PROVISIONED'
+  | 'INSTITUTION_NOT_FOUND'
+  | 'PROVISION_FAILED';
 
 export class IdentityError extends Error {
   constructor(
@@ -343,6 +345,8 @@ export function bearerToken(header: string | undefined): string | null {
 
 export interface SupabaseIdentityGate {
   resolve(token: string): Promise<ResolvedIdentity>;
+  /** Prove the token without requiring a person. Provisioning needs this. */
+  verify(token: string): Promise<SupabaseClaims>;
 }
 
 /**
@@ -362,13 +366,16 @@ export function createSupabaseIdentityGate(
   const jwksUrl = `${url ?? ''}/auth/v1/.well-known/jwks.json`;
   const pool = new Pool({ connectionString: databaseUrl, max: 5, idleTimeoutMillis: 30_000 });
 
+  const verify = async (token: string): Promise<SupabaseClaims> =>
+    verifySupabaseJwt(token, {
+      ...(secret ? { secret } : {}),
+      ...(url ? { jwksUrl } : {}),
+    });
+
   return {
     async resolve(token: string) {
-      const claims = await verifySupabaseJwt(token, {
-        ...(secret ? { secret } : {}),
-        ...(url ? { jwksUrl } : {}),
-      });
-      return await resolveSupabaseIdentity(pool, claims);
+      return await resolveSupabaseIdentity(pool, await verify(token));
     },
+    verify,
   };
 }

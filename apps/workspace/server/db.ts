@@ -69,7 +69,9 @@ export function getDb(customPath?: string): KernelStore {
   db.pragma('busy_timeout = 5000');
   db.pragma('cache_size = -16000');
   const store = createSqliteStore(db);
-  initSchema(store);
+  // PostgreSQL's schema is applied by `npm run db:kernel:migrate`, before the
+  // server starts. Running DDL from the kernel too would race the first seed.
+  if (store.dialect === 'sqlite') initSchema(store);
   if (!customPath) {
     dbInstance = store;
     rawSqlite = db;
