@@ -7,6 +7,17 @@ more than it is.
 Evidence labels follow AGENTS.md: **VERIFIED** (observed here), **PROTOTYPE** (works,
 not production-grade), **TARGET** (planned, not built), **UNKNOWN** (no evidence).
 
+## Verified against the hosted project (2026-12-09)
+
+| Area | Evidence |
+|---|---|
+| Hosted project reachable | `uhacqnekotzftfteazja` answers on the REST and Auth endpoints; the publishable key is accepted. |
+| Kernel schema applied | `npm run db:kernel:migrate` — 41 public tables before, 41 after (40 kernel tables plus Supabase's own). A second run changed nothing. |
+| Identity schema applied | `npx drizzle-kit migrate` against the hosted database: `apt_persons`, `organizations`, `organization_memberships`, `invitations`, `actor_memberships`, and the `drizzle` bookkeeping table. |
+| Row-level security is on | All 46 public tables have RLS enabled. The API role `postgres` has `bypassrls`, which is why the kernel can write; the tenant boundary still holds for `authenticated`. |
+| Kernel write path | A rolled-back probe inserted an institution through the pooler. A provenance row then failed on its actor foreign key — the expected result, since no actor exists yet. |
+| Connection route | The direct host `db.<ref>.supabase.co` does not resolve here. The session pooler `aws-1-eu-west-1.pooler.supabase.com:5432` works, with user `postgres.<ref>`. |
+
 ## Verified in this change set
 
 | Area | Evidence |
@@ -31,6 +42,8 @@ immediately; and an invitation is readable only by the person whose email claim 
 
 ## Not done — do not read the above as production readiness
 
+- **The kernel still reads SQLite, although its PostgreSQL schema now exists and is applied.**
+  The port is in progress. Nothing reads the hosted kernel tables yet.
 - **The bearer path resolves identity in PostgreSQL, but the kernel still reads SQLite.**
   A verified token now yields the right person and actor, yet the domain records live in
   the prototype SQLite store. A bearer write therefore answers 404 `ACTOR_NOT_FOUND` —

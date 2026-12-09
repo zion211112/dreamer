@@ -572,9 +572,6 @@ CREATE TABLE IF NOT EXISTS user_wallets (
       PRIMARY KEY (collective_id, actor_id)
     );
 
--- ---- humanFlow.ts ----
-ALTER TABLE ${table} ADD COLUMN ${column} ${definition}
-
 -- ---- auth.ts ----
 CREATE TABLE IF NOT EXISTS pilot_persons (
       id TEXT PRIMARY KEY,

@@ -13,7 +13,9 @@ function blocks(file) {
   const out = [];
   const re = /\.exec\(`([\s\S]*?)`\)/g;
   let m;
-  while ((m = re.exec(text))) out.push(m[1]);
+  // Blocks with ${...} are runtime helpers that build statements from
+  // arguments (column migrations), not declarative schema. Skip them.
+  while ((m = re.exec(text))) if (!m[1].includes('${')) out.push(m[1]);
   return out;
 }
 
@@ -37,7 +39,7 @@ const parts = sources.flatMap((file) => blocks(file).map((b) => `-- ---- ${file}
 const sql = `${header}\n${parts.join('\n')}`;
 fs.writeFileSync(path.resolve(here, 'schema.sql'), sql);
 
-const leftovers = sql.match(/\b(PRAGMA|AUTOINCREMENT|VACUUM)\b/gi);
+const leftovers = sql.match(/\b(PRAGMA|AUTOINCREMENT|VACUUM)\b|\$\{/g);
 console.log(`wrote schema.sql (${sql.split('\n').length} lines, ${(sql.match(/CREATE TABLE/g) || []).length} tables)`);
 if (leftovers) {
   console.error(`SQLite-only tokens left: ${[...new Set(leftovers)].join(', ')}`);
