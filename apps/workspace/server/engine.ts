@@ -791,7 +791,7 @@ export async function verifyProvenanceChain(
     from !== null && to !== null
       ? (await db.all('SELECT * FROM provenance_log WHERE seq >= $1 AND seq <= $2 ORDER BY seq DESC LIMIT 400', [from, to]))
           .map(mapProvenance)
-      : await getProvenancePage(db, {}).entries;
+      : (await getProvenancePage(db, {})).entries;
   let brokenLinkAt: number | null = null;
 
   for (let i = 0; i < entries.length - 1; i += 1) {
@@ -1415,7 +1415,7 @@ function buildLineageGraph(data: {
 export async function queryNetworkReadiness(
   db: KernelStore,
   params: { capability?: string; startDate?: string; endDate?: string }
-): Promise<void>{
+) {
   const cap = (params.capability ?? '').trim().toLowerCase();
   const start = params.startDate ?? '2026-12-01';
   const end = params.endDate ?? '2026-12-10';
@@ -1523,13 +1523,13 @@ export async function simulateWorkflow(
   testActorId: string,
   artifactCount: number,
   sameSubmitterAsVerifier: boolean
-): Promise<void>{
+) {
   const wfRow = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [workflowId]);
   if (!wfRow) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', `Workflow ${workflowId} not found`);
   const wf = mapWorkflow(wfRow);
   const actor = await getActorOrThrow(db, testActorId);
 
-  const steps = wf.stages.map(async (stage) => {
+  const steps = await Promise.all(wf.stages.map(async (stage) => {
     const hasAuthority = await actor.permissions.includes(stage.requiredAuthority);
     const evidenceMet =
       stage.id === 'capture_assure' ? artifactCount >= stage.minEvidenceArtifacts : true;
@@ -1555,7 +1555,7 @@ export async function simulateWorkflow(
       requiredAuthority: stage.requiredAuthority,
       reasons,
     };
-  });
+  }));
 
   return {
     workflowId: wf.id,
@@ -1574,7 +1574,7 @@ export async function simulateWorkflow(
 
 // ---------- Transactional Governed Command Runtime ----------
 
-export function executeCommand(
+export async function executeCommand(
   db: KernelStore,
   input: {
     actorId: string;
@@ -1608,7 +1608,7 @@ export function executeCommand(
   // institution (e.g. `submit_claim` for builders vs `submit_completion_claim` for
   // contractors). Either satisfies the command; the specific name wins if present.
   const requireAnyPerm = async (perms: string[]) => {
-    if (perms.some((perm) => await actor.permissions.includes(perm))) return;
+    if (perms.some((perm) => actor.permissions.includes(perm))) return;
     throw new EngineError(
       403,
       'AUTHORITY_DENIED',
@@ -1942,7 +1942,7 @@ export function executeCommand(
 
           return { undertakingId: undId, code: undCode };
         });
-        const created = runCreation();
+        const created = await runCreation();
         const createdUndRow = await db.one('SELECT * FROM undertakings WHERE id = $1', [created.undertakingId]) as Record<string, unknown>;
         return {
           undertakingId: created.undertakingId,
@@ -2938,7 +2938,7 @@ export async function runIntelligenceQuery(
           entityType: 'undertaking',
           entityId: uid,
           code: uid,
-          label: await bootstrap.undertakings.find((u) => u.id === uid)?.title ?? uid,
+          label: bootstrap.undertakings.find((u) => u.id === uid)?.title ?? uid,
           undertakingId: uid,
         })),
       ],
