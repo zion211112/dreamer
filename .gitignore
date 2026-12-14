@@ -33,9 +33,11 @@ inspect-spacing-*.json
 /public/capture-script.js
 
 # Playwright
-/test-results/
-/playwright-report/
-/blob-report/
+# No leading slash: the suite writes test-results wherever the config runs
+# (repo root and apps/workspace), so match it at any depth.
+test-results/
+playwright-report/
+blob-report/
 /playwright/.cache/
 /playwright/.auth/
 .taste-skill/
@@ -58,9 +60,10 @@ cookies.txt
 /.kilo/skills/
 
 # local build temp (Windows esbuild needs a writable TEMP)
-/.tmp-build/
-/.esbuild-tmp/
-/apps/workspace/.tmp-build/
+# No leading slash: these folders are created wherever vite.config.ts runs
+# (repo root and apps/workspace), so match them at any depth.
+.tmp-build/
+.esbuild-tmp/
 
 # local verification screenshots
 /workspace-*.png

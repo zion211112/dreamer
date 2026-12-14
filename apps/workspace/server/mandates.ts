@@ -352,8 +352,13 @@ export interface GrantMandateInput {
   /** The person receiving the office. */
   personId: string;
   role: string;
-  /** The acting mandate, resolved on the server — never a client-supplied id. */
-  grantedByMandateId: string;
+  /**
+   * The acting mandate, resolved on the server — never a client-supplied id.
+   * Omitted only for a `founding` grant, which by definition has no grantor:
+   * the type says so, so forgetting one is a compile error rather than a
+   * refusal discovered at runtime.
+   */
+  grantedByMandateId?: string;
   authorityScope?: readonly string[];
   expiresAt?: string | null;
   /**
@@ -392,10 +397,19 @@ export async function grantMandate(
 
   // A founding mandate is the root of a chain, not a link in it: nobody held
   // authority in this organisation before it, so there is no grantor to
-  // separate duties against. Every other grant must name a live grantor.
+  // separate duties against. Every other grant must name a live grantor, and a
+  // grant with no grantor is refused here rather than answered with a mandate
+  // nobody granted.
+  if (!input.founding && !input.grantedByMandateId) {
+    throw new AuthorityError(
+      'MANDATE_REJECTED',
+      400,
+      'A mandate that is not the founding one must name the mandate it is granted under.',
+    );
+  }
   const granting = input.founding
     ? null
-    : await requireGrantingMandate(db, input.grantedByMandateId, input.organisationId);
+    : await requireGrantingMandate(db, String(input.grantedByMandateId), input.organisationId);
   // Separation of duties: authority a person already holds cannot be used to
   // hand themselves a second office. Another office holder has to do it, so
   // the chain shows a decision rather than a self-promotion.

@@ -65,6 +65,12 @@ async function signIn(email: string, password: string): Promise<SignedIn> {
 let operator: SignedIn;
 let builder: SignedIn;
 
+// This hook boots the whole Express app: a cold schema, the seed, and the
+// first esbuild transform of the module graph. That is a real boot, not a
+// hang, and on a cold cache here it has taken over 30s — the default
+// hookTimeout — so the budget is declared rather than inherited.
+const BOOT_TIMEOUT_MS = 120_000;
+
 beforeAll(async () => {
   dataDir = mkdtempSync(path.join(tmpdir(), 'aptlabs-routes-'));
   process.env.APT_DB_PATH = path.join(dataDir, 'routes.db');
@@ -75,7 +81,7 @@ beforeAll(async () => {
   base = 'http://127.0.0.1:' + String((server.address() as AddressInfo).port);
   operator = await register('Operator One', 'operator@example.com');
   builder = await register('Builder Two', 'builder@example.com');
-});
+}, BOOT_TIMEOUT_MS);
 
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
