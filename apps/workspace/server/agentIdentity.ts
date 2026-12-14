@@ -135,7 +135,29 @@ export class AgentRefusal extends Error {
 
 /* ----------------------------------------------------------------- schema -- */
 
-export function initAgentSchema(db: KernelStore): void {
+/**
+ * Column names of a table, or [] when it does not exist yet.
+ *
+ * Schema init is synchronous, so this cannot await the store's async port. It
+ * takes whatever raw handle the caller already has: the prototype's SQLite
+ * connection, or undefined on PostgreSQL, where this schema is applied by the
+ * migration and no in-place repair happens at boot.
+ *
+ * `handle` is typed by the caller's own connection rather than described
+ * structurally here: a guess at the shape compiles even when it is wrong, and
+ * a wrong guess fails silently at exactly the moment a repair is needed.
+ */
+function columnsOf(handle: unknown, table: string): string[] {
+  if (!handle) return [];
+  try {
+    const connection = handle as { prepare(sql: string): { all(): Array<{ name: string }> } };
+    return connection.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((row) => row.name);
+  } catch {
+    return [];
+  }
+}
+
+export function initAgentSchema(db: KernelStore, rawHandle?: unknown): void {
   db.exec(`
     -- The agent as an identity: a name, an operator, and the organisation whose
     -- records it may ever be lent access to. Revocation is a field, not a delete,
@@ -210,6 +232,46 @@ export function initAgentSchema(db: KernelStore): void {
     db.exec('ALTER TABLE knowledge_records ADD COLUMN generated_by_json TEXT');
   } catch {
     /* column already present */
+  }
+  // An imported organisation has no `pilot_persons` row to point at, and the
+  // person who created it lives in the exporting deployment, not here. The
+  // export keeps their identity; this column keeps it legible on import.
+  // SQLite cannot drop a NOT NULL or its foreign key in place, so the table is
+  // rebuilt once, keeping every existing row. Done only when it is still
+  // constrained, so a normal boot does nothing here.
+  const organisationColumns = columnsOf(rawHandle, 'pilot_organisations');
+  if (organisationColumns.length > 0 && !organisationColumns.includes('imported_origin_json')) {
+    // The rebuild has to carry every column the table already had, including
+    // the bridge added above in this same function, or it would undo it.
+    //
+    // The order matters and is the one SQLite documents for altering a table:
+    // with foreign keys off, create the replacement, copy, drop, rename. A
+    // plain RENAME first would rewrite every other table's REFERENCES to point
+    // at the legacy name, and those references would then dangle.
+    const hasBridge = organisationColumns.includes('kernel_institution_id');
+    db.exec(`
+      PRAGMA foreign_keys = OFF;
+      BEGIN;
+      CREATE TABLE pilot_organisations_new (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        created_by_person_id TEXT,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        kernel_institution_id TEXT,
+        imported_origin_json TEXT
+      );
+      INSERT INTO pilot_organisations_new (id, name, kind, created_by_person_id, status, created_at, updated_at, kernel_institution_id)
+        SELECT id, name, kind, created_by_person_id, status, created_at, updated_at,
+          ${hasBridge ? 'kernel_institution_id' : 'NULL'}
+        FROM pilot_organisations;
+      DROP TABLE pilot_organisations;
+      ALTER TABLE pilot_organisations_new RENAME TO pilot_organisations;
+      COMMIT;
+      PRAGMA foreign_keys = ON;
+    `);
   }
 }
 
