@@ -165,6 +165,30 @@ beforeAll(async () => {
   initAuthSchema(db);
   initAgentSchema(db, raw);
   seedWorld(raw, db);
+
+  // A published workflow and an undertaking pinning it. The workflow is shared
+  // vocabulary and carries no institution column, so it is not in the tenant
+  // scoping list; the export pins it because the undertaking cannot be restored
+  // without it.
+  raw
+    .prepare(
+      `INSERT INTO workflow_definitions (id, code, name, domain_pack_id, version, status, stages_json, transitions_json,
+         mandatory_evidence_json, created_by, published_at, created_at)
+       VALUES ('WF-ORG-EXPORT', 'WF-ORG-EXPORT', 'Intake repair', 'facilities-maintenance', '1.0.0', 'published',
+         '[]', '[]', '[]', ?, ?, ?)`,
+    )
+    .run(A.actorId, NOW, NOW);
+  raw
+    .prepare(
+      `INSERT INTO undertakings (id, code, title, purpose, domain_pack_id, workflow_id, workflow_version, current_stage,
+         lead_institution_id, accountable_actor_id, origin_intention_id, budget_envelope_kes, external_erp_ref,
+         lifecycle_state, obligation_state, execution_state, assurance_state, mandate_text, acceptance_criteria_json,
+         participating_institutions_json, created_at, updated_at)
+       VALUES ('UND-ORG-EXPORT-A', 'UND-ORG-EXPORT-A', 'Repair the intake', 'Water flows', 'facilities-maintenance',
+         'WF-ORG-EXPORT', '1.0.0', 'assurance', ?, ?, NULL, 100000, NULL, 'active', 'bound', 'executing', 'assured',
+         'Repair to spec', '[]', '[]', ?, ?)`,
+    )
+    .run(A.institutionId, A.actorId, NOW, NOW);
 }, 60_000);
 
 describe('organisation export — confidentiality', () => {
@@ -285,6 +309,32 @@ describe('organisation export — import into a fresh database', () => {
       .prepare('SELECT COUNT(*) AS n FROM knowledge_records WHERE institution_id = ?')
       .get(B.institutionId) as { n: number };
     expect(foreign.n).toBe(0);
+  });
+
+  it('carries the workflow its undertakings pin, and restores the undertaking', async () => {
+    // A regression guard. The export pins the workflow definitions its
+    // undertakings reference (they are shared vocabulary, not tenant tables, so
+    // they are not in the tenant scoping list), and the import must drive its
+    // insert order from what the bundle carries rather than from that list. When
+    // it drove the order from the list, the workflow was exported but never
+    // inserted, and the undertaking failed on a reference the importer had
+    // dropped — a bundle that verified and then would not restore.
+    const bundle = await exportOrganisation(db, { organisationId: A.organisationId });
+    const pinned = 'WF-ORG-EXPORT';
+    expect(bundle.records.some((record) => record.table === 'workflow_definitions' && record.id === pinned)).toBe(true);
+
+    const { raw: freshRaw } = await freshStore();
+    const store = createSqliteStore(freshRaw);
+    const report = await importBundle(store, { bundle });
+
+    expect(report.inserted.workflow_definitions).toBeGreaterThanOrEqual(1);
+    expect(report.inserted.undertakings).toBeGreaterThanOrEqual(1);
+    const workflow = freshRaw.prepare('SELECT id FROM workflow_definitions WHERE id = ?').get(pinned);
+    expect(workflow).toBeTruthy();
+    const undertaking = freshRaw.prepare('SELECT workflow_id FROM undertakings WHERE workflow_id = ?').get(pinned) as
+      | { workflow_id: string }
+      | undefined;
+    expect(undertaking?.workflow_id).toBe(pinned);
   });
 
   it('refuses to merge into an organisation that already exists, unless told to', async () => {

@@ -302,6 +302,37 @@ export interface ImportOptions {
  * Relationships are reconstructed from the foreign keys the bundle carries, in
  * dependency order, so a referencing row lands after the row it references.
  */
+/**
+ * Which reference on this row points at nothing.
+ *
+ * Used only to explain a failed insert. Walking the declared foreign keys is
+ * the difference between "FOREIGN KEY constraint failed" and "it references
+ * workflow_definitions WF-X, which is neither in the bundle nor here" — the
+ * second is something an operator can act on.
+ */
+async function findDanglingReference(
+  tx: KernelStore,
+  table: string,
+  data: Record<string, unknown>,
+): Promise<string | null> {
+  let keys: Array<{ table: string; from: string; to: string }>;
+  try {
+    keys = await tx.all<{ table: string; from: string; to: string }>(
+      `SELECT "table", "from", "to" FROM pragma_foreign_key_list('${table.replace(/'/g, "''")}')`,
+      [],
+    );
+  } catch {
+    return null;
+  }
+  for (const key of keys) {
+    const value = data[key.from];
+    if (value === null || value === undefined) continue;
+    const target = await tx.one(`SELECT 1 AS present FROM ${key.table} WHERE ${key.to} = $1`, [value]);
+    if (!target) return `${key.table}.${key.to} = ${String(value)}`;
+  }
+  return null;
+}
+
 export async function importBundle(db: KernelStore, options: ImportOptions): Promise<ImportReport> {
   const verification = verifyBundle(options.bundle);
   if (!verification.ok) {
@@ -329,9 +360,21 @@ export async function importBundle(db: KernelStore, options: ImportOptions): Pro
 
   // Dependency order: an institution before its actors, a workflow before the
   // undertaking that pins it, an undertaking before the activities on it.
-  const order = [...TENANT_TABLES].sort(
-    (a, b) => DEPENDENCY_ORDER.indexOf(a.table) - DEPENDENCY_ORDER.indexOf(b.table),
-  );
+  //
+  // The loop is driven by what the bundle actually carries, not by
+  // TENANT_TABLES: an export also pins the workflow definitions its
+  // undertakings reference, and those are not tenant tables. Driving the loop
+  // from TENANT_TABLES silently dropped them, so the undertaking then failed on
+  // a reference the loop never inserted. Tables outside the order sort last,
+  // after everything they might depend on.
+  const carriedTables = [...new Set(records.map((record) => record.table))];
+  const rank = (table: string): number => {
+    const index = DEPENDENCY_ORDER.indexOf(table);
+    return index === -1 ? DEPENDENCY_ORDER.length : index;
+  };
+  const order = carriedTables
+    .map((table) => ({ table }))
+    .sort((a, b) => rank(a.table) - rank(b.table) || a.table.localeCompare(b.table));
 
   await db.tx(async (tx) => {
     const institution = await tx.one<{ id: string }>('SELECT id FROM institutions WHERE id = $1', [
@@ -407,14 +450,18 @@ export async function importBundle(db: KernelStore, options: ImportOptions): Pro
             columns.map((column) => record.data[column]),
           );
         } catch (err) {
-          // Name the row and the key, rather than failing with a bare
-          // constraint error the operator has to reverse-engineer.
+          // Name the row, and where possible the exact reference that is
+          // missing, rather than failing with a bare constraint error the
+          // operator has to reverse-engineer.
           const detail = err instanceof Error ? err.message : 'insert refused';
+          const dangling = await findDanglingReference(tx, table, record.data);
           throw new ExportError(
             'IMPORT_REFUSED',
             409,
             `Could not import ${table} ${String(record.data.id)}: ${detail}. ` +
-              'The bundle references a record that is not in it and not in this database.',
+              (dangling
+                ? `It references ${dangling}, which is neither in the bundle nor in this database.`
+                : 'The bundle references a record that is not in it and not in this database.'),
           );
         }
         inserted[table] += 1;
@@ -429,6 +476,14 @@ export async function importBundle(db: KernelStore, options: ImportOptions): Pro
       }
     }
   });
+
+  // A table the bundle declares but carries nothing of still gets an explicit
+  // zero: a report that silently omits it cannot be distinguished from a table
+  // the importer forgot to process.
+  for (const table of Object.keys(manifest.recordCounts)) {
+    inserted[table] ??= 0;
+    skipped[table] ??= 0;
+  }
 
   return {
     exportId: manifest.exportId,
@@ -617,6 +672,23 @@ export async function exportOrganisation(db: KernelStore, options: ExportOptions
         data: row,
       });
     }
+  }
+
+  // The workflow definitions the exported undertakings pin. `workflow_definitions`
+  // has no institution column — a published workflow is shared vocabulary, not
+  // one tenant's private record — so it is not in TENANT_TABLES. But an
+  // undertaking that references a workflow the bundle does not carry cannot be
+  // restored, and the undertaking is the thing the committee most needs to take
+  // away. Only the definitions actually referenced are included, so this pulls
+  // in no other organisation's work.
+  const pinnedWorkflowIds = new Set(
+    records.filter((record) => record.table === 'undertakings').map((record) => String(record.data.workflow_id)),
+  );
+  for (const workflowId of [...pinnedWorkflowIds].sort()) {
+    const row = await db.one<Record<string, unknown>>('SELECT * FROM workflow_definitions WHERE id = $1', [workflowId]);
+    if (!row) continue;
+    records.push({ table: 'workflow_definitions', id: String(row.id), contentHash: contentHashOf(row), data: row });
+    counts.workflow_definitions = (counts.workflow_definitions ?? 0) + 1;
   }
 
   // The provenance entries this institution authored or represented. The chain

@@ -14,6 +14,7 @@
     "build:api": "cd apps/workspace && tsc --noEmit",
     "test": "cd apps/workspace && npm run test",
     "test:e2e": "playwright test",
+    "demo:golden-path": "tsx scripts/golden-path.ts",
     "backup": "cd apps/workspace && npm run backup",
     "ci": "npm run build && npm run build:api && npm test && npm run test:server && npm run test:e2e",
     "test:server": "cd apps/workspace && tsx server/verify.ts",
