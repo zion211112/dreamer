@@ -9,7 +9,7 @@ const E2E_PASSWORD = 'PilotE2E!2026';
 async function enterWorkspace(page: Page) {
   await page.goto('/');
   // A visitor meets the landing first, then the access step, then the workspace.
-  await page.getByRole('button', { name: 'Enter the workspace', exact: true }).click();
+  await page.locator('.lp .pill-solid').click();
   await page.locator('#au-email').fill(E2E_EMAIL);
   await page.locator('#au-password').fill(E2E_PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -25,6 +25,87 @@ test.describe('operator workspace', () => {
     }
     // The first read after the door pays the cold-start cost of schema + seed.
     await expect(page.locator('.op-stat').first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('opens the Connect console and reads the registry', async ({ page }) => {
+    await enterWorkspace(page);
+    // Exact name: Today carries a row whose copy mentions "Connect", and a
+    // substring match would resolve to two buttons.
+    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    // The workspace navigator is the surface switch: one item per view, no
+    // second set of tabs, and the registry is the working one.
+    await expect(page.locator('.nav-item', { hasText: 'Integrations' }).first()).toBeVisible();
+    await expect(page.locator('.nav-item', { hasText: 'API keys' }).first()).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(0);
+    // The shell names the view; it explains nothing.
+    await expect(page.locator('.cx-mast-title')).toHaveText('Integrations');
+    // A source is listed with what it carries and the health of this host's
+    // path to it — a name and a logo are never evidence of a working path.
+    await expect(page.locator('.cx-registry-table')).toContainText('United Nations SDG API');
+    await expect(page.locator('.cx-registry-table')).toContainText('reads in');
+    await expect(page.getByRole('button', { name: 'CHECK' })).toBeVisible();
+
+    await page.locator('.nav-item', { hasText: 'API keys' }).first().click();
+    await expect(page.locator('.cx-mast-title')).toHaveText('API keys');
+    await expect(page.locator('.cx-caption')).toContainText('/api/exchange/v1/');
+  });
+
+  test('opens a connection, runs a tool, and keeps the lineage', async ({ page }) => {
+    await enterWorkspace(page);
+
+    // An institutional connection needs a body behind it. Founding one is the
+    // operator's own write; it goes through the API here because the console
+    // is the surface under test, not the founding flow.
+    const session = await (await page.request.get('/api/auth/session')).json();
+    const org = await (
+      await page.request.post('/api/organisations', {
+        headers: { 'X-CSRF-Token': session.csrfToken },
+        data: { name: 'Kericho Tea Board', kind: 'cooperative' },
+      })
+    ).json();
+    expect(org.organisationId).toBeTruthy();
+
+    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+
+    // The catalog names what can be connected and on what evidence. A provider
+    // with no arrangement is `requested`, never green.
+    await page.locator('.nav-item', { hasText: 'Catalog' }).first().click();
+    await expect(page.locator('.cx-mast-title')).toHaveText('Catalog');
+    await expect(page.locator('.cx-registry-table')).toContainText('Kenya Tea Development Agency');
+    await expect(page.locator('.cx-registry-table')).toContainText('requested');
+
+    // Open the connection from the console itself.
+    await page.locator('.nav-item', { hasText: 'Connections' }).first().click();
+    await expect(page.locator('.cx-mast-title')).toHaveText('Connections');
+    await expect(page.getByText('no connection in this class')).toBeVisible();
+    await page.getByLabel('Provider').selectOption({ label: 'Kenya Tea Development Agency' });
+    await page.getByLabel('External account or system').fill('ktda drop share 2026-11');
+    await page.getByLabel('Owning organisation').selectOption({ index: 1 });
+    await page.getByRole('textbox', { name: 'Scopes' }).fill('read:ktda:batches, read:ktda:laboratory');
+    await page.getByLabel('Class ceiling').selectOption('read');
+    await page.getByRole('checkbox', { name: 'Agent access' }).check();
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await expect(page.getByText(/Open and live/)).toBeVisible();
+    await expect(page.locator('.cx-registry-table')).toContainText('ktda drop share 2026-11');
+
+    // The gateway shows only what this caller may use, and runs it here.
+    await page.locator('.nav-item', { hasText: 'Tools' }).first().click();
+    await expect(page.locator('.cx-mast-title')).toHaveText('Tools');
+    const tool = page.locator('.cx-registry-table tbody tr', { hasText: 'ktda.batches.read' });
+    await expect(tool).toContainText('runs here');
+    await tool.getByRole('button', { name: 'Run' }).click();
+    await expect(page.locator('.cx-secret-title')).toContainText('executed');
+
+    // What came in is lineage: a run with its row counts, mappings that cite
+    // the source rows, and the arrangement the read happened under.
+    await page.locator('.nav-item', { hasText: 'Data' }).first().click();
+    await expect(page.locator('.cx-mast-title')).toHaveText('Data');
+    await expect(page.locator('.cx-registry-table')).toContainText('Kenya Tea Development Agency');
+    await expect(page.locator('.cx-registry-table')).toContainText('6 read');
+    // A read that creates no record cites nothing. The mappings table fills
+    // when a consequential write attaches citations to the record it made.
+    await expect(page.getByText('mappings: none yet')).toBeVisible();
+    await expect(page.locator('.cx-mini-table').last()).toContainText('separate lawful basis');
   });
 
   test('opens an undertaking dossier from my work', async ({ page }) => {

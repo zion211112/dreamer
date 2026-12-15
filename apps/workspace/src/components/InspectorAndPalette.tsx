@@ -282,9 +282,9 @@ export function CommandPalette({
       {
         id: 'nav-connect',
         group: 'SURFACE',
-        label: 'Connect · Government data',
-        sub: 'Free national APIs, school systems and external platforms',
-        run: () => onNavigateSurface('connect', 'government'),
+        label: 'Connect · Integrations',
+        sub: 'Registry, event log, API keys and the protocol behind them',
+        run: () => onNavigateSurface('connect', 'registry'),
       }
     );
 

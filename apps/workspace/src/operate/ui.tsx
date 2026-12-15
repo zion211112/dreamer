@@ -3,6 +3,64 @@ import { toneForState, type EpistemicTone } from '../components/EpistemicUI';
 import { AlertTriangle, ArrowRight, ChevronRight, Search, X } from '../components/icons';
 
 /* ==========================================================================
+   Form vocabulary. The workspace writes in sentences, so its forms ask for
+   sentences: a quiet question, a plain-language hint, the control, and a
+   footer that says what the write will do before it is done. Nothing here
+   is a new surface — the same hairline, the same two faces, the same ink.
+   ========================================================================== */
+
+/**
+ * One question in a plain-language form. The label is a sentence rather than
+ * a field name; the hint says what a good answer looks like; "optional" is
+ * stated rather than implied. The label wraps the control, so the whole
+ * question is the click target and the accessible name.
+ */
+export function FieldFrame({
+  label,
+  hint,
+  optional,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  optional?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label className="op-field">
+      <span className="op-field-q">
+        {label}
+        {optional ? <span className="op-field-optional">Optional</span> : null}
+      </span>
+      {children}
+      {hint ? <span className="op-field-hint">{hint}</span> : null}
+    </label>
+  );
+}
+
+/**
+ * The footnote under a long field: how far the answer is toward the length
+ * the form asks for, counted, so the reader is never guessing.
+ */
+export function FieldMeter({
+  value,
+  min,
+  unit = 'characters',
+}: {
+  value: string;
+  min: number;
+  unit?: string;
+}) {
+  const length = value.trim().length;
+  const remaining = Math.max(0, min - length);
+  return (
+    <span className="op-field-meter" data-met={remaining === 0 ? 'true' : 'false'} aria-live="polite">
+      {remaining === 0 ? 'Long enough to record' : remaining + ' more ' + unit + ' to go'}
+    </span>
+  );
+}
+
+/* ==========================================================================
    The small vocabulary every Operate surface shares. Nothing here is a card:
    a surface is a heading, a sentence, and then rules between rows.
    ========================================================================== */

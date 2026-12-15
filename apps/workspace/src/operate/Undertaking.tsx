@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   Actor,
   CommandGate,
@@ -7,11 +7,13 @@ import type {
   UndertakingDossier,
 } from '../../shared/types';
 import { personalWorkTemplate } from '../../shared/types';
-import { ArrowRight, ChevronRight, Clock, ShieldCheck } from '../components/icons';
+import { ArrowRight, Check, ChevronRight, Clock, ShieldCheck } from '../components/icons';
 import {
   Chip,
   Empty,
   ErrorNote,
+  FieldFrame,
+  FieldMeter,
   Loading,
   money,
   shortDate,
@@ -93,6 +95,64 @@ function ClaimEntry({ claim, actor }: { claim: Claim; actor: Actor }) {
   );
 }
 
+/** Section x of y, mono, so a reader knows the form has an end. */
+function StepTag({ step, of }: { step: number; of: number }) {
+  return (
+    <span className="op-form-step" aria-hidden="true">
+      {String(step).padStart(2, '0')} / {String(of).padStart(2, '0')}
+    </span>
+  );
+}
+
+/** The state of the record in one sentence, stated before the tabs ask for anything. */
+function RecordsState({ dossier }: { dossier: UndertakingDossier }) {
+  const unresolved = dossier.commitments.filter(
+    (commitment) =>
+      commitment.obligationState !== 'fulfilled' && commitment.obligationState !== 'discharged'
+  ).length;
+  const settling = dossier.claims.filter((claim) => claim.assuranceState !== 'independently_verified').length;
+  const verified = dossier.claims.filter((claim) => claim.assuranceState === 'independently_verified').length;
+  const parts = [
+    String(unresolved) + (unresolved === 1 ? ' commitment open' : ' commitments open'),
+    String(dossier.activities.length) + (dossier.activities.length === 1 ? ' field entry' : ' field entries'),
+    settling > 0
+      ? String(settling) + (settling === 1 ? ' claim awaiting a second party' : ' claims awaiting a second party')
+      : verified > 0
+        ? String(verified) + (verified === 1 ? ' claim settled' : ' claims settled')
+        : 'nothing claimed yet',
+  ];
+  return <p className="op-facts-note">{parts.join(' · ')}</p>;
+}
+
+/**
+ * The dossier's one action line: the next thing that will move this record,
+ * whenever the record has one. It sits in the head so the reader never has to
+ * hunt through a stratum for it — and it is silent when nothing is waiting.
+ */
+function NextAction({
+  gate,
+  onJump,
+}: {
+  gate: CommandGate;
+  onJump?: () => void;
+}) {
+  return (
+    <div className="op-next" role="group" aria-label="Next action">
+      <span className="op-next-label">Next</span>
+      <span className="op-next-body">
+        <span className="op-next-title">{gate.label}</span>
+        <span className="op-next-text">{gate.consequence}</span>
+      </span>
+      {onJump ? (
+        <button className="op-btn" data-variant="quiet" type="button" onClick={onJump}>
+          Where to sign
+          <ArrowRight size={12} aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * The one form a new baseline actually needs: three answers in the person's own
  * words. Submitting writes them to the record and moves the undertaking on.
@@ -108,12 +168,16 @@ function DeclareForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const ready =
-    capability.trim().length > 1 && asset.trim().length > 1 && need.trim().length > 1;
+  // Two characters is the kernel's floor; the form asks for the same, so the
+  // button and the engine never disagree about what "complete" means.
+  const answered = [capability, asset, need].filter((answer) => answer.trim().length > 1).length;
+  const ready = answered === 3;
+  const STEPS = 3;
 
   return (
     <form
       className="op-form op-declare"
+      aria-label="Declare your baseline"
       onSubmit={async (event) => {
         event.preventDefault();
         if (!ready || busy) return;
@@ -136,45 +200,83 @@ function DeclareForm({
       }}
     >
       <div className="op-form-head">
-        <h2 className="op-section-title">Declare the three answers</h2>
-        <span className="op-section-meta">This records what you have, not a promise to anyone</span>
+        <div className="op-form-head-main">
+          <h2 className="op-section-title">Declare the three answers</h2>
+          <p className="op-form-lede">
+            In your own words. This records what you have — not a promise to anyone.
+          </p>
+        </div>
+        <span className="op-form-progress" aria-hidden="true">
+          {answered} of {STEPS}
+        </span>
       </div>
-      <label className="op-field">
-        <span>Capability</span>
-        <input
-          className="op-input"
-          value={capability}
-          onChange={(event) => setCapability(event.target.value)}
-          placeholder="One thing you can do that someone would pay for"
-          required
-        />
-      </label>
-      <label className="op-field">
-        <span>Asset</span>
-        <input
-          className="op-input"
-          value={asset}
-          onChange={(event) => setAsset(event.target.value)}
-          placeholder="What you practise it on, and where it is"
-          required
-        />
-      </label>
-      <label className="op-field">
-        <span>Need</span>
-        <input
-          className="op-input"
-          value={need}
-          onChange={(event) => setNeed(event.target.value)}
-          placeholder="The one thing you need from the network"
-          required
-        />
-      </label>
-      {error ? <p className="op-form-error">{error}</p> : null}
+
+      <FieldFrame
+        label="What can you do that someone would pay for?"
+        hint="One capability, as plainly as you would explain it to a neighbour."
+      >
+        <span className="op-step-gutter">
+          <input
+            className="op-input"
+            value={capability}
+            onChange={(event) => setCapability(event.target.value)}
+            placeholder="e.g. Repair diesel generators, 12 years"
+            required
+            autoComplete="off"
+          />
+          <StepTag step={1} of={STEPS} />
+        </span>
+      </FieldFrame>
+
+      <FieldFrame
+        label="What do you practise it on, and where is that?"
+        hint="The real thing you will work on — a bench, a plot, a machine, a file."
+      >
+        <span className="op-step-gutter">
+          <input
+            className="op-input"
+            value={asset}
+            onChange={(event) => setAsset(event.target.value)}
+            placeholder="e.g. My workshop in Kariobangi, which I own"
+            required
+            autoComplete="off"
+          />
+          <StepTag step={2} of={STEPS} />
+        </span>
+      </FieldFrame>
+
+      <FieldFrame
+        label="What is the one thing you need from the network?"
+        hint="The one thing you need that you cannot produce alone."
+      >
+        <span className="op-step-gutter">
+          <input
+            className="op-input"
+            value={need}
+            onChange={(event) => setNeed(event.target.value)}
+            placeholder="e.g. Steady work within cycling distance"
+            required
+            autoComplete="off"
+          />
+          <StepTag step={3} of={STEPS} />
+        </span>
+      </FieldFrame>
+
+      {error ? (
+        <p className="op-form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
       <div className="op-form-actions">
         <button className="op-btn" data-variant="primary" type="submit" disabled={!ready || busy}>
           {busy ? 'Declaring…' : 'Declare and move to Mobilise'}
         </button>
-        <span className="op-section-meta">Marks the three criteria above satisfied</span>
+        <span className="op-section-meta">
+          {ready
+            ? 'Marks the three criteria above satisfied and appends the ledger entry'
+            : 'Answer all three. Nothing is written until you submit.'}
+        </span>
       </div>
     </form>
   );
@@ -191,6 +293,7 @@ export function UndertakingDetail({
   initialStrata,
   onDeclare,
   templateId,
+  handoverExtra,
 }: {
   dossier: UndertakingDossier | null;
   loading: boolean;
@@ -203,6 +306,8 @@ export function UndertakingDetail({
   onDeclare?: (input: { capability: string; asset: string; need: string }) => Promise<void>;
   /** The starting template this undertaking was opened from, when personal. */
   templateId?: string | null;
+  /** Extra control under the derived Handover brief (the copy-brief field). */
+  handoverExtra?: ReactNode;
 }) {
   // The template's suggested first step is the very next thing to do at the
   // declare stage. It is a suggestion, not a record: nothing is written until
@@ -211,6 +316,10 @@ export function UndertakingDetail({
   const [strata, setStrata] = useState<Strata>(initialStrata ?? 'commitments');
   const undertaking = dossier?.undertaking ?? null;
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+
+  // The record's own instruction for what moves next: the first permitted gate.
+  const nextGate = dossier?.availableCommands.find((gate) => gate.allowed) ?? null;
 
   // A reader arriving from Today should land on the stratum that needs them.
   useEffect(() => {
@@ -254,6 +363,18 @@ export function UndertakingDetail({
                 />
               ) : null}
             </div>
+            <RecordsState dossier={dossier} />
+            {nextGate ? (
+              <NextAction
+                gate={nextGate}
+                onJump={() => {
+                  setStrata('authority');
+                  window.requestAnimationFrame(() => {
+                    tabsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                  });
+                }}
+              />
+            ) : null}
           </header>
 
           <dl className="op-facts">
@@ -311,29 +432,33 @@ export function UndertakingDetail({
             </>
           ) : null}
 
-          <Tabs
-            label="Undertaking strata"
-            value={strata}
-            onChange={setStrata}
-            panelId="strata-panel"
-            tabs={[
-              { value: 'commitments', label: 'Commitments', count: dossier.commitments.length },
-              { value: 'claims', label: 'Claims', count: dossier.claims.length },
-              { value: 'work', label: 'Work log', count: dossier.activities.length },
-              {
-                value: 'evidence',
-                label: 'Evidence',
-                count: dossier.claims.reduce((total, claim) => total + claim.evidenceArtifacts.length, 0),
-              },
-              { value: 'authority', label: 'Authority', count: dossier.availableCommands.length },
-              { value: 'ledger', label: 'Ledger', count: dossier.provenance.length },
-              {
-                value: 'handover',
-                label: 'Handover',
-                count: 1,
-              },
-            ]}
-          />
+          {/* The anchor the head's "Where to sign" scrolls to: the strata, not
+              an invented control, are where every governed action lives. */}
+          <div ref={tabsRef}>
+            <Tabs
+              label="Undertaking strata"
+              value={strata}
+              onChange={setStrata}
+              panelId="strata-panel"
+              tabs={[
+                { value: 'commitments', label: 'Commitments', count: dossier.commitments.length },
+                { value: 'claims', label: 'Claims', count: dossier.claims.length },
+                { value: 'work', label: 'Work log', count: dossier.activities.length },
+                {
+                  value: 'evidence',
+                  label: 'Evidence',
+                  count: dossier.claims.reduce((total, claim) => total + claim.evidenceArtifacts.length, 0),
+                },
+                { value: 'authority', label: 'Authority', count: dossier.availableCommands.length },
+                { value: 'ledger', label: 'Ledger', count: dossier.provenance.length },
+                {
+                  value: 'handover',
+                  label: 'Handover',
+                  count: 1,
+                },
+              ]}
+            />
+          </div>
 
           <div id="strata-panel" role="tabpanel" aria-label="Undertaking strata">
 
@@ -485,10 +610,13 @@ export function UndertakingDetail({
           ) : null}
 
           {strata === 'handover' ? (
-            <HandoverPanel
-              dossier={dossier}
-              templateId={templateId}
-            />
+            <>
+              <HandoverPanel
+                dossier={dossier}
+                templateId={templateId}
+              />
+              {handoverExtra ? <div className="op-handover-extra">{handoverExtra}</div> : null}
+            </>
           ) : null}
           </div>
         </>
@@ -531,8 +659,15 @@ function HandoverPanel({ dossier, templateId }: { dossier: UndertakingDossier; t
   return (
     <div className="op-handover">
       <div className="op-handover-actions">
-        <button className="op-btn" data-variant="quiet" type="button" onClick={copy}>
-          {copied ? 'Copied' : 'Copy handover summary'}
+        <button
+          className="op-btn"
+          data-variant="quiet"
+          type="button"
+          onClick={copy}
+          aria-live="polite"
+        >
+          <Check size={12} aria-hidden="true" />
+          {copied ? 'Copied to clipboard' : 'Copy handover summary'}
         </button>
         {template ? <span className="op-section-meta">{template.name} format</span> : null}
       </div>
@@ -571,6 +706,53 @@ function HandoverPanel({ dossier, templateId }: { dossier: UndertakingDossier; t
         explicit. It is not a new record and it cannot settle a claim by itself.
       </p>
     </div>
+  );
+}
+
+/**
+ * The handover can also leave as a brief: one field to name where it is going,
+ * one button to take it. The summary is derived from the record, so the brief
+ * adds a destination and nothing else — no new record is written here.
+ */
+export function HandoverBriefField({
+  buildBrief,
+}: {
+  /** The derived summary, addressed and titled, ready to paste elsewhere. */
+  buildBrief: (recipient: string) => string;
+}) {
+  const [recipient, setRecipient] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  async function copyBrief() {
+    try {
+      await navigator.clipboard.writeText(buildBrief(recipient.trim()));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* Clipboard unavailable: the summary above is already on screen and selectable. */
+    }
+  }
+
+  return (
+    <FieldFrame
+      label="Hand this to someone"
+      hint="Names the recipient on the brief. Nothing is sent — you take the copy."
+      optional
+    >
+      <span className="op-brief">
+        <input
+          className="op-input"
+          value={recipient}
+          onChange={(event) => setRecipient(event.target.value)}
+          placeholder="Name or institution, e.g. the incoming site lead"
+          autoComplete="off"
+        />
+        <button className="op-btn" type="button" onClick={() => void copyBrief()} aria-live="polite">
+          <Check size={12} aria-hidden="true" />
+          {copied ? 'Brief copied' : 'Copy brief'}
+        </button>
+      </span>
+    </FieldFrame>
   );
 }
 

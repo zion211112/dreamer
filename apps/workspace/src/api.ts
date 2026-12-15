@@ -10,6 +10,18 @@ import type {
   VCVerificationResult,
 } from '../shared/types';
 
+import type {
+  ApprovalPayload,
+  ApprovalsPayload,
+  CallsPayload,
+  ConnectionPayload,
+  ConnectionsPayload,
+  DataPayload,
+  KtdaPayload,
+  ToolRunPayload,
+  ToolsPayload,
+} from './operate/connect/shared';
+
 import { accessToken, bearerSession, hasBearerSession, signOut } from './auth';
 
 // Set by sign-in/session. The server requires it on unsafe requests in
@@ -54,6 +66,25 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
 // A person may hold offices in more than one organisation. The workspace must
 // never guess which one a write belongs to, so the active context is explicit:
 // either the person's own institution, or one organisation under one mandate.
+
+/** What the deck may say about its provider without holding the key. */
+export interface AgentConfig {
+  configured: boolean;
+  model: string | null;
+  host: string | null;
+}
+
+/**
+ * One assistant turn. `navigateTo` is a workspace area the server chose: the
+ * client moves there and never guesses. `toolsUsed` names the reads that ran,
+ * so the interface can show what the answer is actually standing on.
+ */
+export interface AgentReply {
+  text: string;
+  navigateTo: 'today' | 'work' | 'network' | 'community' | 'records' | null;
+  toolsUsed: string[];
+  model: string;
+}
 
 export interface OrganisationContext {
   organisationId: string;
@@ -214,6 +245,75 @@ interface LoginResult {
   };
 }
 
+export interface ConnectConnector {
+  id: string;
+  sourceId: string;
+  name: string;
+  publisher: string;
+  url: string;
+  direction: 'in' | 'out' | 'duplex';
+  access: 'api' | 'download' | 'sandbox';
+  group: 'government' | 'school' | 'external' | 'payments';
+  status: 'connected' | 'unconnected';
+  health: 'ok' | 'unknown' | 'unreachable';
+  note: string;
+  licence: string;
+  checkedAt: string | null;
+  createdAt: string;
+}
+
+export interface ConnectApiKey {
+  id: string;
+  organisationId: string;
+  connectorId: string;
+  createdByPersonId: string;
+  label: string;
+  prefix: string;
+  createdAt: string;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+}
+
+export interface ConnectSubscription {
+  id: string;
+  organisationId: string;
+  connectorId: string;
+  eventType: string;
+  endpointUrl: string;
+  active: boolean;
+  createdAt: string;
+  revokedAt: string | null;
+}
+
+export interface ConnectEventAttempt {
+  id: string;
+  subscriptionId: string;
+  outboxId: string;
+  attemptNo: number;
+  status: string;
+  responseCode: number | null;
+  error: string | null;
+  attemptedAt: string;
+}
+
+export interface ConnectEvent {
+  id: string;
+  eventType: string;
+  aggregateId: string;
+  deliveryStatus: string;
+  createdAt: string;
+  payloadHash: string;
+  attempts: ConnectEventAttempt[];
+}
+
+export interface ConnectDispatchResult {
+  outboxId: string;
+  subscriptionId: string;
+  status: 'delivered' | 'failed' | 'dead';
+  responseCode: number | null;
+  error: string | null;
+}
+
 export const api = {
   async login(email: string, password: string): Promise<LoginResult> {
     const result = await apiFetch<LoginResult>('/api/auth/login', {
@@ -284,6 +384,188 @@ export const api = {
 
   bootstrap(actorId: string) {
     return apiFetch<BootstrapPayload>(`/api/bootstrap?actorId=${encodeURIComponent(actorId)}`);
+  },
+
+  // ── Agent deck ──
+  // Whether a provider is configured, and which one. The key itself never
+  // crosses this boundary: the browser only learns that it is configured.
+  agentConfig() {
+    return apiFetch<AgentConfig>('/api/agent/config');
+  },
+
+  /**
+   * One assistant turn. The server decides which tools may run; the client
+   * only carries the conversation and obeys the navigation it returns.
+   */
+  agentAsk(message: string, history: Array<{ role: 'user' | 'assistant'; text: string }>) {
+    return apiFetch<AgentReply>('/api/agent/ask', {
+      method: 'POST',
+      body: JSON.stringify({ message, history }),
+    });
+  },
+
+  // ── Connect (B24) ──
+  // The registry, the event network and the key list. Every write here still
+  // runs through the kernel; these helpers only carry names and answers.
+  connectors() {
+    return apiFetch<{ connectors: ConnectConnector[]; summary: { total: number; wired: number; unreachable: number } }>(
+      '/api/connect/connectors',
+    );
+  },
+
+  checkConnector(id: string) {
+    return apiFetch<{ connector: ConnectConnector }>('/api/connect/connectors/' + encodeURIComponent(id) + '/check', {
+      method: 'POST',
+      body: '{}',
+    });
+  },
+
+  connectKeys() {
+    return apiFetch<{ keys: ConnectApiKey[] }>('/api/connect/keys');
+  },
+
+  /** The raw key is in this answer once; it is never readable again. */
+  createConnectKey(body: { organisationId: string; connectorId: string; label: string }) {
+    return apiFetch<{ key: string; record: ConnectApiKey }>('/api/connect/keys', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  revokeConnectKey(id: string) {
+    return apiFetch<{ record: ConnectApiKey }>('/api/connect/keys/' + encodeURIComponent(id) + '/revoke', {
+      method: 'POST',
+      body: '{}',
+    });
+  },
+
+  subscriptions() {
+    return apiFetch<{ subscriptions: ConnectSubscription[] }>('/api/connect/subscriptions');
+  },
+
+  /** The signing secret is in this answer once; the receiver keeps it. */
+  createSubscription(body: { organisationId: string; connectorId: string; eventType: string; endpointUrl: string }) {
+    return apiFetch<{ secret: string; subscription: ConnectSubscription }>('/api/connect/subscriptions', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  revokeSubscription(id: string) {
+    return apiFetch<{ subscription: ConnectSubscription }>(
+      '/api/connect/subscriptions/' + encodeURIComponent(id) + '/revoke',
+      { method: 'POST', body: '{}' },
+    );
+  },
+
+  connectEvents(limit = 40) {
+    return apiFetch<{ events: ConnectEvent[] }>('/api/connect/events?limit=' + limit);
+  },
+
+  /** Operator-triggered dispatch. The answer is what was attempted, not a claim. */
+  dispatchEvents() {
+    return apiFetch<{ results: ConnectDispatchResult[] }>('/api/connect/dispatch', { method: 'POST', body: '{}' });
+  },
+
+  replayEvent(id: string) {
+    return apiFetch<{ results: ConnectDispatchResult[] }>(
+      '/api/connect/events/' + encodeURIComponent(id) + '/replay',
+      { method: 'POST', body: '{}' },
+    );
+  },
+
+  // ── Connect gateway (B24 §3.5) ──
+  // Connections, the tool catalog as this caller sees it, and the lineage of
+  // what came in. The credential material goes one way in; only a fingerprint
+  // ever comes back.
+  connectConnections() {
+    return apiFetch<ConnectionsPayload>('/api/connect/connections');
+  },
+
+  /** Open a connection. `requested: true` means the row exists but is not live. */
+  connectCreate(body: {
+    catalogId: string;
+    method: string;
+    kind: 'personal' | 'institutional' | 'machine';
+    ownerId?: string;
+    externalRef: string;
+    authMethod?: string;
+    scopes: string[];
+    maxClass: string;
+    credential?: string;
+    agentDiscoverable?: boolean;
+  }) {
+    return apiFetch<{ connection: ConnectionPayload; requested: boolean; reason: string | null }>(
+      '/api/connect/connections',
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+
+  connectPause(id: string) {
+    return apiFetch<{ connection: ConnectionPayload }>(
+      '/api/connect/connections/' + encodeURIComponent(id) + '/pause',
+      { method: 'POST', body: '{}' },
+    );
+  },
+
+  connectRevoke(id: string, reason: string) {
+    return apiFetch<{ connection: ConnectionPayload }>(
+      '/api/connect/connections/' + encodeURIComponent(id) + '/revoke',
+      { method: 'POST', body: JSON.stringify({ reason }) },
+    );
+  },
+
+  connectAgentAccess(id: string, discoverable: boolean, actors: string[]) {
+    return apiFetch<{ connection: ConnectionPayload }>(
+      '/api/connect/connections/' + encodeURIComponent(id) + '/agent',
+      { method: 'POST', body: JSON.stringify({ discoverable, actors }) },
+    );
+  },
+
+  /** The answer carries the new fingerprint. The material never comes back. */
+  connectRotate(id: string, material: string) {
+    return apiFetch<{ connection: ConnectionPayload; fingerprint: string }>(
+      '/api/connect/connections/' + encodeURIComponent(id) + '/credential',
+      { method: 'POST', body: JSON.stringify({ material }) },
+    );
+  },
+
+  connectData(connectionId?: string) {
+    return apiFetch<DataPayload>(
+      '/api/connect/data' + (connectionId ? '?connectionId=' + encodeURIComponent(connectionId) : ''),
+    );
+  },
+
+  /** Discovery is filtered here before it is shown; a refusal carries its reason. */
+  connectTools() {
+    return apiFetch<ToolsPayload>('/api/connect/tools');
+  },
+
+  connectCallTool(body: { toolId: string; args?: Record<string, unknown>; approvalId?: string }) {
+    return apiFetch<ToolRunPayload>('/api/connect/tools/call', { method: 'POST', body: JSON.stringify(body) });
+  },
+
+  connectApprovals(status?: 'pending' | 'approved' | 'refused' | 'expired') {
+    return apiFetch<ApprovalsPayload>(
+      '/api/connect/approvals' + (status ? '?status=' + status : ''),
+    );
+  },
+
+  /** A human other than the requester decides; the server refuses self-approval. */
+  connectDecide(id: string, decision: 'approved' | 'refused', reason: string) {
+    return apiFetch<{ approval: ApprovalPayload }>(
+      '/api/connect/approvals/' + encodeURIComponent(id) + '/decide',
+      { method: 'POST', body: JSON.stringify({ decision, reason }) },
+    );
+  },
+
+  connectCalls(limit = 40) {
+    return apiFetch<CallsPayload>('/api/connect/calls?limit=' + limit);
+  },
+
+  /** The arrangement on file for the one real-world target: what it permits. */
+  ktdaContract() {
+    return apiFetch<KtdaPayload>('/api/connect/ktda');
   },
 
   // ── Institutional context (B23) ──
@@ -510,6 +792,24 @@ export const api = {
       body: JSON.stringify({ actorId, query }),
     });
   },
+
+  /** What the signed-in person holds: the pilot record and their soulbound tokens. */
+  wallet() {
+    return apiFetch<WalletPayload>('/api/wallet');
+  },
+
+  /**
+   * Credit one completed piece of work. The body names the record, never that
+   * it exists: the server re-reads the source and refuses when it is not this
+   * person's, so the answer can be 409 UNVERIFIED_SOURCE or 422 MINING_NOT_OPEN
+   * without anything being credited.
+   */
+  minePilotTokens(input: { sourceKind: string; sourceId: string; reason?: string }) {
+    return apiFetch<{ created: boolean; award: WalletLedgerEntry; wallet: WalletPayload }>('/api/wallet/mine', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
 };
 
 // Browser-native WebCrypto SHA-256 for genuine offline Field Mode evidence hashing!
@@ -575,3 +875,40 @@ export function saveOfflineOutbox(actorId: string, items: OfflineFieldItem[]): v
     // ignore quota issues
   }
 }
+
+// ── Wallet (pilot tokens · non-withdrawable) ────────────────────────────────
+// The pilot ledger records that work was counted. It is not money: there is no
+// withdrawal, transfer, purchase or conversion call in this file, and the
+// server answers `withdrawable: false` because no other value exists.
+
+export interface WalletMiningRule {
+  sourceKind: string;
+  label: string;
+  /** Tokens one completed piece of this work is worth, from the server's rules. */
+  award: number;
+  /** How many of them this person has completed, counted from the ledger. */
+  count: number;
+  total: number;
+}
+
+export interface WalletLedgerEntry {
+  id: string;
+  amount: number;
+  reason: string;
+  sourceKind: string;
+  sourceId: string;
+  createdAt: string;
+}
+
+export interface WalletPayload {
+  actorId: string;
+  pilotTokens: number;
+  /** Literal false, by contract: these tokens cannot leave this record. */
+  withdrawable: false;
+  /** The server's own sentence; the surface shows it rather than inventing one. */
+  notice: string;
+  mining: WalletMiningRule[];
+  ledger: WalletLedgerEntry[];
+  sbts: SbTToken[];
+}
+

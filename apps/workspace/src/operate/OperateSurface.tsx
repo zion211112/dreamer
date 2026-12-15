@@ -13,8 +13,9 @@ import { NetworkSurface } from './Network';
 import type { Strata } from './Undertaking';
 import { RecordsSurface, type RecordsLens } from './Records';
 import { TodaySurface } from './Today';
+import WalletSurface from './Wallet';
 
-export type OperateModule = 'today' | 'work' | 'community' | 'records' | 'network';
+export type OperateModule = 'today' | 'work' | 'community' | 'records' | 'network' | 'wallet';
 
 /**
  * Owns the reads the four surfaces share. Today and the dossier are fetched at
@@ -299,6 +300,12 @@ export function OperateSurface({
         }}
       />
     );
+  }
+
+  // The wallet is a statement of what a person holds and how they earned it.
+  // It has no action of its own: nothing is bought, sold, sent or withdrawn.
+  if (module === 'wallet') {
+    return <WalletSurface data={data} />;
   }
 
   return (

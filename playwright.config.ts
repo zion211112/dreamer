@@ -4,10 +4,12 @@ import { E2E_WEB_URL } from './tests/e2e-env';
 /**
  * Browser suite for the workspace.
  *
- * Coverage, stated honestly: the landing door, the sign-in, and the four task
+ * Coverage, stated honestly: the landing door, the sign-in, the four task
  * surfaces an operator touches — Today, My work into a dossier, Community's
- * publish flow, and the Records ledger. Operate's remaining surfaces, Network
- * and Studio are NOT covered here yet; that is tracked work, not a claim.
+ * publish flow, and the Records ledger — and the Connect console: the registry
+ * plus the gateway journey (open a connection, run a tool, read the lineage).
+ * Network and Studio are NOT covered here yet; that is tracked work, not a
+ * claim.
  *
  * The suite owns its own ports and its own disposable database, and it refuses
  * to adopt a server it did not start. A developer's `npm run dev` on 3000/5173

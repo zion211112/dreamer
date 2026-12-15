@@ -7,15 +7,20 @@ import {
   Cpu,
   Database,
   Globe,
+  Handshake,
   Layers,
+  List,
   Lock,
   Moon,
   Network,
   PanelLeft,
   PanelLeftClose,
+  RefreshCw,
   Search,
   Sun,
+  Wallet,
   Workflow,
+  Wrench,
   X,
 } from './components/icons';
 import type { BootstrapPayload, VerifiableEvidenceBundle } from '../shared/types';
@@ -26,8 +31,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { api, type PublicFeedPayload } from './api';
 import { LandingSurface } from './components/LandingSurface';
 import { OperateSurface } from './operate/OperateSurface';
-import { ConnectSurface, type ConnectTab } from './components/ConnectModule';
-import { StudioSurface } from './components/StudioModule';
+import { ConnectSurface, type ConnectTab } from './operate/Connect';
+import { StudioSurface } from './studio/StudioSurface';
 import './operate/operate.css';
 import './styles/connect.css';
 import './styles/unlocked.css';
@@ -36,7 +41,7 @@ import { ProfilePanel } from './components/ProfilePanel';
 import { ContextStrip } from './operate/ContextStrip';
 
 type ModuleId = 'operate' | 'connect' | 'studio';
-type OperateModule = 'today' | 'work' | 'community' | 'records' | 'network';
+type OperateModule = 'today' | 'work' | 'community' | 'records' | 'network' | 'wallet';
 
 interface ToastItem {
   id: number;
@@ -56,15 +61,21 @@ const OPERATE_LABEL: Record<OperateModule, string> = {
   community: 'Community',
   records: 'Records',
   network: 'Network',
+  wallet: 'Wallet',
 };
 
-/** Studio owns its own sub-views, so the crumb names the module alone. */
-const STUDIO_LABEL = 'Studio';
+/** Studio names its own surface; the crumb should not repeat the module word. */
+const STUDIO_LABEL = 'Workflow compiler';
 
 const CONNECT_LABEL: Record<ConnectTab, string> = {
-  government: 'Government data',
-  smis: 'School systems',
-  external: 'External platforms',
+  registry: 'Integrations',
+  catalog: 'Catalog',
+  connections: 'Connections',
+  tools: 'Tools',
+  data: 'Data',
+  events: 'Events',
+  keys: 'API keys',
+  protocol: 'Protocol',
 };
 
 function normalizeOperateSlug(slug: string): OperateModule {
@@ -99,7 +110,7 @@ export function App() {
   const [data, setData] = useState<BootstrapPayload | null>(null);
   const [moduleId, setModuleId] = useState<ModuleId>('operate');
   const [operateModule, setOperateModule] = useState<OperateModule>('today');
-  const [connectTab, setConnectTab] = useState<ConnectTab>('government');
+  const [connectTab, setConnectTab] = useState<ConnectTab>('registry');
   const [selectedAssetId, setSelectedAssetId] = useState<string>('ASSET-BENBENOS');
   const [focusUndertakingId, setFocusUndertakingId] = useState<string | null>(null);
   const [openDossierId, setOpenDossierId] = useState<string | null>(null);
@@ -225,14 +236,34 @@ export function App() {
     []
   );
 
-  const sendAgentMessage = useCallback(() => {
+  // Whether a model provider is configured for this deployment. Until it is,
+  // the deck answers from the payload it already holds and says so — it never
+  // pretends to have asked a model.
+  const [agentOnline, setAgentOnline] = useState<boolean | null>(null);
+  const [agentThinking, setAgentThinking] = useState(false);
+
+  // Asked only once a session exists. The route requires one, and its 401 was
+  // otherwise read as an expired session — which sent every first-time visitor
+  // straight from the landing to the sign-in door, and made the door untestable.
+  useEffect(() => {
+    if (entryStage !== 'workspace') return;
+    api
+      .agentConfig()
+      .then((config) => setAgentOnline(config.configured))
+      .catch(() => setAgentOnline(false));
+  }, [entryStage]);
+
+  const sendAgentMessage = useCallback(async () => {
     const text = agentDraft.trim();
-    if (!text) return;
+    if (!text || agentThinking) return;
     const seq = () => {
       agentMsgSeq.current += 1;
       return agentMsgSeq.current;
     };
     const userMsg: AgentMsg = { id: seq(), from: 'user', text };
+    setAgentMessages((m) => [...m, userMsg].slice(-24));
+    setAgentDraft('');
+
     const ctx = {
       actor: data?.currentActor?.name ?? 'you',
       module: MODULE_META[moduleId].title,
@@ -240,11 +271,37 @@ export function App() {
       records: data?.knowledge?.length ?? 0,
       openOpps: data?.human?.opportunities?.filter((o) => o.status === 'open').length ?? 0,
     };
-    const reply = replyFromAgent(text, ctx);
-    const agentMsg: AgentMsg = { id: seq(), from: 'agent', text: reply };
-    setAgentMessages((m) => [...m, userMsg, agentMsg].slice(-24));
-    setAgentDraft('');
-  }, [agentDraft, data, moduleId, replyFromAgent]);
+
+    if (!agentOnline) {
+      const reply = replyFromAgent(text, ctx);
+      setAgentMessages((m) => [...m, { id: seq(), from: 'agent' as const, text: reply }].slice(-24));
+      return;
+    }
+
+    setAgentThinking(true);
+    try {
+      const history = agentMessages
+        .filter((m) => m.id !== 1)
+        .slice(-8)
+        .map((m) => ({ role: m.from === 'user' ? ('user' as const) : ('assistant' as const), text: m.text }));
+      const reply = await api.agentAsk(text, history);
+      if (reply.navigateTo) {
+        setModuleId('operate');
+        setOperateModule(reply.navigateTo as OperateModule);
+      }
+      const touched = reply.toolsUsed.length ? `  ·  read ${reply.toolsUsed.join(', ')}` : '';
+      setAgentMessages((m) =>
+        [...m, { id: seq(), from: 'agent' as const, text: reply.text + touched }].slice(-24)
+      );
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'the provider did not answer';
+      setAgentMessages((m) =>
+        [...m, { id: seq(), from: 'agent' as const, text: `I could not reach the model. ${reason}` }].slice(-24)
+      );
+    } finally {
+      setAgentThinking(false);
+    }
+  }, [agentDraft, agentThinking, agentOnline, agentMessages, data, moduleId, replyFromAgent]);
 
   // Resume a signed-in session on load; the workspace is not shown without one.
   useEffect(() => {
@@ -342,18 +399,29 @@ export function App() {
     [actorId, data, pushToast, refreshAll]
   );
 
-  const handleOpenUndertaking = useCallback((undertakingId: string) => {
-    setFocusUndertakingId(undertakingId);
-    setModuleId('operate');
-    setOperateModule('work');
-  }, []);
+  const handleOpenUndertaking = useCallback(
+    (undertakingId: string) => {
+      setFocusUndertakingId(undertakingId);
+      // Keep the writer's address in step, or the effect below overwrites the
+      // deep link with a bare '#/work' the moment the dossier opens.
+      setOpenDossierId(undertakingId);
+      setModuleId('operate');
+      setOperateModule('work');
+    },
+    []
+  );
 
   const hasData = Boolean(data);
   useLayoutEffect(() => {
     if (entryStage !== 'workspace' || !hasData) return;
     const apply = () => {
       const match = window.location.hash.match(
-        /^#\/(today|work|community|records|network)(?:\/([A-Za-z0-9_-]+))?$/
+        // Dossier addresses are written with whatever id the record has:
+        // PWL-042, SOV-F580C47A, UND-PER-F580C47A-042, UND-2026-0422. The
+        // reader used to accept only letters, digits, _ and -, so every
+        // address the writer emitted was rejected on reload and the dossier
+        // was silently lost.
+        /^#\/(today|work|community|records|network|wallet)(?:\/([A-Za-z0-9._-]+))?$/
       );
       if (!match) return;
       setModuleId('operate');
@@ -514,7 +582,7 @@ export function App() {
               setModuleId('connect');
               setNavOpen(true);
             }}
-            title="Connect — Government data · School systems · External platforms"
+            title="Connect — Integrations · Events · API keys · Protocol"
           >
             <Globe size={17} strokeWidth={1.6} />
             <span className="rail-module-label">Connect</span>
@@ -526,9 +594,11 @@ export function App() {
             className={`rail-module-btn ${moduleId === 'studio' ? 'active' : ''}`}
             onClick={() => {
               setModuleId('studio');
-              setNavOpen(true);
+              // Studio carries its own definition rail; the workspace navigator
+              // would only repeat it and take width from the canvas.
+              setNavOpen(false);
             }}
-            title="Studio — Workflows · Domain packs · Assay"
+            title="Studio — Workflow compiler"
           >
             <Workflow size={17} strokeWidth={1.6} />
             <span className="rail-module-label">Studio</span>
@@ -622,19 +692,37 @@ export function App() {
                 <button className={`nav-item ${operateModule === 'records' ? 'active' : ''}`} onClick={() => setOperateModule('records')}>
                   <span className="nav-item-left"><Database size={13.5} strokeWidth={1.6} /> Records</span>
                 </button>
+                <button className={`nav-item ${operateModule === 'wallet' ? 'active' : ''}`} onClick={() => setOperateModule('wallet')}>
+                  <span className="nav-item-left"><Wallet size={13.5} strokeWidth={1.6} /> Wallet</span>
+                </button>
               </div>
             )}
 
             {moduleId === 'connect' && (
               <div className="nav-group">
-                <button className={`nav-item ${connectTab === 'government' ? 'active' : ''}`} onClick={() => setConnectTab('government')}>
-                  <span className="nav-item-left"><Globe size={13.5} strokeWidth={1.6} /> Government data</span>
+                <button className={`nav-item ${connectTab === 'registry' ? 'active' : ''}`} onClick={() => setConnectTab('registry')}>
+                  <span className="nav-item-left"><Globe size={13.5} strokeWidth={1.6} /> Integrations</span>
                 </button>
-                <button className={`nav-item ${connectTab === 'smis' ? 'active' : ''}`} onClick={() => setConnectTab('smis')}>
-                  <span className="nav-item-left"><BookOpen size={13.5} strokeWidth={1.6} /> School systems</span>
+                <button className={`nav-item ${connectTab === 'catalog' ? 'active' : ''}`} onClick={() => setConnectTab('catalog')}>
+                  <span className="nav-item-left"><List size={13.5} strokeWidth={1.6} /> Catalog</span>
                 </button>
-                <button className={`nav-item ${connectTab === 'external' ? 'active' : ''}`} onClick={() => setConnectTab('external')}>
-                  <span className="nav-item-left"><Globe size={13.5} strokeWidth={1.6} /> External platforms</span>
+                <button className={`nav-item ${connectTab === 'connections' ? 'active' : ''}`} onClick={() => setConnectTab('connections')}>
+                  <span className="nav-item-left"><Handshake size={13.5} strokeWidth={1.6} /> Connections</span>
+                </button>
+                <button className={`nav-item ${connectTab === 'tools' ? 'active' : ''}`} onClick={() => setConnectTab('tools')}>
+                  <span className="nav-item-left"><Wrench size={13.5} strokeWidth={1.6} /> Tools</span>
+                </button>
+                <button className={`nav-item ${connectTab === 'data' ? 'active' : ''}`} onClick={() => setConnectTab('data')}>
+                  <span className="nav-item-left"><RefreshCw size={13.5} strokeWidth={1.6} /> Data</span>
+                </button>
+                <button className={`nav-item ${connectTab === 'events' ? 'active' : ''}`} onClick={() => setConnectTab('events')}>
+                  <span className="nav-item-left"><Network size={13.5} strokeWidth={1.6} /> Events</span>
+                </button>
+                <button className={`nav-item ${connectTab === 'keys' ? 'active' : ''}`} onClick={() => setConnectTab('keys')}>
+                  <span className="nav-item-left"><Lock size={13.5} strokeWidth={1.6} /> API keys</span>
+                </button>
+                <button className={`nav-item ${connectTab === 'protocol' ? 'active' : ''}`} onClick={() => setConnectTab('protocol')}>
+                  <span className="nav-item-left"><BookOpen size={13.5} strokeWidth={1.6} /> Protocol</span>
                 </button>
               </div>
             )}
@@ -642,12 +730,14 @@ export function App() {
             {moduleId === 'studio' && (
               <div className="nav-group">
                 <p className="nav-group-note">
-                  {data.workflows.length} workflow definition{data.workflows.length === 1 ? '' : 's'} ·{' '}
-                  {data.studioExtensions.length} domain pack{data.studioExtensions.length === 1 ? '' : 's'}
+                  {data.workflows.length} definition{data.workflows.length === 1 ? '' : 's'} ·{' '}
+                  {data.workflows.filter((workflow) => workflow.status === 'published').length} published ·{' '}
+                  {data.workflows.filter((workflow) => workflow.status === 'draft').length} draft
                 </p>
                 <p className="nav-group-note">
-                  Studio reads the stage machine the engine runs. It does not fork identity, authority or
-                  record history.
+                  {data.currentActor.permissions.includes('studio_author')
+                    ? 'studio_author held · drafts save to the kernel'
+                    : 'Read only · studio_author not held'}
                 </p>
               </div>
             )}
@@ -707,11 +797,11 @@ export function App() {
           )}
 
           {moduleId === 'connect' && (
-            <ConnectSurface tab={connectTab} onTab={setConnectTab} />
+            <ConnectSurface tab={connectTab} />
           )}
 
           {moduleId === 'studio' && (
-            <StudioSurface data={data} notify={pushToast} />
+            <StudioSurface data={data} notify={pushToast} onRefresh={() => refreshAll(actorId)} />
           )}
         </ErrorBoundary>
 

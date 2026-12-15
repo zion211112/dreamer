@@ -2065,9 +2065,19 @@
 }
 
 .op-field input:focus,
-.op-field textarea:focus {
+.op-field textarea:focus,
+.op-field select:focus {
   border-color: var(--forest);
   outline: 2px solid var(--forest-bg);
+}
+
+/* The ring above is a pale wash: legible on paper, but it is the only
+   indicator these fields have, so keyboard focus gets the ink ring too. */
+.op-field input:focus-visible,
+.op-field textarea:focus-visible,
+.op-field select:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: -1px;
 }
 
 .op-field textarea { resize: vertical; min-height: 70px; }
@@ -2328,10 +2338,15 @@
   cursor: pointer;
 }
 
-.ctx-option:hover,
+.ctx-option:hover {
+  background: color-mix(in srgb, var(--n9) 4%, transparent);
+}
+
+/* A wash alone is not a focus indicator; the option keeps an ink ring. */
 .ctx-option:focus-visible {
   background: color-mix(in srgb, var(--n9) 4%, transparent);
-  outline: none;
+  outline: 2px solid var(--ink-primary);
+  outline-offset: -2px;
 }
 
 .ctx-option.is-active {
@@ -2369,4 +2384,1857 @@
 .rail-context .ctx-menu {
   left: calc(100% + 10px);
   top: 0;
+}
+
+/* ==========================================================================
+   CONNECT — THE PROTOCOL (appended block, every selector prefixed .cx-)
+
+   Four deals, four compositions. The page has one display moment (the
+   masthead), one monumental statement (deal 03), and everything else sits on
+   the reading scale: 10 / 11 / 12 / 13 / 15 / 20 / 28 / 40. Structure is a
+   hairline and a margin rule — no card repeated four times, no box on a box.
+
+   Deal 01 is a station rail: one hairline, four nodes, mono meta above each.
+   Deal 02 is a table, because it is a comparison. Deal 03 is type alone,
+   then a receipt. Deal 04 is a margin rule with numbered refusals — the
+   shape a page usually reserves for law.
+   ========================================================================== */
+
+.cx-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scroll-padding-top: 24px;
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.cx-page:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: -4px; }
+
+.cx-sheet {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 40px clamp(20px, 4vw, 56px) 80px;
+}
+
+/* ---------- masthead ---------- */
+
+.cx-mast-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-mast-top p { margin: 0; }
+.cx-mast-here { color: var(--ink-secondary); }
+
+.cx-mast-title {
+  margin: 24px 0 0;
+  max-width: 20ch;
+  font-family: var(--font-serif);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+.cx-mast-lead {
+  margin: 20px 0 0;
+  max-width: 60ch;
+  font-size: var(--text-md);
+  line-height: 1.62;
+  color: var(--ink-secondary);
+}
+
+/* ---------- index ---------- */
+
+.cx-index {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-strong);
+}
+
+.cx-index li {
+  min-width: 0;
+  border-left: 1px solid var(--border-hairline);
+}
+
+.cx-index li:first-child { border-left: 0; }
+
+.cx-index-link {
+  display: block;
+  height: 100%;
+  padding: 16px 16px 20px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.cx-index li:not(:first-child) .cx-index-link { padding-left: 16px; }
+
+.cx-index-num {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+  color: var(--ink-tertiary);
+}
+
+.cx-index-word {
+  display: block;
+  margin-top: 12px;
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink-primary);
+}
+
+.cx-index-link:hover .cx-index-word {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.cx-index-link:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+
+/* ---------- deal frame ---------- */
+
+.cx-deal {
+  margin-top: 64px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-strong);
+  scroll-margin-top: 16px;
+}
+
+.cx-deal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+
+.cx-deal-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-deal-kicker span + span { color: var(--ink-secondary); }
+
+.cx-deal-meta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  text-align: right;
+}
+
+.cx-deal-title {
+  margin: 16px 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+}
+
+.cx-deal-title:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 4px; }
+
+.cx-deal-lead {
+  margin: 12px 0 0;
+  max-width: 62ch;
+  font-size: var(--text-md);
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+/* ---------- 01 · the station rail ---------- */
+
+.cx-rail {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-rail::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--border-strong);
+}
+
+.cx-station { position: relative; min-width: 0; padding-top: 24px; }
+
+.cx-station::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ink-secondary);
+}
+
+.cx-station-code {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-station h3 {
+  margin: 8px 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--ink-primary);
+}
+
+.cx-station p {
+  margin: 8px 0 0;
+  max-width: 34ch;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+/* ---------- 01 · the terms ---------- */
+
+.cx-terms { margin: 32px 0 0; border-top: 1px solid var(--border-hairline); }
+
+.cx-term {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cx-term dt {
+  padding-top: 3px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-term dd {
+  margin: 0;
+  max-width: 64ch;
+  font-size: var(--text-base);
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+/* ---------- the quiet voice for what does not exist ---------- */
+
+.cx-not-built {
+  margin: 20px 0 0;
+  max-width: 68ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  color: var(--ink-tertiary);
+}
+
+.cx-unbuilt { color: var(--ink-secondary); }
+
+/* ---------- 02 · the comparison ---------- */
+
+.cx-compare {
+  width: 100%;
+  margin: 32px 0 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.cx-compare thead th {
+  padding: 0 16px 8px 0;
+  border-bottom: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  vertical-align: bottom;
+}
+
+.cx-compare thead th:first-child,
+.cx-compare tbody th { width: 84px; }
+
+.cx-compare tbody th {
+  padding: 14px 16px 14px 0;
+  border-bottom: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  vertical-align: top;
+}
+
+.cx-compare tbody td {
+  padding: 14px 16px 14px 0;
+  border-bottom: 1px solid var(--border-hairline);
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  vertical-align: top;
+}
+
+.cx-compare tr[data-verdict='true'] td,
+.cx-compare tr[data-verdict='true'] th {
+  padding-top: 16px;
+  padding-bottom: 4px;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 0;
+}
+
+.cx-compare tr[data-verdict='true'] td { font-size: var(--text-base); }
+
+.cx-compare tr[data-verdict='true'] td:nth-child(2) { color: var(--ink-tertiary); }
+
+.cx-compare tr[data-verdict='true'] td:nth-child(3) {
+  color: var(--ink-primary);
+  font-weight: 500;
+}
+
+.cx-say {
+  margin: 32px 0 0;
+  max-width: 46ch;
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: -0.005em;
+  color: var(--ink-primary);
+}
+
+/* ---------- 02 · the live ledger ---------- */
+
+.cx-ledger { margin-top: 40px; }
+
+.cx-caption {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-ledger .op-stats { margin-top: 12px; }
+
+.cx-note {
+  margin: 16px 0 0;
+  max-width: 72ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  color: var(--ink-tertiary);
+}
+
+.cx-readin {
+  margin: 24px 0 0;
+  max-width: 78ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  color: var(--ink-tertiary);
+}
+
+.cx-readin-label {
+  display: inline-block;
+  margin-right: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+/* ---------- 03 · the statement ---------- */
+
+.cx-statement {
+  margin: 24px 0 0;
+  max-width: 26ch;
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: 400;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary);
+}
+
+.cx-prose {
+  margin: 20px 0 0;
+  max-width: 58ch;
+  font-size: var(--text-md);
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+.cx-receipt { margin: 32px 0 0; border-top: 1px solid var(--border-strong); }
+
+.cx-receipt-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cx-receipt dt {
+  padding-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-receipt dd {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.55;
+  color: var(--ink-primary);
+}
+
+.cx-receipt dd[data-tone='broken'] { color: var(--ep-breach); }
+
+/* ---------- 04 · the refusals ---------- */
+
+.cx-refusals {
+  margin: 32px 0 0;
+  padding: 0 0 0 28px;
+  list-style: none;
+  border-left: 1px solid var(--border-strong);
+}
+
+.cx-refusal {
+  margin: 0 0 20px;
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cx-refusal:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+
+.cx-refusal-mark {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  letter-spacing: 0.14em;
+  color: var(--ink-tertiary);
+}
+
+.cx-refusal-line {
+  margin: 8px 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--ink-primary);
+}
+
+.cx-refusal-why {
+  margin: 8px 0 0;
+  max-width: 58ch;
+  font-size: var(--text-base);
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.cx-closer {
+  margin: 24px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+/* ---------- colophon ---------- */
+
+.cx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  margin-top: 64px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-foot p { margin: 0; }
+
+/* ---------- narrow ---------- */
+
+@media (max-width: 880px) {
+  .cx-rail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-left: 24px;
+  }
+
+  .cx-rail::before {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    width: 1px;
+    height: auto;
+  }
+
+  .cx-station { padding: 0 0 24px; }
+
+  .cx-station::before { top: 6px; left: -24px; }
+
+  .cx-index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx-index li:nth-child(3) { border-left: 0; }
+  .cx-index li:nth-child(3) .cx-index-link { padding-left: 0; }
+  .cx-index li:nth-child(n + 3) { border-top: 1px solid var(--border-hairline); }
+}
+
+@media (max-width: 560px) {
+  .cx-sheet { padding: 28px 20px 64px; }
+  .cx-mast-title { font-size: var(--text-xl); }
+  .cx-deal { margin-top: 48px; }
+  .cx-index { grid-template-columns: minmax(0, 1fr); }
+  .cx-index li { border-left: 0; }
+  .cx-index li + li { border-top: 1px solid var(--border-hairline); }
+  .cx-index li:not(:first-child) .cx-index-link { padding-left: 0; }
+  .cx-index-link { padding: 12px 0 16px; }
+  .cx-term { grid-template-columns: minmax(0, 1fr); }
+  .cx-receipt-row { grid-template-columns: 96px minmax(0, 1fr); gap: 4px 16px; }
+  .cx-compare thead th:first-child,
+  .cx-compare tbody th { width: 64px; }
+  .cx-compare thead th,
+  .cx-compare tbody th,
+  .cx-compare tbody td { padding-right: 12px; }
+  .cx-refusals { padding-left: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-page { scroll-behavior: auto; }
+}
+
+/* ==========================================================================
+   WALLET (pilot tokens · non-withdrawable)
+   Appended block. Every selector is prefixed .wl- so nothing outside this
+   surface can inherit it. One display moment (the serif count), hairlines
+   between entries, mono meta. No card, no gradient, no pill, no new colour:
+   every value below is an existing token.
+   ========================================================================== */
+
+/* This surface is read, not operated: it deserves the full column rather than
+   the narrower measure the working screens use. Scoped to the wallet block only. */
+.op:has(.wl-holdings) {
+  max-width: 760px;
+}
+
+.wl-quiet {
+  max-width: 62ch;
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: var(--ink-tertiary);
+}
+
+.wl-holdings {
+  padding: 28px 0 22px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.wl-holdings-kicker {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.wl-holdings-value {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-3xl);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ink-primary);
+}
+
+.wl-holdings-note {
+  margin: 18px 0 0;
+  max-width: 62ch;
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+.wl-holdings-meta {
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  color: var(--ink-tertiary);
+}
+
+/* The two lists are rules between lines, not rows in a box. */
+
+.wl-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wl-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 20px;
+  align-items: baseline;
+  padding: 11px 0 11px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.wl-line-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wl-line-title {
+  font-size: var(--text-base);
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+.wl-line-sub {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.wl-line-rate {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  color: var(--ink-tertiary);
+  white-space: nowrap;
+}
+
+.wl-line-total,
+.wl-line-amount {
+  min-width: 4ch;
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  line-height: 1.2;
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+  color: var(--ink-primary);
+}
+
+/* A ledger entry has no rate column: the amount keeps the right edge anyway. */
+.wl-line-amount { grid-column: 2 / -1; }
+
+/* Soulbound tokens: kind, title, issuer, minted date. A revoked token is kept
+   in place and struck through — hiding it would be a quieter lie. */
+
+.wl-sbt {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: baseline;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.wl-sbt-kind {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.wl-sbt-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wl-sbt-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  line-height: 1.35;
+  color: var(--ink-primary);
+}
+
+.wl-sbt-sub {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.05em;
+  color: var(--ink-tertiary);
+}
+
+.wl-sbt-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  color: var(--ink-tertiary);
+}
+
+.wl-sbt-flag {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ep-breach);
+  white-space: nowrap;
+}
+
+.wl-sbt[data-revoked='true'] .wl-sbt-title {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  color: var(--ink-tertiary);
+}
+
+.wl-sbt[data-revoked='true'] .wl-sbt-sub {
+  color: var(--ink-tertiary);
+}
+
+@media (max-width: 640px) {
+  .wl-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+
+  .wl-line-rate { grid-column: 1 / -1; }
+
+  .wl-sbt {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+
+  .wl-sbt-kind { grid-column: 1 / -1; }
+}
+
+/* ==========================================================================
+   CONNECT — THE CONSOLE (B24)
+
+   The protocol below the fold is a document; this is where the work happens.
+   The console keeps the same rules: a hairline is structure, colour is a state,
+   and the mono face carries every machine fact. Nothing is a card on a card.
+   ========================================================================== */
+
+.cx-console { margin: 40px 0 0; }
+
+.cx-console-head .cx-caption { margin-top: 20px; }
+
+.cx-console-title {
+  margin: 12px 0 0;
+  max-width: 22ch;
+  font-family: var(--font-serif);
+  font-size: var(--text-xl, 30px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary);
+}
+
+.cx-console-lead {
+  margin: 16px 0 0;
+  max-width: 70ch;
+  font-size: var(--text-md);
+  line-height: 1.62;
+  color: var(--ink-secondary);
+}
+
+.cx-console-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: 36px;
+}
+
+.cx-subhead {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-subhead-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.cx-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 28px 0 0;
+}
+
+.cx-filter {
+  appearance: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 4px;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.cx-filter:hover { border-color: var(--border-strong); color: var(--ink-primary); }
+.cx-filter:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+.cx-filter[aria-pressed='true'] { border-color: var(--ink-primary); color: var(--ink-primary); }
+
+.cx-filter-count { color: var(--ink-tertiary); }
+
+.cx-registry-table,
+.cx-mini-table {
+  width: 100%;
+  margin: 16px 0 0;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.cx-registry-table thead th,
+.cx-mini-table thead th {
+  padding: 0 16px 8px 0;
+  border-bottom: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  vertical-align: bottom;
+}
+
+.cx-registry-table tbody th,
+.cx-registry-table tbody td,
+.cx-mini-table tbody th,
+.cx-mini-table tbody td {
+  padding: 16px 16px 16px 0;
+  border-bottom: 1px solid var(--border-hairline);
+  vertical-align: top;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.cx-registry-table tbody th { width: 44%; }
+.cx-mini-table tbody th { width: 42%; }
+
+.cx-registry-name {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.cx-registry-pub,
+.cx-registry-note,
+.cx-registry-sub {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  color: var(--ink-tertiary);
+}
+
+.cx-registry-pub { margin-top: 4px; }
+.cx-registry-note { margin-top: 8px; max-width: 52ch; line-height: 1.55; }
+.cx-registry-sub { margin-top: 4px; text-transform: uppercase; letter-spacing: 0.1em; white-space: nowrap; }
+
+/* The detail line under a row name: ids, ceilings, refusals — machine facts in
+   sentences, so it keeps normal case and wraps where the row needs it to. */
+.cx-entry-meta {
+  display: block;
+  margin-top: 8px;
+  max-width: 52ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+  color: var(--ink-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.cx-registry-table td[data-tone='ok'],
+.cx-mini-table td[data-tone='ok'] { color: var(--ink-primary); }
+.cx-registry-table td[data-tone='unreachable'],
+.cx-mini-table td[data-tone='unreachable'] { color: var(--ep-breach); }
+.cx-registry-table td[data-tone='unknown'],
+.cx-mini-table td[data-tone='unknown'] { color: var(--ink-tertiary); }
+
+.cx-check {
+  appearance: none;
+  display: inline-block;
+  margin-top: 8px;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.cx-check:hover { color: var(--ink-primary); border-bottom-color: var(--ink-primary); }
+.cx-check:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 3px; }
+.cx-check:disabled { color: var(--ink-tertiary); border-bottom-color: var(--border-hairline); cursor: default; }
+
+/* In a table cell an action starts its own line; the cell text above it is a
+   value, not a label for the button. */
+.cx-registry-table .cx-check,
+.cx-mini-table .cx-check { display: block; }
+
+.cx-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 20px;
+}
+
+.cx-form .op-field input,
+.cx-form .op-field select {
+  width: 100%;
+}
+
+.cx-secret {
+  margin: 28px 0 0;
+  padding: 20px 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-raised, transparent);
+}
+
+.cx-secret-title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-secret-value {
+  display: block;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 4px;
+  background: var(--surface-sunken, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.cx-secret-note {
+  margin: 12px 0 0;
+  max-width: 68ch;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.cx-secret code,
+.cx-console-lead code,
+.cx-note code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  padding: 1px 4px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 3px;
+  background: var(--surface-sunken, transparent);
+}
+
+@media (max-width: 860px) {
+  .cx-console-grid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .cx-registry-table { display: block; overflow-x: auto; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cx-console,
+  .cx-deal {
+    animation: cx-enter 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-console,
+  .cx-deal { animation: none; }
+}
+
+@keyframes cx-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   CONNECT — INDUSTRIAL PASS (Swiss print + telemetry)
+
+   The console is a printed instrument, not a page of cards: every corner is
+   90 degrees, every divider is a hairline on the grid, and every machine fact
+   is tabular mono. Colour is a state only; the one red means a broken path.
+   No second navigation: the workspace navigator is the surface switch.
+   ========================================================================== */
+
+.cx-page .cx-masthead {
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+/* The masthead names the view; nothing else explains it. */
+.cx-mast-title {
+  margin: 14px 0 0;
+  max-width: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-lg, 20px);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Readout: totals as a ruled strip, never as loose chips. */
+.cx-readout {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  margin: 28px 0 0;
+  background: var(--border-hairline);
+  border: 1px solid var(--border-hairline);
+}
+
+.cx-readout-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--bg-canvas);
+}
+
+.cx-readout-cell dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-readout-cell dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-lg, 20px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--ink-primary);
+}
+
+.cx-readout-cell[data-tone='broken'] dd { color: var(--ep-breach, #8a2f26); }
+
+/* Squares, everywhere the console draws a control. */
+.cx-page .cx-filter,
+.cx-page .cx-check,
+.cx-page .cx-secret,
+.cx-page .cx-form input,
+.cx-page .cx-form select,
+.cx-page .cx-form textarea,
+.cx-page .cx-keyform input {
+  border-radius: 0;
+}
+
+/* The registry reads as a ledger: tight rows, hairline rules, no zebra. */
+.cx-page .cx-registry-table thead th,
+.cx-page .cx-mini-table thead th {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ink-primary);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+}
+
+.cx-page .cx-registry-table tbody th,
+.cx-page .cx-registry-table tbody td {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .cx-readout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ==========================================================================
+   CONNECT — SPEC SHEET (Protocol)
+
+   A rule, the endpoint that enforces it, its evidence state and the gap.
+   Evidence is typed, not decorated: VERIFIED reads as ink, PROTOTYPE as
+   secondary, TARGET and POLICY as a marked state.
+   ========================================================================== */
+
+.cx-route {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.cx-spec tbody td[data-tone] { font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: 0.1em; }
+.cx-spec tbody tr[data-evidence='POLICY'] td[data-tone] { color: var(--ep-breach, #8a2f26); }
+.cx-spec tbody tr[data-evidence='TARGET'] td[data-tone] { color: var(--ink-tertiary); }
+
+.cx-spec-readout {
+  align-items: start;
+  margin-top: 36px;
+}
+
+.cx-spec-readout .cx-receipt { margin-top: 12px; }
+
+.cx-spec { table-layout: fixed; }
+.cx-spec th:nth-child(1), .cx-spec td:nth-child(1) { width: 38%; }
+.cx-spec th:nth-child(2), .cx-spec td:nth-child(2) { width: 30%; }
+.cx-spec th:nth-child(3), .cx-spec td:nth-child(3) { width: 16%; }
+.cx-spec .cx-registry-pub { margin-top: 2px; }
+
+/* ==========================================================================
+   CONNECT — CONNECTIONS (list beside inspector)
+   Appended block, every selector prefixed .cx-. The Linear shape, in this
+   product's ink: the list is grouped by lifecycle with a count per group, and
+   the selected connection is read completely in a panel beside it. Nothing is
+   a card; a group heading and a hairline carry the structure, and the only
+   colour is the state a record is already in.
+   ========================================================================== */
+
+.cx-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 328px;
+  gap: 0 36px;
+  align-items: start;
+  margin-top: 24px;
+}
+
+.cx-split-list { min-width: 0; }
+
+.cx-split-inspector {
+  min-width: 0;
+  /* Tall enough to read, short enough that the forms below are one scroll
+     away; the panel scrolls on its own once a filter leaves it sticky. */
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 8px;
+}
+
+.cx-group-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 0 8px;
+  border-bottom: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.cx-group-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-tertiary);
+}
+
+.cx-connection-group + .cx-connection-group { margin-top: 28px; }
+
+.cx-group-empty {
+  margin: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  color: var(--ink-tertiary);
+}
+
+.cx-connection-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cx-connection-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  align-items: start;
+  width: 100%;
+  padding: 12px 12px 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--border-hairline);
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.cx-connection-row:hover { background: var(--bg-hover); }
+
+.cx-connection-row:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: -2px;
+}
+
+/* Selection is stated, not implied: a rule and a wash on the row, so the
+   reader can find it again after the inspector takes their eye. */
+.cx-connection-row[aria-current='true'] {
+  border-left-color: var(--ink-primary);
+  background: var(--bg-selected);
+}
+
+.cx-connection-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3.0px;
+  min-width: 0;
+}
+
+.cx-connection-row-ref {
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.cx-connection-row-provider {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.cx-connection-row-meta {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.02em;
+  color: var(--ink-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.cx-connection-row-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cx-connection-status {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.cx-connection-status[data-status='active'] { color: var(--ep-verified); }
+.cx-connection-status[data-status='requested'],
+.cx-connection-status[data-status='provisioned'] { color: var(--ep-contested); }
+.cx-connection-status[data-status='paused'] { color: var(--ink-tertiary); }
+.cx-connection-status[data-status='revoked'] { color: var(--ep-breach); }
+
+.cx-connection-row-last {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-tertiary);
+}
+
+.cx-list-state {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+/* ---- the inspector ---- */
+
+.cx-inspector {
+  padding: 16px 16px 20px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+}
+
+.cx-inspector:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+.cx-inspector-head { padding-bottom: 12px; border-bottom: 1px solid var(--border-strong); }
+
+.cx-inspector-kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.cx-inspector-title {
+  margin: 8px 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.cx-inspector-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.cx-inspector-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-tertiary);
+}
+
+.cx-inspector-status[data-status='active'] { color: var(--ep-verified); }
+.cx-inspector-status[data-status='active'] .cx-inspector-dot { background: var(--ep-verified); }
+.cx-inspector-status[data-status='requested'],
+.cx-inspector-status[data-status='provisioned'] { color: var(--ep-contested); }
+.cx-inspector-status[data-status='requested'] .cx-inspector-dot,
+.cx-inspector-status[data-status='provisioned'] .cx-inspector-dot { background: var(--ep-contested); }
+.cx-inspector-status[data-status='revoked'] { color: var(--ep-breach); }
+.cx-inspector-status[data-status='revoked'] .cx-inspector-dot { background: var(--ep-breach); }
+
+.cx-inspector-fields { margin: 4px 0 0; }
+
+.cx-inspector-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cx-inspector-field dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.cx-inspector-field dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.cx-inspector-block { margin-top: 20px; }
+
+.cx-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+
+.cx-check--danger { color: var(--ep-breach); border-bottom-color: var(--ep-breach-border); }
+.cx-check--danger:hover { color: var(--ep-breach); border-bottom-color: var(--ep-breach); }
+
+.cx-inspector-history {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.cx-inspector-history li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cx-inspector-history-action {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-primary);
+}
+
+.cx-inspector-history-meta {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+  color: var(--ink-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.cx-inspector-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+
+.cx-inspector-empty { padding: 24px 0; }
+.cx-inspector-empty-title { margin: 0; font-size: var(--text-md); font-weight: 500; color: var(--ink-primary); }
+.cx-inspector-empty-hint { margin: 8px 0 0; max-width: 40ch; font-size: var(--text-sm); line-height: 1.55; color: var(--ink-tertiary); }
+
+.cx-note--breach { color: var(--ep-breach); }
+
+/* Below ~1100 the two panels stop sharing a row: the inspector follows the
+   list, still whole, never overlaying it. */
+@media (max-width: 1100px) {
+  .cx-split { grid-template-columns: minmax(0, 1fr); }
+  .cx-split-inspector {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    margin-top: 24px;
+  }
+  .cx-inspector { padding: 16px; }
+}
+
+@media (max-width: 720px) {
+  .cx-connection-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .cx-connection-row-state { flex-direction: row; align-items: baseline; gap: 10px; }
+}
+
+/* ==========================================================================
+   COMMUNITY — filter rail, cards, inspector
+   Appended block, every selector prefixed .op-community or .op-filter/.op-inspector.
+   The Decidim shape in this product's ink: a left rail with a count per filter,
+   cards carrying one status badge and one action, the detail in the inspector.
+   ========================================================================== */
+
+.op-community-layout {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr) 304px;
+  gap: 0 32px;
+  align-items: start;
+  margin-top: 24px;
+}
+
+.op-community-rail {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  padding-bottom: 8px;
+}
+
+.op-filter-group + .op-filter-group { margin-top: 20px; }
+
+.op-filter-heading {
+  margin: 0 0 2px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.op-filter-buttons {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.op-filter-button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 8px 7px 6px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid var(--border-hairline);
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.op-filter-button:hover { color: var(--ink-primary); background: var(--bg-hover); }
+
+.op-filter-button:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: -2px; }
+
+.op-filter-button[aria-pressed='true'] {
+  border-left-color: var(--ink-primary);
+  color: var(--ink-primary);
+  font-weight: 500;
+}
+
+.op-filter-button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+
+.op-filter-count {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-tertiary);
+}
+
+.op-filter-button[aria-pressed='true'] .op-filter-count { color: var(--ink-primary); }
+
+.op-community-main { min-width: 0; }
+
+.op-community-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.op-community-list-head .op-section-meta {
+  display: block;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.op-community-list { list-style: none; margin: 0; padding: 0; }
+
+.op-community-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  align-items: start;
+  width: 100%;
+  padding: 14px 10px 14px 10px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid var(--border-hairline);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.op-community-card:hover { background: var(--bg-hover); }
+.op-community-card:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: -2px; }
+.op-community-card[aria-current='true'] { border-left-color: var(--ink-primary); background: var(--bg-selected); }
+
+.op-community-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3.0px;
+  min-width: 0;
+}
+
+.op-community-card-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.op-community-card-title {
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.42;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.op-community-card-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.op-community-card-meta {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.02em;
+  color: var(--ink-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.op-community-card-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.op-community-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.op-community-card:hover .op-community-card-action,
+.op-community-card[aria-current='true'] .op-community-card-action { color: var(--ink-primary); }
+
+.op-community-inspector {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 16px 20px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+}
+
+.op-community-inspector:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+
+.op-inspector-kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.op-inspector-title {
+  margin: 8px 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.op-inspector-summary {
+  margin: 10px 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.op-inspector-status { margin-top: 12px; }
+
+.op-inspector-fields { margin: 12px 0 0; }
+
+.op-inspector-fields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.op-inspector-fields dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.op-inspector-fields dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.op-inspector-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+
+.op-inspector-tag {
+  padding: 1px 7px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-secondary);
+}
+
+.op-inspector-actions { margin-top: 16px; }
+.op-inspector-copied { margin: 8px 0 0; font-size: var(--text-xs); line-height: 1.5; color: var(--ink-secondary); overflow-wrap: anywhere; }
+.op-inspector-empty { padding: 24px 0; }
+.op-inspector-empty-title { margin: 0; font-size: var(--text-md); font-weight: 500; color: var(--ink-primary); }
+.op-inspector-empty-hint { margin: 8px 0 0; font-size: var(--text-sm); line-height: 1.55; color: var(--ink-tertiary); }
+.op-inspector-empty .op-btn { margin-top: 12px; }
+
+/* The publish form's own status line: quiet while waiting, plain when refused. */
+.op-form-status {
+  min-height: 0;
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.02em;
+  color: var(--ink-tertiary);
+}
+
+.op-form-status:empty { display: none; }
+
+.op-community-refusal { margin-top: 20px; }
+
+/* ~1100: the inspector drops below the list rather than squeezing the cards. */
+@media (max-width: 1100px) {
+  .op-community-layout { grid-template-columns: 208px minmax(0, 1fr); }
+  .op-community-inspector {
+    grid-column: 1 / -1;
+    position: static;
+    max-height: none;
+    overflow: visible;
+    margin-top: 24px;
+  }
+}
+
+/* ~900: the rail becomes a strip above the list, not a column beside it. */
+@media (max-width: 900px) {
+  .op-community-layout { grid-template-columns: minmax(0, 1fr); }
+  .op-community-rail {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 28px;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+  .op-filter-group { flex: 1 1 240px; min-width: 0; }
+  .op-filter-group + .op-filter-group { margin-top: 0; }
+  .op-filter-buttons { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .op-filter-button {
+    border: 1px solid var(--border-hairline);
+    border-left-width: 1px;
+    padding: 4px 10px;
+    gap: 8px;
+    font-size: var(--text-xs);
+  }
+  .op-filter-button[aria-pressed='true'] { border-color: var(--ink-primary); }
+}
+
+@media (max-width: 720px) {
+  .op-community-card { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .op-community-card-side { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-connection-row,
+  .op-community-card { transition: none; }
 }
