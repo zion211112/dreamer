@@ -223,16 +223,20 @@ export function initAgentSchema(db: KernelStore, rawHandle?: unknown): void {
   // Additive: an export names the organisation by institution, and the bridge
   // did not exist. SQLite has no ADD COLUMN IF NOT EXISTS, so the failure of a
   // second application is the idempotent path.
-  try {
-    db.exec('ALTER TABLE pilot_organisations ADD COLUMN kernel_institution_id TEXT');
-  } catch {
-    /* column already present */
-  }
-  try {
-    db.exec('ALTER TABLE knowledge_records ADD COLUMN generated_by_json TEXT');
-  } catch {
-    /* column already present */
-  }
+  // The store's `exec` is async: a duplicate-column error arrives as a rejected
+  // promise, not a thrown one, so it is handled with `.catch` and not a
+  // try/catch — an unhandled rejection here killed the process on every boot
+  // against a database that already had the column.
+  void db
+    .exec('ALTER TABLE pilot_organisations ADD COLUMN kernel_institution_id TEXT')
+    .catch(() => {
+      /* column already present */
+    });
+  void db
+    .exec('ALTER TABLE knowledge_records ADD COLUMN generated_by_json TEXT')
+    .catch(() => {
+      /* column already present */
+    });
   // An imported organisation has no `pilot_persons` row to point at, and the
   // person who created it lives in the exporting deployment, not here. The
   // export keeps their identity; this column keeps it legible on import.
