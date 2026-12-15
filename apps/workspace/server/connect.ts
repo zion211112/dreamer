@@ -718,12 +718,30 @@ export interface EventRecord {
   attempts: DeliveryAttempt[];
 }
 
-export async function listEvents(db: KernelStore, limit = 50): Promise<EventRecord[]> {
+export interface EventVisibilityScope {
+  privileged: boolean;
+  institutionId: string;
+  undertakingIds: ReadonlySet<string>;
+}
+
+export async function listEvents(
+  db: KernelStore,
+  limit = 50,
+  scope?: EventVisibilityScope,
+): Promise<EventRecord[]> {
   const capped = Math.min(Math.max(Number(limit) || 50, 1), 200);
-  const events = await db.all<OutboxRow>(
-    'SELECT * FROM outbox_events ORDER BY created_at DESC LIMIT $1',
-    [capped],
-  );
+  // Filter by the caller's scope before applying the limit, so hidden events
+  // can never crowd out the caller's own older ones.
+  const rows = await db.all<OutboxRow>('SELECT * FROM outbox_events ORDER BY created_at DESC', []);
+  const events = rows
+    .filter(
+      (row) =>
+        !scope ||
+        scope.privileged ||
+        row.institution_id === scope.institutionId ||
+        scope.undertakingIds.has(row.aggregate_id),
+    )
+    .slice(0, capped);
   const results: EventRecord[] = [];
   for (const event of events) {
     const rows = await db.all<{

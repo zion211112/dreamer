@@ -380,3 +380,104 @@ describe('portable record reads', () => {
     expect(body.code).toBe('FORBIDDEN');
   });
 });
+
+describe('ledger and event visibility', () => {
+  let viewer: SignedIn;
+  let ownUndertakingId = '';
+
+  beforeAll(async () => {
+    viewer = await register('Viewer Three', 'viewer@example.com');
+
+    // A plain personal write: one undertaking, one ledger entry, one outbox event.
+    const created = await fetch(base + '/api/commands/execute', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: viewer.cookie,
+        'x-csrf-token': viewer.csrf,
+      },
+      body: JSON.stringify({
+        command: 'create_personal_undertaking',
+        payload: {
+          templateId: 'build_or_repair',
+          title: 'Viewer private repair',
+          description: 'Personal work used to check ledger and event scope.',
+        },
+      }),
+    });
+    expect(created.status).toBe(200);
+    const body = (await created.json()) as { result: { undertaking: { id: string } } };
+    ownUndertakingId = body.result.undertaking.id;
+  });
+
+  it('shows a new reader their own ledger entry and no other person’s', async () => {
+    const viewerResponse = await fetch(base + '/api/provenance?limit=200', {
+      headers: { cookie: viewer.cookie },
+    });
+    expect(viewerResponse.status).toBe(200);
+    const viewerLedger = (await viewerResponse.json()) as {
+      entries: Array<{ actorId: string; institutionId: string; entityId: string }>;
+      total: number;
+    };
+    expect(viewerLedger.entries.some((entry) => entry.entityId === ownUndertakingId)).toBe(true);
+    expect(viewerLedger.total).toBe(viewerLedger.entries.length);
+
+    const builderResponse = await fetch(base + '/api/provenance?limit=200', {
+      headers: { cookie: builder.cookie },
+    });
+    const builderLedger = (await builderResponse.json()) as {
+      entries: Array<{ actorId: string; entityId: string }>;
+    };
+    // Builder's own entries stay visible to the builder...
+    expect(builderLedger.entries.some((entry) => entry.actorId === builder.actorId)).toBe(true);
+    // ...and the viewer's personal entry never enters the builder's ledger.
+    expect(builderLedger.entries.some((entry) => entry.entityId === ownUndertakingId)).toBe(false);
+  });
+
+  it('keeps bootstrap outbox, bootstrap ledger and Connect events in agreement', async () => {
+    const viewerEventsResponse = await fetch(base + '/api/connect/events', {
+      headers: { cookie: viewer.cookie },
+    });
+    expect(viewerEventsResponse.status).toBe(200);
+    const viewerEvents = (await viewerEventsResponse.json()) as {
+      events: Array<{ id: string; aggregateId: string }>;
+    };
+    expect(viewerEvents.events.some((event) => event.aggregateId === ownUndertakingId)).toBe(true);
+
+    const viewerBootstrapResponse = await fetch(base + '/api/bootstrap', {
+      headers: { cookie: viewer.cookie },
+    });
+    const viewerBootstrap = (await viewerBootstrapResponse.json()) as {
+      outbox: Array<{ id: string }>;
+      provenance: Array<{ entityId: string }>;
+    };
+    // Records' outbox count and Connect's event list are the same scoped set.
+    expect(viewerBootstrap.outbox.map((row) => row.id)).toEqual(
+      viewerEvents.events.map((row) => row.id)
+    );
+    expect(viewerBootstrap.provenance.some((entry) => entry.entityId === ownUndertakingId)).toBe(
+      true
+    );
+
+    const builderEventsResponse = await fetch(base + '/api/connect/events', {
+      headers: { cookie: builder.cookie },
+    });
+    const builderEvents = (await builderEventsResponse.json()) as {
+      events: Array<{ aggregateId: string }>;
+    };
+    expect(builderEvents.events.some((event) => event.aggregateId === ownUndertakingId)).toBe(false);
+
+    const builderBootstrap = (await (
+      await fetch(base + '/api/bootstrap', { headers: { cookie: builder.cookie } })
+    ).json()) as {
+      outbox: Array<{ aggregateId: string }>;
+      provenance: Array<{ entityId: string }>;
+    };
+    expect(builderBootstrap.outbox.some((event) => event.aggregateId === ownUndertakingId)).toBe(
+      false
+    );
+    expect(builderBootstrap.provenance.some((entry) => entry.entityId === ownUndertakingId)).toBe(
+      false
+    );
+  });
+});

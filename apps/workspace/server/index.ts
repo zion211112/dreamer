@@ -121,6 +121,7 @@ import {
   executeCommand,
   exportClaimVcBundle,
   getBootstrap,
+  getLedgerScope,
   getProvenancePage,
   getUndertakingDossier,
   verifyProvenanceChain,
@@ -1123,7 +1124,13 @@ app.get('/api/connect/events', async (req, res) => {
   try {
     const identity = await requireIdentity(req, res);
     if (!identity) return;
-    res.json({ events: await listEvents(db, Number(req.query.limit ?? 40)) });
+    res.json({
+      events: await listEvents(
+        db,
+        Number(req.query.limit ?? 40),
+        await getLedgerScope(db, identity.actorId)
+      ),
+    });
   } catch (err) {
     handleConnectError(res, err);
   }
@@ -1673,6 +1680,7 @@ app.get('/api/provenance', async (req, res) => {
       await getProvenancePage(db, {
         before: Number.isFinite(rawBefore) ? rawBefore : undefined,
         limit: Number.isFinite(rawLimit) ? rawLimit : undefined,
+        scope: await getLedgerScope(db, identity.actorId),
       })
     );
   } catch (err) {

@@ -436,6 +436,71 @@ function canViewUndertaking(actor: Actor, u: Undertaking): boolean {
   return false;
 }
 
+/**
+ * Institutions that oversee the whole network and may read every ledger row
+ * and outbox event. Everyone else reads only their own institution's rows and
+ * the rows of undertakings and knowledge they can already view.
+ */
+const LEDGER_OVERSEER_INSTITUTIONS = new Set([
+  'INST-KRY-EDU',
+  'INST-KRY-FIN',
+  'INST-APTLABS',
+  'INST-COMMONS',
+]);
+
+export interface LedgerScope {
+  privileged: boolean;
+  institutionId: string;
+  undertakingIds: ReadonlySet<string>;
+  knowledgeIds: ReadonlySet<string>;
+}
+
+export function ledgerScopeFor(
+  actor: { institutionId: string },
+  undertakingIds: Iterable<string>,
+  knowledgeIds: Iterable<string>
+): LedgerScope {
+  return {
+    privileged: LEDGER_OVERSEER_INSTITUTIONS.has(actor.institutionId),
+    institutionId: actor.institutionId,
+    undertakingIds: new Set(undertakingIds),
+    knowledgeIds: new Set(knowledgeIds),
+  };
+}
+
+/** One visibility rule for the bootstrap, the paged ledger and Connect events. */
+export function isLedgerRowVisible(
+  scope: LedgerScope,
+  row: { institutionId: string; entityId: string; entityType?: string }
+): boolean {
+  if (scope.privileged) return true;
+  if (row.institutionId === scope.institutionId) return true;
+  if (scope.undertakingIds.has(row.entityId)) return true;
+  return row.entityType === 'knowledge' && scope.knowledgeIds.has(row.entityId);
+}
+
+/** The scope for routes that do not build the whole bootstrap payload. */
+export async function getLedgerScope(db: KernelStore, actorId: string): Promise<LedgerScope> {
+  const actor = await getActorOrThrow(db, actorId);
+  const allUndertakings = (await db.all('SELECT * FROM undertakings', [])).map(mapUndertakingRaw);
+  const undertakingIds = allUndertakings
+    .filter((u) => canViewUndertaking(actor, u))
+    .map((u) => u.id);
+  const undParticipants = new Map(allUndertakings.map((u) => [u.id, u.participatingInstitutionIds]));
+  const knowledge = (await db.all('SELECT * FROM knowledge_records', [])).map(mapKnowledge);
+  const knowledgeIds = knowledge
+    .filter((k) =>
+      canViewScope(
+        actor,
+        k.visibilityScope,
+        k.institutionId,
+        k.undertakingId ? undParticipants.get(k.undertakingId) ?? [] : []
+      )
+    )
+    .map((k) => k.id);
+  return ledgerScopeFor(actor, undertakingIds, knowledgeIds);
+}
+
 function applyUndertakingRedaction(actor: Actor, u: Undertaking): Undertaking {
   // External contractors do not see host department's internal budget ceiling
   if (actor.institutionId === 'INST-RVSW-CON') {
@@ -704,29 +769,32 @@ export async function getBootstrap(db: KernelStore, actorId: string): Promise<Bo
       )
     );
 
+  const ledgerScope = ledgerScopeFor(
+    currentActor,
+    visibleUndIds,
+    knowledge.map((k) => k.id)
+  );
+
   const workflows = (await db.all('SELECT * FROM workflow_definitions ORDER BY code, version DESC', []))
     .map(mapWorkflow);
 
   const studioExtensions = (await db.all('SELECT * FROM studio_extensions ORDER BY kind, name', []))
     .map(mapStudioExt);
 
-  const outbox = (await db.all('SELECT * FROM outbox_events ORDER BY created_at DESC LIMIT 40', []))
+  // Both lists are filtered by the reader's scope before the window is taken,
+  // so a new account never sees another person's personal entries and the
+  // ledger total matches what the reader may actually read.
+  const outbox = (await db.all('SELECT * FROM outbox_events ORDER BY created_at DESC', []))
     .map(mapOutbox)
-    .filter(
-      (o) =>
-        currentActor.institutionId === 'INST-KRY-EDU' ||
-        currentActor.institutionId === 'INST-KRY-FIN' ||
-        o.institutionId === currentActor.institutionId ||
-        visibleUndIds.has(o.aggregateId)
-    );
+    .filter((o) =>
+      isLedgerRowVisible(ledgerScope, { institutionId: o.institutionId, entityId: o.aggregateId })
+    )
+    .slice(0, 40);
 
-  const provenance = (await db.all('SELECT * FROM provenance_log ORDER BY seq DESC LIMIT 60', []))
-    .map(mapProvenance);
-  // The window is the newest 60; the total says how much ledger the window hides,
-  // so "60 entries in view" is never mistaken for "60 entries exist".
-  const provenanceTotal =
-    (await db.one('SELECT COUNT(*) AS n FROM provenance_log', []) as { n: number } | undefined)?.n ??
-    provenance.length;
+  const { entries: provenance, total: provenanceTotal } = await getProvenancePage(db, {
+    limit: 60,
+    scope: ledgerScope,
+  });
 
   const openSyncConflicts = activities.filter(
     (a) => a.syncConflict && !a.syncConflict.resolved
@@ -845,18 +913,29 @@ export async function verifyProvenanceChain(
  */
 export async function getProvenancePage(
   db: KernelStore,
-  options: { before?: number; limit?: number } = {}
+  options: { before?: number; limit?: number; scope?: LedgerScope } = {}
 ): Promise<{ entries: ProvenanceEntry[]; total: number }> {
   const limit = Math.min(Math.max(Number.isFinite(options.limit) ? Number(options.limit) : 60, 1), 200);
   const before = Number.isFinite(options.before) ? Number(options.before) : null;
-  const rows =
-    before === null
-      ? await db.all('SELECT * FROM provenance_log ORDER BY seq DESC LIMIT $1', [limit])
-      : await db.all('SELECT * FROM provenance_log WHERE seq < $1 ORDER BY seq DESC LIMIT $2', [before, limit]);
-  const total =
-    (await db.one('SELECT COUNT(*) AS n FROM provenance_log', []) as { n: number } | undefined)?.n ??
-    rows.length;
-  return { entries: rows.map(mapProvenance), total };
+  // Visibility is per row and can skip other actors' entries, so the window is
+  // taken after filtering rather than by SQL LIMIT. A cursor page therefore
+  // never comes back short while older visible rows still exist, and the total
+  // counts only rows this reader may see.
+  const rows = await db.all('SELECT * FROM provenance_log ORDER BY seq DESC', []);
+  const visible = rows
+    .map(mapProvenance)
+    .filter((entry) =>
+      !options.scope ||
+      isLedgerRowVisible(options.scope, {
+        institutionId: entry.institutionId,
+        entityId: entry.entityId,
+        entityType: entry.entityType,
+      })
+    );
+  const entries = visible
+    .filter((entry) => before === null || entry.seq < before)
+    .slice(0, limit);
+  return { entries, total: visible.length };
 }
 
 

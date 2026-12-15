@@ -144,8 +144,14 @@ export function App() {
       return 'mineral';
     }
   });
-  const monotonicActorId = String(actorId?.replace(/\D/g, '').slice(0, 4) ?? '····');
   const actorName = data?.currentActor?.name ?? '';
+  const actorInitials =
+    actorName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || '··';
 
   const [exportedVc, setExportedVc] = useState<VerifiableEvidenceBundle | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -639,7 +645,7 @@ export function App() {
             aria-label="Account and settings"
             aria-expanded={profileOpen}
           >
-            <span className="profile-mini-avatar-inline mono">{monotonicActorId}</span>
+            <span className="profile-mini-avatar-inline mono">{actorInitials}</span>
           </button>
           <button
             className="rail-icon-btn agent-dock-trigger"

@@ -74,7 +74,7 @@ export function Tools() {
       </p>
 
       {tools.state === 'ok' ? (
-        <dl className="cx-readout" aria-label="Gateway totals">
+        <dl className="cx-readout cx-readout--four" aria-label="Gateway totals">
           <div className="cx-readout-cell">
             <dt>tools offered</dt>
             <dd>{String(toolRows.length).padStart(2, '0')}</dd>

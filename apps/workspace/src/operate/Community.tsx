@@ -428,22 +428,27 @@ export function CommunitySurface({
     };
   })();
 
+  const openWork = data.human.opportunities.filter((item) => item.status === 'open').length;
+
   return (
     <Surface
       eyebrow={<span>{data.currentInstitution.name}</span>}
       title="Community"
       lead={
-        data.human.opportunities.filter((item) => item.status === 'open').length +
-        ' pieces of paid work are open to the network, ' +
+        openWork +
+        (openWork === 1 ? ' piece of paid work is' : ' pieces of paid work are') +
+        ' open to the network, ' +
         data.actors.length +
-        ' people are visible to you, and ' +
+        (data.actors.length === 1 ? ' person is' : ' people are') +
+        ' visible to you, and ' +
         data.knowledge.length +
-        ' lessons are in the commons. Nothing here is a feed for its own sake.'
+        (data.knowledge.length === 1 ? ' lesson is' : ' lessons are') +
+        ' in the commons. Nothing here is a feed for its own sake.'
       }
       aside={
         <>
           <span className="op-aside-line">
-            {data.human.opportunities.filter((item) => item.status === 'open').length} open opportunities
+            {openWork} open {openWork === 1 ? 'opportunity' : 'opportunities'}
           </span>
           <span className="op-aside-line">{data.currentActor.permissions.length} authorities held</span>
         </>

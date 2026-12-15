@@ -161,6 +161,12 @@ export function StudioSurface({
   const [newChecklistItem, setNewChecklistItem] = useState('');
   const logSeq = useRef(0);
   const stageWrap = useRef<HTMLDivElement | null>(null);
+  // The canvas opens at a zoom that fits the whole stage machine. A manual
+  // zoom holds until the workflow changes or the reader presses FIT.
+  const manualZoom = useRef(false);
+  const fitPending = useRef(true);
+  const positionsRef = useRef(positions);
+  positionsRef.current = positions;
 
   const workflow = useMemo(
     () => workflows.find((item) => item.id === activeId) ?? null,
@@ -176,6 +182,14 @@ export function StudioSurface({
     setLog((prev) => [{ id: logSeq.current, at: stamp(), kind, text }, ...prev].slice(0, 40));
   }, []);
 
+  const fitWidth = useCallback((layout: Record<string, Point>) => {
+    const width = stageWrap.current?.clientWidth ?? 0;
+    if (!width) return;
+    const size = worldSize(layout);
+    const next = Math.max(0.4, Math.min(1.15, (width - 32) / size.width));
+    setZoom(Number(next.toFixed(2)));
+  }, []);
+
   useEffect(() => {
     // A save returns a new draft id; the refreshed payload may arrive a tick
     // later. Keep the working draft until it does instead of blanking the deck.
@@ -189,11 +203,29 @@ export function StudioSurface({
       }
       return layout;
     });
+    manualZoom.current = false;
+    fitPending.current = true;
     setSelection(null);
     setSimulation(null);
     setDirty(false);
     setLinkFrom(null);
   }, [workflow?.id, workflow?.version]);
+
+  useEffect(() => {
+    if (!draft || !fitPending.current) return;
+    fitPending.current = false;
+    fitWidth(positions);
+  }, [draft, positions, fitWidth]);
+
+  useEffect(() => {
+    const element = stageWrap.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (!manualZoom.current) fitWidth(positionsRef.current);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [draft?.workflowId, fitWidth]);
 
   /* The validation the reader sees is the kernel's, not a local guess. */
   useEffect(() => {
@@ -521,10 +553,8 @@ export function StudioSurface({
 
   function fitCanvas() {
     if (!draft) return;
-    const width = stageWrap.current?.clientWidth ?? 900;
-    const size = worldSize(positions);
-    const next = Math.max(0.4, Math.min(1.15, (width - 32) / size.width));
-    setZoom(Number(next.toFixed(2)));
+    manualZoom.current = false;
+    fitWidth(positions);
   }
 
   if (workflows.length === 0) {
@@ -777,7 +807,10 @@ export function StudioSurface({
               <div className="st-zoom" role="group" aria-label="Canvas zoom">
                 <button
                   type="button"
-                  onClick={() => setZoom((value) => Math.max(0.4, Number((value - 0.1).toFixed(2))))}
+                  onClick={() => {
+                    manualZoom.current = true;
+                    setZoom((value) => Math.max(0.4, Number((value - 0.1).toFixed(2))));
+                  }}
                   aria-label="Zoom out"
                 >
                   <Minus size={12} aria-hidden="true" />
@@ -785,7 +818,10 @@ export function StudioSurface({
                 <output className="mono">{Math.round(zoom * 100)}%</output>
                 <button
                   type="button"
-                  onClick={() => setZoom((value) => Math.min(1.4, Number((value + 0.1).toFixed(2))))}
+                  onClick={() => {
+                    manualZoom.current = true;
+                    setZoom((value) => Math.min(1.4, Number((value + 0.1).toFixed(2))));
+                  }}
                   aria-label="Zoom in"
                 >
                   <Plus size={12} aria-hidden="true" />

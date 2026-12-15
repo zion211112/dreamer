@@ -119,7 +119,7 @@ export function TodaySurface({
           ) : null}
 
           {critical.length > 0 ? (
-            <Section title="Needs a decision" meta={critical.length + ' items'}>
+            <Section title="Needs a decision" meta={critical.length + (critical.length === 1 ? ' item' : ' items')}>
               <div className="op-rows">
                 {critical.map((item) => (
                   <Row
@@ -137,7 +137,7 @@ export function TodaySurface({
           ) : null}
 
           {attention.length > 0 ? (
-            <Section title="Waiting on you" meta={attention.length + ' items'}>
+            <Section title="Waiting on you" meta={attention.length + (attention.length === 1 ? ' item' : ' items')}>
               <div className="op-rows">
                 {attention.map((item) => (
                   <Row
@@ -155,7 +155,7 @@ export function TodaySurface({
           ) : null}
 
           {info.length > 0 ? (
-            <Section title="Context" meta={info.length + ' items'}>
+            <Section title="Context" meta={info.length + (info.length === 1 ? ' item' : ' items')}>
               <div className="op-rows">
                 {info.map((item) => (
                   <Row

@@ -196,12 +196,16 @@ export function MyWorkSurface({
   );
 
   const lead =
-    data.undertakings.length + ' undertakings are in your scope, holding ' + money(envelope) + ' in authorised envelopes. ' +
+    data.undertakings.length +
+    (data.undertakings.length === 1 ? ' undertaking is' : ' undertakings are') +
+    ' in your scope, holding ' + money(envelope) + ' in authorised envelopes. ' +
     (attention.length > 0
       ? attention.length === 1
         ? 'One of them needs attention before it can close.'
         : attention.length + ' of them need attention before they can close.'
-      : 'None of them are blocked.');
+      : data.undertakings.length === 1
+        ? 'It is not blocked.'
+        : 'None of them are blocked.');
 
   return (
     <Surface
@@ -234,7 +238,7 @@ export function MyWorkSurface({
             onClick={() => openPickerFor(null)}
           >
             <Plus size={12} aria-hidden="true" />
-            + New
+            New
           </button>
         ) : null}
       </div>
