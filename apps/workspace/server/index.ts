@@ -319,6 +319,9 @@ app.use(async (req, res, next) => {
 // or expired session is left unattached; the route answers 401 itself.
 app.use(async (req, res, next) => {
   if (res.locals.identity) return next();
+  // The auth router owns its own session read: attaching the cookie identity
+  // first would make `/api/auth/session` answer with the bearer shape.
+  if (req.path.startsWith('/api/auth/')) return next();
   try {
     const identity = await resolveIdentity(req);
     if (identity) res.locals.identity = identity;

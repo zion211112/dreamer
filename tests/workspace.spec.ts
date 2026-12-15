@@ -329,4 +329,37 @@ test.describe('operator workspace', () => {
     );
     expect(overflow).toBe(0);
   });
+
+  test('opens the network graph from the operator navigator', async ({ page }) => {
+    await enterWorkspace(page);
+    await page.locator('.nav-item', { hasText: 'Network' }).first().click();
+    await expect(page.locator('.net-title')).toHaveText('Network');
+    await expect(page.locator('.net-canvas')).toBeVisible();
+    // Cytoscape loads on demand and mounts its canvases inside the container.
+    await expect(page.locator('.net-canvas canvas').first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('opens Studio and validates the seeded workflow against the kernel', async ({ page }) => {
+    await enterWorkspace(page);
+    await page.locator('.rail-module-btn[data-module="studio"]').click();
+    await expect(page.locator('.studio-title')).toHaveText('Workflow compiler');
+    await expect(page.locator('.st-index-item').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.st-canvas-wrap')).toBeVisible();
+    await page.getByRole('button', { name: 'Validate' }).click();
+    await expect(page.locator('.st-console-status')).toHaveText('VALID', { timeout: 20_000 });
+    await page.getByRole('button', { name: 'Assay' }).click();
+    await expect(page.locator('.st-assay-summary')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.st-assay-steps li').first()).toBeVisible();
+  });
+
+  test('reads the Connect events and protocol views', async ({ page }) => {
+    await enterWorkspace(page);
+    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    await page.locator('.nav-item', { hasText: 'Events' }).first().click();
+    await expect(page.locator('.cx-mast-title')).toHaveText('Events');
+    await expect(page.locator('.cx-console')).toBeVisible();
+    await page.locator('.nav-item', { hasText: 'Protocol' }).first().click();
+    await expect(page.locator('.cx-mast-title')).toHaveText('Protocol');
+    await expect(page.locator('.cx-console')).toBeVisible();
+  });
 });

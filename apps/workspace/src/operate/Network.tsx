@@ -112,6 +112,7 @@ export function NetworkSurface({
   const [rootId, setRootId] = useState<string | null>(null);
   const [composer, setComposer] = useState<{ node: GNode; actionId: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [graphReady, setGraphReady] = useState(0);
 
   const model = useMemo(() => buildGraph(data), [data]);
 
@@ -176,11 +177,19 @@ export function NetworkSurface({
   };
 
   useEffect(() => {
-    if (!containerRef.current) return;
-    const graph = createGraph(containerRef.current, handlers);
-    graphRef.current = graph;
+    const container = containerRef.current;
+    if (!container) return;
+    const controller = new AbortController();
+    let graph: Core | null = null;
+    void createGraph(container, handlers, { signal: controller.signal }).then((created) => {
+      if (!created) return;
+      graph = created;
+      graphRef.current = created;
+      setGraphReady((n) => n + 1);
+    });
     return () => {
-      graph.destroy();
+      controller.abort();
+      if (graph) graph.destroy();
       graphRef.current = null;
     };
   }, []);
@@ -215,7 +224,7 @@ export function NetworkSurface({
       });
     });
     graph.fit(undefined, 56);
-  }, [model, scope, rootId, theme]);
+  }, [model, scope, rootId, theme, graphReady]);
 
   // Re-skin in place when the theme flips, without rebuilding the graph.
   useEffect(() => {

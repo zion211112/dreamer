@@ -1,4 +1,3 @@
-import cytoscape from 'cytoscape';
 import type { Core } from 'cytoscape';
 import type { EntityKind, GEdge, GNode, RelationshipState, Structure } from './network-model';
 
@@ -205,10 +204,17 @@ export interface GraphHandlers {
  * latest callbacks through a ref, so re-rendering the surface never rebuilds
  * the canvas or loses the reader's viewport.
  */
-export function createGraph(
+export async function createGraph(
   container: HTMLElement,
-  handlers: { current: GraphHandlers }
-): Core {
+  handlers: { current: GraphHandlers },
+  options: { signal?: AbortSignal } = {}
+): Promise<Core | null> {
+  // The graph library is large and used on one surface, so it loads on demand.
+  const { default: cytoscape } = await import('cytoscape');
+  // A remount can cancel this load before the library arrives. Check after the
+  // await so a cancelled mount never creates a second graph on the container,
+  // which would destroy the live one.
+  if (options.signal?.aborted) return null;
   const graph = cytoscape({
     container,
     elements: [],
