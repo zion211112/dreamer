@@ -86,7 +86,9 @@ test.describe('operator workspace', () => {
     await page.getByRole('checkbox', { name: 'Agent access' }).check();
     await page.getByRole('button', { name: 'Open', exact: true }).click();
     await expect(page.getByText(/Open and live/)).toBeVisible();
-    await expect(page.locator('.cx-registry-table')).toContainText('ktda drop share 2026-11');
+    // Connections are grouped by state now, so the new row lives in the
+    // Active list rather than a flat registry table.
+    await expect(page.getByRole('list', { name: 'Active connections' })).toContainText('ktda drop share 2026-11');
 
     // The gateway shows only what this caller may use, and runs it here.
     await page.locator('.nav-item', { hasText: 'Tools' }).first().click();
