@@ -30,6 +30,12 @@ export const ORGANISATION_KINDS = [
 
 export type OrganisationKind = (typeof ORGANISATION_KINDS)[number];
 
+/**
+ * How many organisations one person may found. Not a product limit — an abuse
+ * ceiling, because founding is the one unmetered path to a chairperson mandate.
+ */
+export const MAX_ORGANISATIONS_PER_PERSON = 3;
+
 export interface OrganisationSummary {
   id: string;
   name: string;
@@ -110,6 +116,25 @@ export async function createOrganisation(
       'ORGANISATION_REJECTED',
       409,
       'You already created an organisation with that name.',
+    );
+  }
+
+  // Creating an organisation is free and unmetered, so it is the one place a
+  // stranger can mint authority (a founding chairperson mandate) out of
+  // nothing. Five in a row succeeded on a probe before this cap existed.
+  // The cap is per person, counts live organisations only, and is generous
+  // enough that a real organiser never meets it.
+  const owned = await db.one<{ c: number }>(
+    "SELECT COUNT(*) AS c FROM pilot_organisations WHERE created_by_person_id = $1 AND status = 'active'",
+    [input.createdByPersonId],
+  );
+  if (Number(owned?.c ?? 0) >= MAX_ORGANISATIONS_PER_PERSON) {
+    throw new AuthorityError(
+      'ORGANISATION_REJECTED',
+      429,
+      'You already founded ' +
+        MAX_ORGANISATIONS_PER_PERSON +
+        ' organisations. Ask an operator to raise the limit for a real portfolio.',
     );
   }
 
@@ -275,12 +300,13 @@ export async function acceptInvitation(
   const invitation = await db.one<{
     id: string;
     organisationId: string;
+    email: string;
     role: string;
     expiresAt: string;
     acceptedAt: string | null;
     revokedAt: string | null;
   }>(
-    'SELECT id, organisation_id AS organisationId, role, expires_at AS expiresAt, ' +
+    'SELECT id, organisation_id AS organisationId, email, role, expires_at AS expiresAt, ' +
       'accepted_at AS acceptedAt, revoked_at AS revokedAt ' +
       'FROM pilot_invitations WHERE token_hash = $1',
     [sha256(token)],
@@ -296,6 +322,27 @@ export async function acceptInvitation(
   }
   if (invitation.expiresAt <= now) {
     throw new AuthorityError('INVITATION_REJECTED', 403, 'That invitation has expired.');
+  }
+
+  // The token proves someone may take this seat; it does not prove which
+  // person. Before this check a forwarded link let anybody join, which makes a
+  // single leaked email a permanent membership. The invitation names an
+  // address, so the accepting person must hold it.
+  const person = await db.one<{ email: string | null }>(
+    'SELECT email FROM pilot_persons WHERE id = $1',
+    [input.personId],
+  );
+  if (!person) {
+    throw new AuthorityError('PERSON_NOT_FOUND', 404, 'That person does not exist.');
+  }
+  const invitedEmail = String(invitation.email ?? '').trim().toLowerCase();
+  const acceptingEmail = String(person.email ?? '').trim().toLowerCase();
+  if (invitedEmail && acceptingEmail !== invitedEmail) {
+    throw new AuthorityError(
+      'INVITATION_REJECTED',
+      403,
+      'This invitation was issued to a different email address. Ask for one sent to your own.',
+    );
   }
 
   const existing = await db.one<{ id: string }>(

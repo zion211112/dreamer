@@ -108,6 +108,39 @@ describe('verifySupabaseJwt', () => {
     ).rejects.toMatchObject({ code: 'MISSING_KEY' });
   });
 
+  it('keeps verifying against the key set it already holds when the provider fails', async () => {
+    // A rotatable asymmetric key set still has to survive a provider outage:
+    // before the stale fallback, the first request after the ten-minute window
+    // during an outage answered 503 to everybody. The same key set is fetched
+    // once, then the provider fails outright.
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-kid-1', alg: 'RS256', use: 'sig' };
+    const header = { alg: 'RS256', typ: 'JWT', kid: 'test-kid-1' };
+    const input = `${encode(header)}.${encode(claims)}`;
+    const token = `${input}.${crypto.sign('sha256', Buffer.from(input), privateKey).toString('base64url')}`;
+
+    const jwksUrl = 'http://127.0.0.1:1/.well-known/jwks.json';
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      if (calls === 1) return new Response(JSON.stringify({ keys: [jwk] }), { status: 200 });
+      throw new TypeError('network down');
+    }) as typeof fetch;
+    try {
+      await expect(verifySupabaseJwt(token, { jwksUrl, now: () => NOW })).resolves.toMatchObject({
+        sub: subject,
+      });
+      // Far past the freshness window, so the cache has to be refetched.
+      await expect(
+        verifySupabaseJwt(token, { jwksUrl, now: () => NOW + 11 * 60 * 1000 }),
+      ).resolves.toMatchObject({ sub: subject });
+      expect(calls).toBe(2);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   it('reads header and payload without trusting either', () => {
     const decoded = decodeJwt(sign(claims));
     expect(decoded.header.alg).toBe('HS256');

@@ -121,11 +121,29 @@ interface Jwk {
 const jwksCache = new Map<string, { keys: Jwk[]; fetchedAt: number }>();
 const JWKS_TTL_MS = 10 * 60 * 1000;
 
+/**
+ * Keys already fetched for this process, kept past their freshness window.
+ *
+ * A rotation is rare and a provider blip is not: without this, the first
+ * request after the ten-minute window during a Supabase outage answered 503
+ * to every signed-in user, forever, because the cache was never refilled. The
+ * fallback is only reached when the fetch itself fails, so a rotated key set
+ * still takes effect as soon as the provider answers.
+ */
 async function fetchJwks(url: string, now: number): Promise<Jwk[]> {
   const cached = jwksCache.get(url);
   if (cached && now - cached.fetchedAt < JWKS_TTL_MS) return cached.keys;
-  const response = await fetch(url);
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch {
+    // Network-level failure (DNS, reset, timeout). A key set we already hold
+    // is still the provider's own, so verification against it stays honest.
+    if (cached && cached.keys.length > 0) return cached.keys;
+    throw new IdentityError('MISSING_KEY', 503, 'The identity provider key set is unreachable.');
+  }
   if (!response.ok) {
+    if (cached && cached.keys.length > 0) return cached.keys;
     throw new IdentityError('MISSING_KEY', 503, 'The identity provider key set is unreachable.');
   }
   const body = (await response.json()) as { keys?: Jwk[] };

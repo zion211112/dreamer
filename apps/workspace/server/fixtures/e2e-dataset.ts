@@ -543,7 +543,7 @@ export function seedE2eDataset(db: Database.Database): void {
         id: 'tr-2',
         from: 'authorise_constitute',
         to: 'assemble_capacity',
-        command: 'open_mobilisation',
+        command: 'bind_commitment',
         label: 'Open Mobilisation',
         guardExpression: 'mandate.signed && budget_envelope > 0',
         requiredPermission: 'bind_commitment',
@@ -588,7 +588,7 @@ export function seedE2eDataset(db: Database.Database): void {
         id: 'tr-7',
         from: 'realise_compound',
         to: 'execute_coordinate',
-        command: 'reopen_undertaking',
+        command: 'adjudicate_dispute',
         label: 'Reopen for Latent Defect',
         guardExpression: 'decision.rationale.length >= 20 && actor.has(adjudicate_dispute)',
         requiredPermission: 'adjudicate_dispute',
@@ -628,11 +628,14 @@ export function seedE2eDataset(db: Database.Database): void {
       'published',
       JSON.stringify(stagesV21),
       JSON.stringify(transitionsV21),
+      // Each requirement carries its content kind in brackets — the convention a
+      // pack export relies on to show the label names a requirement, not a record
+      // a person could be identified from (`verifyPack(..., verifyExclusions)`).
       JSON.stringify([
-        'Geo-tagged baseline structural photograph',
-        'Material certification & KEBS/NCA batch receipt',
-        'Custodian handover observation or independent test gauge sheet',
-        'Signed Ed25519 completion assertion with SHA-256 artifact manifest',
+        'Geo-tagged baseline structural photograph (photo)',
+        'Delivered material carrying the KEBS/NCA batch reference (document)',
+        'Custodian handover observation or independent test gauge sheet (gauge_sheet)',
+        'Signed Ed25519 completion assertion with SHA-256 artifact manifest (field_assertion)',
       ]),
       'ACT-NADIA',
       '2026-04-02T10:15:00Z',

@@ -90,7 +90,7 @@ beforeAll(async () => {
   // tables own the actors. Both are real here, because the gate reads both.
   initSchema(db);
   initAuthSchema(db);
-  initAgentSchema(db);
+  initAgentSchema(db, raw);
 
   insertPerson(ids.personA, ids.actorA, ids.institutionA, 'Amina Chair');
   insertPerson(ids.personB, ids.actorB, ids.institutionB, 'Bram Chair');

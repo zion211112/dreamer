@@ -45,6 +45,19 @@ export function signPayloadEd25519(payload: unknown, privateKeyPem: string): {
   return { payloadHash, signatureB64: sig.toString('base64') };
 }
 
+/**
+ * Sign a digest that already exists — no second hash.
+ *
+ * `signPayloadEd25519` hashes whatever it is given, so it pairs with a verifier
+ * handed the *returned* `payloadHash`. A verifier handed a digest that was
+ * computed elsewhere — the pack manifest's `manifestHash` — needs this instead:
+ * hashing again here signs something the verifier never reads, and the pack
+ * fails verification against its own signature.
+ */
+export function signDigestEd25519(digestHex: string, privateKeyPem: string): string {
+  return crypto.sign(null, Buffer.from(digestHex, 'utf8'), privateKeyPem).toString('base64');
+}
+
 export function verifyEd25519Signature(
   payloadHash: string,
   signatureB64: string,

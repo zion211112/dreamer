@@ -458,6 +458,13 @@ async function appendProvenance(
     actor: Actor;
     rationale: string;
     payload: unknown;
+    /**
+     * B23 §4.5 — who the actor was acting for. Both fields or neither: a
+     * mandate with no organisation, or an organisation with no mandate, is a
+     * claim the log cannot honour. Omitted means the person acted for
+     * themselves, which the log then states plainly rather than implying.
+     */
+    representation?: { organisationId: string; mandateId: string };
   }
 ): Promise<ProvenanceEntry> {
   const last = await db.one('SELECT seq, entry_hash FROM provenance_log ORDER BY seq DESC LIMIT 1', []) as { seq: number; entry_hash: string } | undefined;
@@ -466,6 +473,11 @@ async function appendProvenance(
   const prevLogHash = last?.entry_hash ?? '0'.repeat(64);
   const createdAt = new Date().toISOString();
   const payloadHash = sha256Hex(params.payload);
+  const representedOrganisationId = params.representation?.organisationId ?? null;
+  const mandateId = params.representation?.mandateId ?? null;
+  if ((representedOrganisationId === null) !== (mandateId === null)) {
+    throw new Error('A represented organisation and its mandate must be recorded together.');
+  }
   const entryHash = sha256Hex({
     seq,
     prevLogHash,
@@ -473,13 +485,17 @@ async function appendProvenance(
     actorId: params.actor.id,
     commandName: params.commandName,
     createdAt,
+    // Part of the hash: representation cannot be edited out afterwards without
+    // breaking the chain.
+    representedOrganisationId,
+    mandateId,
   });
   const id = `PRV-${String(seq).padStart(4, '0')}`;
 
   await db.run(`
-    INSERT INTO provenance_log (id, seq, entity_type, entity_id, command_name, actor_id, institution_id, actor_type, rationale, payload_hash, prev_log_hash, entry_hash, created_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-  `, [id, seq, params.entityType, params.entityId, params.commandName, params.actor.id, params.actor.institutionId, params.actor.actorType, params.rationale, payloadHash, prevLogHash, entryHash, createdAt]);
+    INSERT INTO provenance_log (id, seq, entity_type, entity_id, command_name, actor_id, institution_id, actor_type, rationale, payload_hash, prev_log_hash, entry_hash, created_at, represented_organisation_id, mandate_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+  `, [id, seq, params.entityType, params.entityId, params.commandName, params.actor.id, params.actor.institutionId, params.actor.actorType, params.rationale, payloadHash, prevLogHash, entryHash, createdAt, representedOrganisationId, mandateId]);
 
   return {
     id,
@@ -1581,6 +1597,11 @@ export async function executeCommand(
     command: string;
     payload: Record<string, any>;
     idempotencyKey?: string;
+    /**
+     * B23 §4.5 — the granted context this command runs under. Resolved by the
+     * route from the session; never supplied by the client.
+     */
+    representation?: { organisationId: string; mandateId: string };
   }
 ): Promise<Record<string, unknown>> {
   const { actorId, command, payload = {}, idempotencyKey } = input;
@@ -1656,6 +1677,7 @@ export async function executeCommand(
             ? `Registered need ${code} (flagged potential duplicate of ${dup.code})`
             : `Registered structured need ${code}`,
           payload: { code, title, duplicateOf: dup?.code ?? null },
+          representation: input.representation,
         });
 
         return { intentionId: id, code, duplicateDetected: dup?.code ?? null };
@@ -1738,6 +1760,7 @@ export async function executeCommand(
           actor,
           rationale: `Authorised ${intention.code} → constituted ${undCode} pinned to Studio ${wf.code}@${wf.version}`,
           payload: { undCode, intentionId: intention.id, workflowVersion: wf.version, budgetKes },
+          representation: input.representation,
         });
 
         return { undertakingId: undCode, workflowVersion: wf.version, decisionId: decId };
@@ -1764,6 +1787,7 @@ export async function executeCommand(
           actor,
           rationale: `Submitted external capacity offer ${code} against ${undertakingId}`,
           payload: { code, undertakingId, amountKes: payload.amountKes },
+          representation: input.representation,
         });
 
         return { commitmentId: code };
@@ -1838,6 +1862,7 @@ export async function executeCommand(
           actor,
           rationale: `Declared the baseline — capability: ${capability}; asset: ${asset}; need: ${need}.`,
           payload: { undertakingId, capability, asset, need, from: 'declare', to: 'mobilise' },
+          representation: input.representation,
         });
 
         return {
@@ -1940,6 +1965,7 @@ export async function executeCommand(
             actor,
             rationale: `Opened personal work ${undCode} (\u201c${title}\u201d) from the ${template.name} template, led by ${leadInstitutionId}.`,
             payload: { undCode, templateId: template.id, title, intentionCode: itnCode },
+            representation: input.representation,
           });
 
           return { undertakingId: undId, code: undCode };
@@ -1992,6 +2018,7 @@ export async function executeCommand(
           actor,
           rationale: `Bound commitment ${commitment.code}; mobilised ${commitment.undertakingId} into execution`,
           payload: { commitmentId, undertakingId: commitment.undertakingId },
+          representation: input.representation,
         });
 
         return { commitmentId, status: 'bound', undertakingId: commitment.undertakingId };
@@ -2027,6 +2054,7 @@ export async function executeCommand(
           actor,
           rationale: `Resolved encumbrance collision on ${enc.resourceId}; re-slotted ${enc.undertakingId} to ${newStart}–${newEnd}`,
           payload: { encId, resourceId: enc.resourceId, newStart, newEnd },
+          representation: input.representation,
         });
 
         return { encumbranceId: encId, status: 'active', newWindow: `${newStart}..${newEnd}` };
@@ -2092,6 +2120,7 @@ export async function executeCommand(
               ? `Synced offline capture ${code} (observed ${observedAt}) — concurrent edit conflict flagged without overwrite`
               : `Logged field activity ${code} (observed ${observedAt}, synced ${syncedAt})`,
             payload: { code, undertakingId, observedAt, syncedAt, conflict: simulateConflict },
+            representation: input.representation,
           });
 
           results.push({ activityId: id, code, conflictDetected: simulateConflict });
@@ -2139,6 +2168,7 @@ export async function executeCommand(
           actor,
           rationale: resolutionNote,
           payload: { activityId, choice, conflictId: act.syncConflict.conflictId },
+          representation: input.representation,
         });
 
         return { activityId, resolved: true, choice };
@@ -2237,6 +2267,7 @@ export async function executeCommand(
             ? `Preserved contradictory claim ${code} without overwriting contractor record`
             : `Submitted completion claim ${code} (${artifacts.length} SHA-256 artifacts, Ed25519 signed)`,
           payload: { code, undertakingId, payloadHash: signed.payloadHash },
+          representation: input.representation,
         });
 
         return { claimId: code, payloadHash: signed.payloadHash };
@@ -2289,6 +2320,7 @@ export async function executeCommand(
           actor,
           rationale: `Challenged ${claim.code}: ${reason}`,
           payload: { claimId, artifactId, reason },
+          representation: input.representation,
         });
 
         return { claimId, assuranceState: 'contested', reviewDisposition: 'challenged' };
@@ -2367,6 +2399,7 @@ export async function executeCommand(
           actor,
           rationale: `Independently verified ${claim.code} with Ed25519 attestation: ${reviewNotes}`,
           payload: { claimId, payloadHash: signed.payloadHash },
+          representation: input.representation,
         });
 
         return { claimId, assuranceState: 'independently_verified', payloadHash: signed.payloadHash };
@@ -2407,6 +2440,7 @@ export async function executeCommand(
           actor,
           rationale: `Recorded signed decision ${decId}: ${title}`,
           payload: { decId, undertakingId, decisionType, payloadHash: signed.payloadHash },
+          representation: input.representation,
         });
 
         return { decisionId: decId, payloadHash: signed.payloadHash };
@@ -2444,6 +2478,7 @@ export async function executeCommand(
           actor,
           rationale: `Recorded ${dimension} ledger entry (${payload.title})`,
           payload: { valId, undertakingId, dimension, externalErpRef: payload.externalErpRef ?? null },
+          representation: input.representation,
         });
 
         return { valueEntryId: valId };
@@ -2465,6 +2500,7 @@ export async function executeCommand(
           actor,
           rationale: `Published reusable ${payload.kind || 'lesson'} ${code} to institutional memory`,
           payload: { code, undertakingId: payload.undertakingId ?? null },
+          representation: input.representation,
         });
 
         return { knowledgeId: code };
@@ -2487,9 +2523,17 @@ export async function executeCommand(
           return { workflowId: wf.id, version: wf.version, status: 'draft' };
         }
 
-        // Branch a new draft from a published version
-        const parts = wf.version.split('.').map((n) => parseInt(n, 10) || 0);
-        const nextVer = `${parts[0]}.${(parts[1] ?? 0) + 1}-draft`;
+        // Branch a new draft from a published version. A version that already
+        // exists — a seeded draft, or another author's branch of the same
+        // release — must not be reused: the table is unique on (code, version).
+        const parts = wf.version.replace(/-draft$/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+        const siblings = (await db.all('SELECT version FROM workflow_definitions WHERE code = $1', [
+          wf.code,
+        ])) as Array<{ version: string }>;
+        const taken = new Set(siblings.map((row) => row.version.replace(/-draft$/i, '')));
+        let minor = (parts[1] ?? 0) + 1;
+        while (taken.has(`${parts[0]}.${minor}`)) minor += 1;
+        const nextVer = `${parts[0]}.${minor}-draft`;
         const newId = `WF-${wf.code.replace(/[^A-Z0-9]/gi, '').toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
 
         await db.run(`
@@ -2504,6 +2548,7 @@ export async function executeCommand(
           actor,
           rationale: `Branched Studio draft ${wf.code}@${nextVer} from ${wf.version}`,
           payload: { newId, nextVer },
+          representation: input.representation,
         });
 
         return { workflowId: newId, version: nextVer, status: 'draft' };
@@ -2543,6 +2588,7 @@ export async function executeCommand(
           actor,
           rationale: `Published immutable Studio workflow ${wf.code}@${cleanVersion} — now governing all newly constituted undertakings`,
           payload: { workflowId: wf.id, version: cleanVersion },
+          representation: input.representation,
         });
 
         return { workflowId: wf.id, version: cleanVersion, status: 'published' };
@@ -2577,6 +2623,7 @@ export async function executeCommand(
           actor,
           rationale: `Migrated ${undertakingId} to ${wf.code}@${wf.version}`,
           payload: { undertakingId, targetWorkflowId, version: wf.version },
+          representation: input.representation,
         });
 
         return { undertakingId, workflowVersion: wf.version, decisionId: decId };
@@ -2601,6 +2648,7 @@ export async function executeCommand(
           actor,
           rationale: `Updated Studio extension ${extId}`,
           payload: { extId },
+          representation: input.representation,
         });
         return { extensionId: extId };
       }
@@ -2619,6 +2667,7 @@ export async function executeCommand(
           actor,
           rationale: `Dispatched idempotent outbox event ${outboxId} to external connector`,
           payload: { outboxId, deliveredAt: now },
+          representation: input.representation,
         });
         return { outboxId, deliveryStatus: 'delivered', deliveredAt: now };
       }
@@ -2643,6 +2692,7 @@ export async function executeCommand(
           actor,
           rationale: `Formed Production Cell ${formed.code} from economic signal ${signalId} (${formed.jobsCreated} productive jobs, KES ${formed.confirmedPoValueKes.toLocaleString()} confirmed demand)`,
           payload: { signalId, ...formed },
+          representation: input.representation,
         });
         return formed;
       }
@@ -2669,6 +2719,7 @@ export async function executeCommand(
           actor,
           rationale: `Proof-to-Capital Rail packet ${pkt.code} underwritten for Production Cell ${cellId} via ${financierName}`,
           payload: { cellId, facilityType, financierName, ...pkt },
+          representation: input.representation,
         });
         return pkt;
       }
@@ -2684,6 +2735,7 @@ export async function executeCommand(
           actor,
           rationale: `Industrial Multiplication: Production Cell ${cellId} anchored upstream Tier-2 opportunity ${spawned.code} (${spawned.title})`,
           payload: { sourceCellId: cellId, ...spawned },
+          representation: input.representation,
         });
         return spawned;
       }
@@ -2704,6 +2756,7 @@ export async function executeCommand(
           actor,
           rationale: `${actor.name} shipped ${res.assetName} ${res.newVersion} (commit #${res.commitsCount}) and minted +${res.mintedDelta} units`,
           payload: res,
+          representation: input.representation,
         });
         return res;
       }
@@ -2723,6 +2776,7 @@ export async function executeCommand(
           actor,
           rationale: `${actor.name} added KES ${res.addedKes.toLocaleString()} to workspace wallet (movement ${res.movementId})`,
           payload: res,
+          representation: input.representation,
         });
         return res;
       }
@@ -2741,6 +2795,7 @@ export async function executeCommand(
           actor,
           rationale: `${actor.name} recorded movement ${res.movementId} as ${res.status}`,
           payload: res,
+          representation: input.representation,
         });
         return res;
       }
@@ -2760,6 +2815,7 @@ export async function executeCommand(
           actor,
           rationale: `${actor.name} backed ${res.assetName} with KES ${res.amountKes.toLocaleString()} (+${res.unitsAllocated} units)`,
           payload: res,
+          representation: input.representation,
         });
         return res;
       }
@@ -2779,6 +2835,7 @@ export async function executeCommand(
           actor,
           rationale: `${actor.name} posted "${res.title}" in Commons`,
           payload: res,
+          representation: input.representation,
         });
         return res;
       }
@@ -2802,6 +2859,7 @@ export async function executeCommand(
           actor,
           rationale: `${actor.name} joined ${res.assetName} as a collaborator`,
           payload: res,
+          representation: input.representation,
         });
         return res;
       }
@@ -2820,6 +2878,7 @@ export async function executeCommand(
           actor,
           rationale: `${actor.name} claimed paid work "${res.title}" (KES ${res.rewardKes.toLocaleString()})`,
           payload: res,
+          representation: input.representation,
         });
         return res;
       }

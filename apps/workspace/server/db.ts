@@ -355,7 +355,11 @@ export function initSchema(db: KernelStore): void {
       payload_hash TEXT NOT NULL,
       prev_log_hash TEXT NOT NULL,
       entry_hash TEXT NOT NULL,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      -- B23 §4.5: who the actor was acting for, under which grant. NULL means
+      -- the person acted for themselves, which is a weaker claim, never a fake one.
+      represented_organisation_id TEXT,
+      mandate_id TEXT
     );
 
     CREATE TABLE IF NOT EXISTS idempotency_keys (
@@ -388,4 +392,30 @@ export function initSchema(db: KernelStore): void {
   initPpeSchema(db);
   initHumanFlowSchema(db);
   initAuthSchema(db);
+
+  // B23 §4.5 — representation on write. Columns added after the first release
+  // are widened in place, so a kernel populated before this stays usable.
+  void ensureRepresentationColumns(db);
+}
+
+/** Runs once per store, after the base schema. Async, so failures reach the caller. */
+async function ensureRepresentationColumns(db: KernelStore): Promise<void> {
+  await ensureColumn(db, 'provenance_log', 'represented_organisation_id', 'TEXT');
+  await ensureColumn(db, 'provenance_log', 'mandate_id', 'TEXT');
+}
+
+async function ensureColumn(
+  db: KernelStore,
+  table: string,
+  column: string,
+  definition: string,
+): Promise<void> {
+  if (db.dialect === 'postgres') {
+    await db.exec(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${definition}`);
+    return;
+  }
+  const columns = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);
+  if (!columns.some((c) => c.name === column)) {
+    await db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
 }

@@ -10,6 +10,24 @@
 
 export type IntegrationStatus = 'connected' | 'unconnected';
 
+/**
+ * Which way data or money crosses the boundary. An outbound-only source is a
+ * delivery target; a duplex one both hands us facts and accepts instructions
+ * (Daraja moves money in and out).
+ */
+export type IntegrationDirection = 'in' | 'out' | 'duplex';
+
+/**
+ * Health is a claim about this process, not about the publisher. `ok` means a
+ * working path exists in this kernel; `unknown` means the connector is listed
+ * and not wired, so nobody has tested it; `unreachable` means a wired path was
+ * tried and did not answer. A publisher being online is never evidence.
+ */
+export type IntegrationHealth = 'ok' | 'unknown' | 'unreachable';
+
+/** The class a source belongs to, so the catalogue can be read by door. */
+export type IntegrationGroup = 'government' | 'school' | 'external' | 'payments';
+
 export interface IntegrationSource {
   id: string;
   name: string;
@@ -17,6 +35,9 @@ export interface IntegrationSource {
   url: string;
   access: 'api' | 'download' | 'sandbox';
   status: IntegrationStatus;
+  direction: IntegrationDirection;
+  health: IntegrationHealth;
+  group: IntegrationGroup;
   note: string;
   licence: string;
 }
@@ -58,6 +79,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://unstats.un.org/SDGAPI/v1/sdg/Indicator/List',
     access: 'api',
     status: 'connected',
+    direction: 'in',
+    health: 'ok',
+    group: 'government',
     note: 'SDG indicator observations for Kenya (area 404), latest year per indicator.',
     licence: 'UN open data — attribute UNSD',
   },
@@ -68,6 +92,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://api.worldbank.org/v2/country/KEN/indicator/SP.POP.TOTL?format=json',
     access: 'api',
     status: 'unconnected',
+    direction: 'in',
+    health: 'unknown',
+    group: 'government',
     note: 'Country time series for Kenya, no key required.',
     licence: 'Mostly CC BY 4.0',
   },
@@ -78,6 +105,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://repository.knbs.or.ke/server/oai/request?verb=Identify',
     access: 'api',
     status: 'unconnected',
+    direction: 'in',
+    health: 'unknown',
+    group: 'government',
     note: 'DSpace REST + OAI-PMH publication metadata and downloads.',
     licence: 'Not declared per record',
   },
@@ -88,6 +118,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://data.open-contracting.org/en/publication/147',
     access: 'download',
     status: 'unconnected',
+    direction: 'in',
+    health: 'unknown',
+    group: 'government',
     note: 'Tenders and award notices, JSONL/CSV/Excel, daily from 2018.',
     licence: 'None declared — reuse not established',
   },
@@ -98,6 +131,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://data.humdata.org/api/3/action/package_search?q=Kenya',
     access: 'api',
     status: 'unconnected',
+    direction: 'in',
+    health: 'unknown',
+    group: 'government',
     note: 'CKAN dataset search and file downloads.',
     licence: 'Per dataset',
   },
@@ -108,6 +144,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://overpass-api.de/api/interpreter',
     access: 'api',
     status: 'unconnected',
+    direction: 'in',
+    health: 'unknown',
+    group: 'external',
     note: 'Roads, schools and facilities by polygon. 1 req/s on Nominatim.',
     licence: 'ODbL — attribution + share-alike',
   },
@@ -118,6 +157,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://opencounty.org/api/?county=kirinyaga&catgroup=api_budget&category=expenditure',
     access: 'api',
     status: 'unconnected',
+    direction: 'in',
+    health: 'unknown',
+    group: 'government',
     note: 'County budget revenue and expenditure.',
     licence: 'Not stated',
   },
@@ -128,6 +170,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://new.kenyalaw.org/gazettes/ke',
     access: 'download',
     status: 'unconnected',
+    direction: 'in',
+    health: 'unknown',
+    group: 'government',
     note: 'Full-text searchable notices; PDF only, no feed.',
     licence: 'Document-specific',
   },
@@ -138,6 +183,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://pdmo.treasury.go.ke/publications',
     access: 'download',
     status: 'unconnected',
+    direction: 'in',
+    health: 'unknown',
+    group: 'government',
     note: 'Debt bulletins as PDF/XLSX. No public API.',
     licence: 'Attribution requested',
   },
@@ -148,6 +196,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://cob.go.ke/publications/county-reports',
     access: 'download',
     status: 'unconnected',
+    direction: 'in',
+    health: 'unknown',
+    group: 'government',
     note: 'County budget implementation reports, PDF.',
     licence: 'Not stated',
   },
@@ -158,6 +209,9 @@ export const INTEGRATION_CATALOG: IntegrationSource[] = [
     url: 'https://developer.safaricom.co.ke/',
     access: 'sandbox',
     status: 'unconnected',
+    direction: 'duplex',
+    health: 'unknown',
+    group: 'payments',
     note: 'Payments, not data. Sandbox free; production needs a live shortcode.',
     licence: 'Commercial terms',
   },
