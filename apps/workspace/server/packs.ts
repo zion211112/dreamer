@@ -516,6 +516,7 @@ export function satisfiesVersion(version: string, range: string): boolean {
 /* ---------------------------------------------------------- typed errors -- */
 
 export type PackErrorCode =
+  | 'UNAUTHENTICATED'
   | 'PACK_MALFORMED'
   | 'HASH_MISMATCH'
   | 'SCHEMA_INCOMPATIBLE'
@@ -1676,7 +1677,7 @@ export function packsRouter(db: KernelStore): Router {
   router.get('/organisations/:organisationId/operating-packs', async (req, res) => {
     try {
       const organisationId = String(req.params.organisationId);
-      await requirePackMandate(db, organisationId, req.header('x-packs-mandate') ?? null, sessionActor(res) ?? '');
+      await requirePackMandate(db, organisationId, req.header('x-packs-mandate') ?? null, requireSessionIdentity(res).personId);
       res.json({ installed: await listInstalledPacks(db) });
     } catch (err) {
       failJson(res, err, 'The pack registry could not be read');
@@ -1688,7 +1689,7 @@ export function packsRouter(db: KernelStore): Router {
     try {
       const organisationId = String(req.params.organisationId);
       const packId = String(req.params.packId);
-      await requirePackMandate(db, organisationId, req.header('x-packs-mandate') ?? null, sessionActor(res) ?? '');
+      await requirePackMandate(db, organisationId, req.header('x-packs-mandate') ?? null, requireSessionIdentity(res).personId);
       const projection = await listProjectionSources(db, packId);
       if (projection.length === 0) {
         throw new PackError('PACK_MALFORMED', 404, `No domain in this database is filed under "${packId}".`);
@@ -1711,7 +1712,7 @@ export function packsRouter(db: KernelStore): Router {
   router.post('/organisations/:organisationId/operating-packs/:packId/verify', async (req, res) => {
     try {
       const organisationId = String(req.params.organisationId);
-      await requirePackMandate(db, organisationId, req.header('x-packs-mandate') ?? null, sessionActor(res) ?? '');
+      await requirePackMandate(db, organisationId, req.header('x-packs-mandate') ?? null, requireSessionIdentity(res).personId);
       const result = verifyPack(req.body?.pack as Pack, {
         verifyExclusions: req.body?.verifyExclusions === true,
       });
@@ -1737,12 +1738,12 @@ export function packsRouter(db: KernelStore): Router {
           'Installing a pack presents the mandate it acts under (x-packs-mandate).',
         );
       }
-      const actorId = sessionActor(res);
-      if (!actorId) return;
+      const identity = requireSessionIdentity(res);
       const report = await installPack(db, req.body?.pack as Pack, {
         organisationId,
         mandateId,
-        actorId,
+        actorId: identity.actorId,
+        personId: identity.personId,
         mode: req.body?.mode === 'merge' ? 'merge' : 'reject',
       });
       res.status(201).json(report);
@@ -1758,7 +1759,10 @@ export function packsRouter(db: KernelStore): Router {
    * against it, and the server says so rather than pretending.
    */
   router.post('/operating-packs/install', async (req, res) => {
-    if (!sessionActor(res)) return;
+    if (!sessionActor(res)) {
+      res.status(401).json({ error: 'UNAUTHENTICATED', message: 'Sign in to act under a mandate.' });
+      return;
+    }
     res.status(400).json({
       error: 'MANDATE_REQUIRED',
       message:
@@ -1780,7 +1784,7 @@ async function requirePackMandate(
   db: KernelStore,
   organisationId: string,
   presented: string | null,
-  actorId: string,
+  personId: string,
 ): Promise<{ mandateId: string; role: string }> {
   const row = await db.one<{ id: string }>('SELECT id FROM pilot_organisations WHERE id = $1', [organisationId]);
   if (!row) throw new PackError('ORGANISATION_NOT_FOUND', 404, 'That organisation does not exist.');
@@ -1791,21 +1795,26 @@ async function requirePackMandate(
       'Name the mandate this request acts under (x-packs-mandate). A pack is read under a live mandate, not a login.',
     );
   }
-  const context = await resolveContext(db, actorId, organisationId);
+  const context = await resolveContext(db, personId, organisationId);
   if (!context || context.kind !== 'organisation' || context.mandate.id !== presented) {
     throw new PackError('MANDATE_REQUIRED', 403, 'You hold no live mandate for that organisation.');
   }
   return { mandateId: context.mandate.id, role: context.mandate.role };
 }
 
-/** The signed-in actor, or a 401. Never read from the body. */
+/** The signed-in actor, if any. Never read from the body. */
 function sessionActor(res: import('express').Response): string | null {
   const actorId = (res.locals as { identity?: { actorId?: string } }).identity?.actorId ?? '';
-  if (!actorId) {
-    res.status(401).json({ error: 'UNAUTHENTICATED', message: 'Sign in to act under a mandate.' });
-    return null;
+  return actorId || null;
+}
+
+/** The signed-in person and actor, or a PackError that failJson renders as 401. */
+function requireSessionIdentity(res: import('express').Response): { personId: string; actorId: string } {
+  const identity = (res.locals as { identity?: { personId?: string; actorId?: string } }).identity;
+  if (!identity?.actorId || !identity?.personId) {
+    throw new PackError('UNAUTHENTICATED', 401, 'Sign in to act under a mandate.');
   }
-  return actorId;
+  return { personId: identity.personId, actorId: identity.actorId };
 }
 
 async function listProjectionSources(db: KernelStore, packId: string): Promise<{ domainId: string; workflows: number }[]> {

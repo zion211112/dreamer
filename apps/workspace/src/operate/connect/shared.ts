@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { OrganisationContext } from '../../api';
+import { apiFetch, type OrganisationContext } from '../../api';
 
 /**
  * What every Connect view shares: one read hook and the payload shapes it
@@ -33,11 +33,9 @@ export function useRead<T>(
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     let active = true;
     setLive({ state: 'reading' });
-    fetch(path, { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(res.status === 401 ? 'the session ended' : 'HTTP ' + res.status);
-        return res.json() as Promise<T>;
-      })
+    // One transport for every view: bearer token, CSRF, abort and the shared
+    // 401 session-expired event all come from apiFetch, never a raw fetch.
+    apiFetch<T>(path, { signal: controller.signal })
       .then((data) => {
         if (active) setLive({ state: 'ok', data, at: Date.now() });
       })

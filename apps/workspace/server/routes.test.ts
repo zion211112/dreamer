@@ -315,3 +315,43 @@ describe('ledger provenance', () => {
     expect(next.entries.some((entry) => seen.has(entry.seq))).toBe(false);
   });
 });
+
+describe('operating packs routes', () => {
+  let organisationId: string;
+  let mandateId: string;
+
+  beforeAll(async () => {
+    const created = await fetch(base + '/api/organisations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: builder.cookie, 'x-csrf-token': builder.csrf },
+      body: JSON.stringify({ name: 'Pack Route Org', kind: 'community_group' }),
+    });
+    expect(created.status).toBe(200);
+    const body = (await created.json()) as { organisationId: string; mandateId: string };
+    organisationId = body.organisationId;
+    mandateId = body.mandateId;
+  });
+
+  it('refuses a pack read without a session', async () => {
+    const response = await fetch(base + `/api/organisations/${organisationId}/operating-packs`);
+    expect(response.status).toBe(401);
+  });
+
+  it('refuses a pack read without a live mandate', async () => {
+    const response = await fetch(base + `/api/organisations/${organisationId}/operating-packs`, {
+      headers: { cookie: builder.cookie },
+    });
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { error: string };
+    expect(body.error).toBe('MANDATE_REQUIRED');
+  });
+
+  it('lists installed packs under a live mandate', async () => {
+    const response = await fetch(base + `/api/organisations/${organisationId}/operating-packs`, {
+      headers: { cookie: builder.cookie, 'x-packs-mandate': mandateId },
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { installed: unknown[] };
+    expect(Array.isArray(body.installed)).toBe(true);
+  });
+});

@@ -115,6 +115,7 @@ import {
   type GatewayActor,
 } from './gateway.js';
 import { KTDA_CONTRACT } from './ktda.js';
+import { packsRouter } from './packs.js';
 import {
   EngineError,
   executeCommand,
@@ -312,6 +313,21 @@ app.use(async (req, res, next) => {
   next();
 });
 
+// Attach the cookie session to `res.locals` for every authenticated request,
+// so mounted routers (such as Operating Packs) see one identity shape whether
+// the caller came through the cookie door or a Supabase bearer token. A missing
+// or expired session is left unattached; the route answers 401 itself.
+app.use(async (req, res, next) => {
+  if (res.locals.identity) return next();
+  try {
+    const identity = await resolveIdentity(req);
+    if (identity) res.locals.identity = identity;
+  } catch {
+    /* unauthenticated reads are refused by the route */
+  }
+  next();
+});
+
 /**
  * Which door the browser must use. `supabase` means the client signs in at
  * Supabase and presents a bearer token on every call; `session` means the
@@ -341,6 +357,8 @@ app.use('/api', agentIdentityRouter(db));
 app.use('/api', orgExportRouter(db));
 // Contribution credentials: W3C VC 2.0 over the existing Ed25519 foundation.
 app.use('/api', credentialRouter(db));
+// Operating Packs: versioned, portable domain configurations under a mandate.
+app.use('/api', packsRouter(db));
 
 // Membership administration. The caller's own institution comes from the
 // resolved identity, never from the request: a body cannot move a person

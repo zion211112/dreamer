@@ -28,7 +28,7 @@ import { accessToken, bearerSession, hasBearerSession, signOut } from './auth';
 // addition to the SameSite session cookie.
 let csrfToken: string | null = null;
 
-async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((init?.headers as Record<string, string>) ?? {}),

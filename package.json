@@ -18,6 +18,7 @@
     "backup": "cd apps/workspace && npm run backup",
     "ci": "npm run build && npm run build:api && npm test && npm run test:server && npm run test:e2e",
     "test:server": "cd apps/workspace && tsx server/verify.ts",
+    "test:export": "cd apps/workspace && vitest run server/orgExport.test.ts server/packs.test.ts server/credentials.test.ts",
     "test:provision": "vitest run apps/workspace/server/provision.integration.test.ts",
     "test:memberships": "vitest run apps/workspace/server/memberships.integration.test.ts",
     "test:bearer": "npm run test:identity && npm run test:rls",
