@@ -355,3 +355,28 @@ describe('operating packs routes', () => {
     expect(Array.isArray(body.installed)).toBe(true);
   });
 });
+
+describe('portable record reads', () => {
+  it('refuses an organisation export without a session', async () => {
+    const response = await fetch(base + '/api/organisations/ORG-NOT-MINE/export');
+    expect(response.status).toBe(401);
+  });
+
+  it('refuses an organisation export without a live mandate in that organisation', async () => {
+    const response = await fetch(base + '/api/organisations/ORG-NOT-MINE/export', {
+      headers: { cookie: builder.cookie },
+    });
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe('MANDATE_REQUIRED');
+  });
+
+  it('refuses a credential list for another person', async () => {
+    const response = await fetch(base + '/api/people/PER-NOT-MINE/credentials', {
+      headers: { cookie: builder.cookie },
+    });
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe('FORBIDDEN');
+  });
+});

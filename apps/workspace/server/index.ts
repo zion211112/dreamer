@@ -357,8 +357,38 @@ app.get('/api/auth/config', (_req, res) => {
 app.use('/api/auth', await createAuthRouter(db));
 app.use('/api', agentIdentityRouter(db));
 // The organisation's own records, leaving with it: scoped, signed, verifiable.
+// Only a live mandate in that organisation may download the export; the
+// verifier stays public because it checks a bundle the caller already holds.
+app.get('/api/organisations/:organisationId/export', async (req, res, next) => {
+  const identity = (res.locals as { identity?: WorkspaceIdentity }).identity;
+  if (!identity) return unauthenticated(res);
+  try {
+    const context = await resolveContext(db, identity.personId, String(req.params.organisationId));
+    if (!context || context.kind !== 'organisation') {
+      res.status(403).json({
+        error: 'You hold no active mandate in that organisation.',
+        code: 'MANDATE_REQUIRED',
+      });
+      return;
+    }
+    next();
+  } catch (err) {
+    handleError(res, err);
+  }
+});
 app.use('/api', orgExportRouter(db));
 // Contribution credentials: W3C VC 2.0 over the existing Ed25519 foundation.
+// A person's credential list is theirs (or an operator's); verification stays
+// public and stateless.
+app.get('/api/people/:personId/credentials', async (req, res, next) => {
+  const identity = (res.locals as { identity?: WorkspaceIdentity }).identity;
+  if (!identity) return unauthenticated(res);
+  if (!identity.isOperator && identity.personId !== String(req.params.personId)) {
+    res.status(403).json({ error: 'You may read only your own credentials.', code: 'FORBIDDEN' });
+    return;
+  }
+  next();
+});
 app.use('/api', credentialRouter(db));
 // Operating Packs: versioned, portable domain configurations under a mandate.
 app.use('/api', packsRouter(db));
