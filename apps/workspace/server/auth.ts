@@ -439,8 +439,10 @@ export async function createAuthRouter(db: KernelStore): Promise<express.Router>
     }
     const token = readCookie(req, SESSION_COOKIE);
     const session = await resolveSession(db, token, String(req.headers['user-agent'] ?? ''));
+    // A signed-out visitor is a normal answer, not an HTTP error: the landing
+    // page probes this route on load, and a 401 would log as a console error.
     if (!session?.person.kernelActorId) {
-      res.status(401).json({ authenticated: false });
+      res.json({ authenticated: false });
       return;
     }
     res.json({

@@ -58,6 +58,7 @@ export function EntrySurface({ stage, onStage, onEnter, onUnlocked, notice }: Pr
         // actor, provisioning the person on a first sign-in.
         await signIn(email.trim(), password);
         const session = await api.session();
+        if (!session) throw new Error('Sign-in failed.');
         onEnter(session.actorId);
         return;
       }

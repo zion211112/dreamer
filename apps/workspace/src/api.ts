@@ -353,9 +353,12 @@ export const api = {
    * Who the reader is. A held Supabase session is probed first, and the person
    * is provisioned on the first sign-in; otherwise the session cookie is used.
    */
-  async session(): Promise<WorkspaceSession> {
+  async session(): Promise<WorkspaceSession | null> {
     if (!hasBearerSession()) {
-      const session = await apiFetch<WorkspaceSession>('/api/auth/session');
+      // The server answers 200 with `authenticated: false` for a signed-out
+      // visitor, so the landing page logs no failed-request console error.
+      const session = await apiFetch<WorkspaceSession & { authenticated?: boolean }>('/api/auth/session');
+      if (session.authenticated === false) return null;
       csrfToken = session.csrfToken;
       return session;
     }

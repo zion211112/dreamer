@@ -102,6 +102,12 @@ describe('unauthenticated access', () => {
     }
   });
 
+  it('answers the session probe with 200 and authenticated: false', async () => {
+    const response = await fetch(base + '/api/auth/session');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ authenticated: false });
+  });
+
   it('refuses governed writes without a session', async () => {
     const response = await fetch(base + '/api/commands/execute', {
       method: 'POST',

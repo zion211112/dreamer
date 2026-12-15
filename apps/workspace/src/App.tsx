@@ -315,7 +315,7 @@ export function App() {
     api
       .session()
       .then((session) => {
-        if (cancelled) return;
+        if (cancelled || !session) return;
         setActorId(session.actorId);
         setEntryStage('workspace');
       })
