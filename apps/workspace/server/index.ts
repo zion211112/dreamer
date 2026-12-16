@@ -1821,14 +1821,21 @@ app.post('/api/studio/validate', async (req, res) => {
 
 app.post('/api/studio/simulate', async (req, res) => {
   try {
-    const { workflowId, testActorId, artifactCount, sameSubmitterAsVerifier } = req.body ?? {};
+    const { workflowId, testActorId, artifactCount, sameSubmitterAsVerifier, scenario } = req.body ?? {};
+    // The scenario carries the assay's conditions: does the guard hold, is the
+    // SLA clock inside its limit, is the required resource free. Every
+    // dimension is explicit so the run is a total function of its inputs.
+    const guardHolds = Boolean((scenario?.guardHolds ?? true));
+    const slaWithinLimit = Boolean((scenario?.slaWithinLimit ?? true));
+    const resourceFree = Boolean((scenario?.resourceFree ?? true));
     res.json(
       await simulateWorkflow(
         db,
         String(workflowId),
         String(testActorId || 'ACT-AMINA'),
         Number(artifactCount ?? 3),
-        Boolean(sameSubmitterAsVerifier)
+        Boolean(sameSubmitterAsVerifier),
+        { guardHolds, slaWithinLimit, resourceFree }
       )
     );
   } catch (err) {

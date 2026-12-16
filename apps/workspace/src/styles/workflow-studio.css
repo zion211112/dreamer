@@ -977,6 +977,76 @@
   text-overflow: clip;
 }
 
+/* The scenario lab: named presets, an editable conditions block, and the
+   simulation verdict. The preset row is a list, not a card; the editor is a
+   tight form; the verdict table gains two columns for evidence + SOD. */
+.st-assay-lab { display: flex; flex-direction: column; gap: 0; }
+.st-assay-presets { border-top: 1px solid var(--st-rule); }
+.st-preset {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--st-rule);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ink-secondary);
+}
+.st-preset:hover:not(:disabled) { background: rgba(0, 0, 0, 0.02); }
+.st-preset[data-active='true'] { background: var(--st-paper); }
+.st-preset[data-active='true'] .st-preset-label { color: var(--st-hazard); font-weight: 700; }
+.st-preset:disabled { cursor: default; opacity: 0.5; }
+.st-preset-key { font-size: 8px; letter-spacing: 0.1em; color: var(--ink-tertiary); }
+.st-preset-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; }
+.st-preset-note { grid-column: 2; font-size: 8.5px; color: var(--ink-tertiary); line-height: 1.4; }
+
+.st-scenario-editor {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--st-rule);
+}
+.st-scenario-title {
+  grid-column: 1 / -1;
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  color: var(--ink-tertiary);
+  padding-bottom: 2px;
+}
+.st-scenario-field {
+  display: grid;
+  gap: 3px;
+  font-size: 8.5px;
+  color: var(--ink-secondary);
+  align-items: center;
+}
+.st-scenario-field > span { letter-spacing: 0.06em; }
+.st-scenario-field input[type='number'] {
+  width: 100%;
+  font-size: 10px;
+  font-family: inherit;
+  padding: 3px 5px;
+  border: 1px solid var(--st-rule);
+  background: var(--st-paper);
+  color: var(--ink-primary);
+}
+.st-scenario-field input[type='checkbox'] { accent-color: var(--st-hazard); width: 12px; height: 12px; }
+
+.st-assay-sim-note {
+  margin: 0 0 4px;
+  padding: 4px 0;
+  border-top: 1px solid var(--st-rule);
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  color: var(--ink-tertiary);
+}
+
+/* The verdict table carries the stage id, label, authority, minimum
+   evidence, SOD flag and SLA before the verdict and the why-line. The
+   rule above already has six columns; this one only sets the widths. */
 .st-log { list-style: none; margin: 0; padding: 0; }
 
 .st-log li {

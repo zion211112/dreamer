@@ -315,6 +315,21 @@ export interface KnowledgeRecord {
   pending?: boolean;
 }
 
+/**
+ * A machine-readable diagnostic the kernel attaches to a structured issue.
+ * `code` is stable and the frontend branches on it; `message` is the only
+ * human copy. The frontend must never parse `message` to locate the issue.
+ */
+export interface WorkflowDiagnostic {
+  code: string;
+  severity: 'error' | 'warning';
+  message: string;
+  stageId: string | null;
+  fieldPath: string | null;
+  transitionId: string | null;
+  resolution: string;
+}
+
 export interface WorkflowStageDef {
   id: string;
   label: string;

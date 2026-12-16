@@ -747,7 +747,10 @@ export const api = {
     transitions: any[];
     mandatoryEvidenceChecklist: string[];
   }) {
-    return apiFetch<{ valid: boolean; issues: Array<{ severity: 'error' | 'warning'; message: string }> }>(
+    return apiFetch<{
+      valid: boolean;
+      issues: import('../shared/types').WorkflowDiagnostic[];
+    }>(
       '/api/studio/validate',
       { method: 'POST', body: JSON.stringify(body) }
     );
@@ -758,6 +761,12 @@ export const api = {
     testActorId: string;
     artifactCount: number;
     sameSubmitterAsVerifier: boolean;
+    /** The assay's scenario conditions. Every dimension is explicit. */
+    scenario?: {
+      guardHolds: boolean;
+      slaWithinLimit: boolean;
+      resourceFree: boolean;
+    };
   }) {
     return apiFetch<{
       workflowId: string;
@@ -771,9 +780,46 @@ export const api = {
         passed: boolean;
         slaHours: number;
         requiredAuthority: string;
+        minEvidence: number;
+        enforceSod: boolean;
         reasons: string[];
       }>;
     }>('/api/studio/simulate', { method: 'POST', body: JSON.stringify(body) });
+  },
+
+  // A governed named-preset assay run. The preset's actor is a seeded fixture
+  // and the run writes no undertaking: it records only the verdict in the
+  // provenance log. No SLA clock advances, no work is claimed.
+  runAssayPreset(body: { workflowId: string; presetKey: string }) {
+    return apiFetch<{
+      command: string;
+      workflowId: string;
+      presetKey: string;
+      presetLabel: string;
+      testedActor: string;
+      testedRole: string;
+      summary: string;
+      simulationMode: boolean;
+      simulationNote: string;
+      steps: Array<{
+        stageId: string;
+        stageLabel: string;
+        passed: boolean;
+        slaHours: number;
+        requiredAuthority: string;
+        minEvidence: number;
+        enforceSod: boolean;
+        reasons: string[];
+      }>;
+      provenanceEntry: {
+        seq: number;
+        entryHash: string;
+        commandName: string;
+      };
+    }>('/api/commands/execute', {
+      method: 'POST',
+      body: JSON.stringify({ command: 'studio_run_assay', payload: body }),
+    });
   },
 
   exportVcBundle(claimId: string, actorId: string) {

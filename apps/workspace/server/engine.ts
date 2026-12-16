@@ -1,6 +1,10 @@
 import type { KernelStore } from './db/kernel/store.js';
 import crypto from 'node:crypto';
 import {
+  runAssay,
+  type AssayScenario,
+} from './studioAssay.js';
+import {
   buildClaimSigningPayload,
   buildVerifiableEvidenceBundle,
   generateInstitutionKeypair,
@@ -54,6 +58,7 @@ import type {
   VCVerificationResult,
   VisibilityScope,
   WorkflowDefinition,
+  WorkflowDiagnostic,
   WorkflowStageDef,
   WorkflowTransitionDef,
 } from '../shared/types.js';
@@ -1572,36 +1577,152 @@ export function validateWorkflowDefinition(wf: {
   transitions: WorkflowTransitionDef[];
   mandatoryEvidenceChecklist: string[];
 }) {
-  const issues: Array<{ severity: 'error' | 'warning'; message: string }> = [];
+  const issues: WorkflowDiagnostic[] = [];
+  const push = (diagnostic: Omit<WorkflowDiagnostic, 'code'> & { code: string }) =>
+    issues.push(diagnostic);
+
   if (wf.stages.length < 3) {
-    issues.push({ severity: 'error', message: 'Workflow requires at least 3 governed stages.' });
+    push({
+      code: 'MIN_STAGES',
+      severity: 'error',
+      message: 'Workflow requires at least 3 governed stages.',
+      stageId: null,
+      fieldPath: 'stages',
+      transitionId: null,
+      resolution: `Add ${3 - wf.stages.length} more stage(s) to meet the governance floor.`,
+    });
   }
+
   const stageIds = new Set(wf.stages.map((s) => s.id));
   for (const t of wf.transitions) {
     if (!stageIds.has(t.from) || !stageIds.has(t.to)) {
-      issues.push({
+      push({
+        code: 'TRANSITION_UNKNOWN_STAGE',
         severity: 'error',
         message: `Transition ${t.id} references unknown stage (${t.from} → ${t.to}).`,
+        stageId: stageIds.has(t.from) ? t.from : null,
+        fieldPath: stageIds.has(t.from) ? null : 'transitions[].from',
+        transitionId: t.id,
+        resolution: 'Point the wire at two stages that exist in this definition.',
       });
     }
   }
+
+  // A duplicate wire is a structural defect, not a label quibble: two
+  // transitions from the same stage to the same stage give the engine no
+  // single advance command to fire.
+  const wireKeys = new Set<string>();
+  for (const t of wf.transitions) {
+    const key = `${t.from}→${t.to}`;
+    if (wireKeys.has(key)) {
+      push({
+        code: 'DUPLICATE_TRANSITION',
+        severity: 'error',
+        message: `Duplicate wire ${key}: two transitions advance the same stage.`,
+        stageId: t.to,
+        fieldPath: null,
+        transitionId: t.id,
+        resolution: 'Merge the two wires into one, or retarget one of them.',
+      });
+    }
+    wireKeys.add(key);
+  }
+
+  // Unreachable stage: a stage that no other stage can flow into and that is
+  // not the machine's starting point. The reader must be able to walk the
+  // machine from the entry stage; a dead end the engine can never reach is
+  // a broken definition, not a design choice.
+  const outTargets = new Set<string>();
+  for (const t of wf.transitions) outTargets.add(t.to);
+  const phases = [...wf.stages.map((s) => s.phase)].sort((a, b) => a - b);
+  const minPhase = phases[0];
+  for (const s of wf.stages) {
+    if (s.phase === minPhase) continue;
+    if (!outTargets.has(s.id)) {
+      push({
+        code: 'UNREACHABLE_STAGE',
+        severity: 'error',
+        message: `Stage ${s.label} (${s.id}) is unreachable: no wire flows into it.`,
+        stageId: s.id,
+        fieldPath: null,
+        transitionId: null,
+        resolution: `Add a wire from a reachable stage into ${s.id}, or remove the stage.`,
+      });
+    }
+  }
+
   const assure = wf.stages.find((s) => s.id === 'capture_assure' || s.label.toLowerCase().includes('assur'));
   if (assure && !assure.enforceSeparationOfDuties) {
-    issues.push({
+    push({
+      code: 'SOD_REQUIRED',
       severity: 'error',
       message: 'Assurance stage MUST enforce Separation of Duties (SOD-01/02 constitutional invariant).',
+      stageId: assure.id,
+      fieldPath: 'enforceSeparationOfDuties',
+      transitionId: null,
+      resolution: 'Turn on Separation of Duties on the assurance stage.',
     });
   }
   if (assure && assure.minEvidenceArtifacts < 1) {
-    issues.push({
+    push({
+      code: 'EVIDENCE_MINIMUM',
       severity: 'error',
       message: 'Assurance stage must require at least 1 SHA-256 hashed evidence artifact.',
+      stageId: assure.id,
+      fieldPath: 'minEvidenceArtifacts',
+      transitionId: null,
+      resolution: 'Raise the assurance stage’s minimum evidence to 1 or more.',
     });
   }
+
+  // A guard expression that names no token the engine knows is a dead guard:
+  // it can never pass, so every wire behind it is permanently closed.
+  const GUARD_TOKENS = /complete|verified|approved|cleared|passed|released|accepted|sod/i;
+  for (const t of wf.transitions) {
+    if (!t.guardExpression || !GUARD_TOKENS.test(t.guardExpression)) {
+      push({
+        code: 'GUARD_UNRESOLVABLE',
+        severity: 'warning',
+        message: `Guard on ${t.id} (“${t.guardExpression || '∅'}”) names no known state.`,
+        stageId: t.to,
+        fieldPath: 'guardExpression',
+        transitionId: t.id,
+        resolution: 'Write the guard as a state the engine recognises, e.g. “<from> complete”.',
+      });
+    }
+  }
+
+  // Required authority must name a permission the kernel grants. A made-up
+  // authority string is a silent hole: the stage will refuse every actor.
+  const KNOWN_AUTHORITY = new Set([
+    'qualify_need', 'authorise_undertaking', 'log_field_activity',
+    'verify_claim', 'publish_knowledge', 'submit_completion_claim',
+    'approve_decision', 'revoke_mandate', 'studio_author', 'studio_publish',
+    'migrate_workflow', 'create_undertaking', 'advance_stage',
+  ]);
+  for (const s of wf.stages) {
+    if (!KNOWN_AUTHORITY.has(s.requiredAuthority)) {
+      push({
+        code: 'AUTHORITY_UNKNOWN',
+        severity: 'error',
+        message: `Stage ${s.id} requires authority “${s.requiredAuthority}” the kernel does not grant.`,
+        stageId: s.id,
+        fieldPath: 'requiredAuthority',
+        transitionId: null,
+        resolution: 'Pick an authority the actor can actually hold.',
+      });
+    }
+  }
+
   if (wf.mandatoryEvidenceChecklist.length < 2) {
-    issues.push({
+    push({
+      code: 'EVIDENCE_CHECKLIST_THIN',
       severity: 'warning',
       message: 'Consider adding at least 2 explicit evidence checklist items for audit defensibility.',
+      stageId: null,
+      fieldPath: 'mandatoryEvidenceChecklist',
+      transitionId: null,
+      resolution: 'Add two named evidence artifacts to the mandatory checklist.',
     });
   }
 
@@ -1617,39 +1738,51 @@ export async function simulateWorkflow(
   workflowId: string,
   testActorId: string,
   artifactCount: number,
-  sameSubmitterAsVerifier: boolean
+  sameSubmitterAsVerifier: boolean,
+  scenario: {
+    guardHolds: boolean;
+    slaWithinLimit: boolean;
+    resourceFree: boolean;
+  } = { guardHolds: true, slaWithinLimit: true, resourceFree: true }
 ) {
   const wfRow = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [workflowId]);
   if (!wfRow) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', `Workflow ${workflowId} not found`);
   const wf = mapWorkflow(wfRow);
   const actor = await getActorOrThrow(db, testActorId);
 
-  const steps = await Promise.all(wf.stages.map(async (stage) => {
-    const hasAuthority = await actor.permissions.includes(stage.requiredAuthority);
-    const evidenceMet =
-      stage.id === 'capture_assure' ? artifactCount >= stage.minEvidenceArtifacts : true;
-    const sodPassed =
-      stage.enforceSeparationOfDuties && stage.id === 'capture_assure'
-        ? !sameSubmitterAsVerifier
-        : true;
+  // The assay is the kernel's deterministic per-stage reasoning: it is a
+  // total function of the workflow's stages and the scenario's conditions.
+  // No fixture stage id is hardwired here, so any authoring surface that
+  // renames or reorders stages stays honest. Same inputs, same verdict.
+  const assayScenario: AssayScenario = {
+    key: 'inline',
+    label: 'Inline scenario',
+    note: 'Built in the Studio assay console',
+    actorId: testActorId,
+    artifactCount,
+    sameSubmitterAsVerifier,
+    guardHolds: scenario.guardHolds,
+    slaWithinLimit: scenario.slaWithinLimit,
+    resourceFree: scenario.resourceFree,
+  };
+  const assay = runAssay(
+    assayScenario,
+    { id: actor.id, name: actor.name, role: actor.role, permissions: actor.permissions },
+    wf.stages,
+    wf.transitions,
+    wf.id,
+    wf.version
+  );
 
-    const passed = hasAuthority && evidenceMet && sodPassed;
-    const reasons: string[] = [];
-    if (!hasAuthority) reasons.push(`Actor lacks required authority "${stage.requiredAuthority}"`);
-    if (!evidenceMet)
-      reasons.push(
-        `Evidence guard failed: supplied ${artifactCount}, workflow v${wf.version} requires >= ${stage.minEvidenceArtifacts}`
-      );
-    if (!sodPassed) reasons.push('Separation of Duties violation: submitter cannot independently verify');
-
-    return {
-      stageId: stage.id,
-      stageLabel: stage.label,
-      passed,
-      slaHours: stage.slaHours,
-      requiredAuthority: stage.requiredAuthority,
-      reasons,
-    };
+  const steps = assay.steps.map((step) => ({
+    stageId: step.stageId,
+    stageLabel: step.stageLabel,
+    passed: step.passed,
+    slaHours: step.slaHours,
+    requiredAuthority: step.requiredAuthority,
+    minEvidence: step.minEvidence,
+    enforceSod: step.enforceSod,
+    reasons: step.reasons,
   }));
 
   return {
@@ -1664,6 +1797,67 @@ export async function simulateWorkflow(
           return `${blocked} ${blocked === 1 ? 'stage guard' : 'stage guards'} blocked this actor: the workflow refuses to proceed until each stage's authority and evidence are satisfied.`;
         })(),
     steps,
+  };
+}
+
+/**
+ * Run one named assay preset against a saved workflow. The preset's actor is a
+ * seeded fixture — never a production identity — and the run writes no
+ * undertaking: it records only the verdict itself in the provenance log,
+ * stamped with the preset's key and the workflow's content hash so the result
+ * is reproducible and auditable. A preset and an inline run share the same
+ * per-stage gates, so they agree when they carry the same conditions.
+ */
+export async function runAssayPreset(
+  db: KernelStore,
+  workflowId: string,
+  presetKey: string,
+  actor: Actor
+) {
+  const presets = (await import('./studioAssay.js')).ASSAY_PRESETS;
+  const preset = presets.find((p) => p.key === presetKey);
+  if (!preset) throw new EngineError(404, 'ASSAY_PRESET_NOT_FOUND', `Assay preset ${presetKey} not found`);
+
+  // The preset's actor is the scenario's identity. If that fixture is not in
+  // the dataset, fall back to the caller's fixture self so the run stays a
+  // simulation rather than borrowing a production permission set.
+  let testActor = preset.actorId;
+  try {
+    await getActorOrThrow(db, testActor);
+  } catch {
+    testActor = actor.id;
+  }
+
+  const scenario = {
+    guardHolds: preset.guardHolds,
+    slaWithinLimit: preset.slaWithinLimit,
+    resourceFree: preset.resourceFree,
+  };
+  const sim = await simulateWorkflow(db, workflowId, testActor, preset.artifactCount, preset.sameSubmitterAsVerifier, scenario);
+
+  const provenance = await appendProvenance(db, {
+    entityType: 'studio_assay',
+    entityId: workflowId,
+    commandName: 'studio_run_assay',
+    actor,
+    rationale: `Assay preset ${preset.key} (${preset.label}) against workflow ${workflowId}`,
+    payload: {
+      presetKey,
+      presetLabel: preset.label,
+      workflowId,
+      testedActor: sim.testedActor,
+      summary: sim.summary,
+      blockedSteps: sim.steps.filter((step) => !step.passed).length,
+      stepCount: sim.steps.length,
+    },
+  });
+
+  return {
+    ...sim,
+    presetKey: preset.key,
+    presetLabel: preset.label,
+    presetNote: preset.note,
+    provenance: provenance,
   };
 }
 
@@ -2730,6 +2924,29 @@ export async function executeCommand(
           representation: input.representation,
         });
         return { extensionId: extId };
+      }
+
+      case 'studio_run_assay': {
+        await requirePerm('studio_author');
+        const { workflowId, presetKey } = payload as { workflowId: string; presetKey: string };
+        if (!workflowId || !presetKey) {
+          throw new EngineError(400, 'MISSING_FIELD', 'studio_run_assay requires workflowId and presetKey.');
+        }
+        const result = await runAssayPreset(db, workflowId, presetKey, actor);
+        return {
+          command: 'studio_run_assay',
+          workflowId,
+          presetKey,
+          presetLabel: result.presetLabel,
+          testedActor: result.testedActor,
+          testedRole: result.testedRole,
+          summary: result.summary,
+          simulationMode: true,
+          simulationNote:
+            'SIMULATED ASSAY — a named scenario against fixture data. No undertaking was created and no SLA clock advanced.',
+          steps: result.steps,
+          provenanceEntry: result.provenance,
+        };
       }
 
       // ---------- CONNECT: Outbox Dispatch ----------

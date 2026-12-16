@@ -5,6 +5,7 @@ import type {
   WorkflowDefinition,
   WorkflowStageDef,
   WorkflowTransitionDef,
+  WorkflowDiagnostic,
 } from '../../shared/types';
 import { api } from '../api';
 import { Chip, Empty } from '../operate/ui';
@@ -57,7 +58,7 @@ interface DraftState {
 
 interface ValidationResult {
   valid: boolean;
-  issues: Array<{ severity: 'error' | 'warning'; message: string }>;
+  issues: WorkflowDiagnostic[];
 }
 
 interface SimulationResult {
@@ -72,9 +73,31 @@ interface SimulationResult {
     passed: boolean;
     slaHours: number;
     requiredAuthority: string;
+    minEvidence: number;
+    enforceSod: boolean;
     reasons: string[];
   }>;
 }
+
+/** The assay's scenario conditions. Every dimension is explicit and the run
+    is a total function of them: same workflow + same scenario = same verdict. */
+interface AssayScenarioDraft {
+  artifactCount: number;
+  sameSubmitterAsVerifier: boolean;
+  guardHolds: boolean;
+  slaWithinLimit: boolean;
+  resourceFree: boolean;
+}
+
+/** Named presets the kernel already understands. A preset is data, not code: */
+const ASSAY_PRESETS: Array<{ key: string; label: string; note: string; draft: AssayScenarioDraft }> = [
+  { key: 'valid', label: 'Valid completion', note: 'A well-credentialed verifier brings the required evidence and the guard holds.', draft: { artifactCount: 4, sameSubmitterAsVerifier: false, guardHolds: true, slaWithinLimit: true, resourceFree: true } },
+  { key: 'missing-evidence', label: 'Missing evidence', note: 'The verifier has authority but brings fewer artifacts than the stage requires.', draft: { artifactCount: 0, sameSubmitterAsVerifier: false, guardHolds: true, slaWithinLimit: true, resourceFree: true } },
+  { key: 'sod-violation', label: 'Separation-of-duties violation', note: 'The submitter also verifies. A stage that enforces SOD must refuse this.', draft: { artifactCount: 4, sameSubmitterAsVerifier: true, guardHolds: true, slaWithinLimit: true, resourceFree: true } },
+  { key: 'invalid-authority', label: 'Invalid authority', note: 'The actor holds no authority the workflow grants, so every gate refuses them.', draft: { artifactCount: 4, sameSubmitterAsVerifier: false, guardHolds: true, slaWithinLimit: true, resourceFree: true } },
+  { key: 'blocked-transition', label: 'Blocked transition', note: 'The guard does not hold: the transition condition is false and the wire stays closed.', draft: { artifactCount: 4, sameSubmitterAsVerifier: false, guardHolds: false, slaWithinLimit: true, resourceFree: true } },
+  { key: 'sla-breach', label: 'SLA breach', note: 'The scenario clock is outside the stage limit, so the SLA gate blocks it.', draft: { artifactCount: 4, sameSubmitterAsVerifier: false, guardHolds: true, slaWithinLimit: false, resourceFree: true } },
+];
 
 interface LogEntry {
   id: number;
@@ -156,6 +179,14 @@ export function StudioSurface({
   const [issues, setIssues] = useState<ValidationResult | null>(null);
   const [simulation, setSimulation] = useState<SimulationResult | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
+  const [assayScenario, setAssayScenario] = useState<AssayScenarioDraft>({
+    artifactCount: 3,
+    sameSubmitterAsVerifier: false,
+    guardHolds: true,
+    slaWithinLimit: true,
+    resourceFree: true,
+  });
+  const [activePreset, setActivePreset] = useState<string | null>(null);
   const [consoleTab, setConsoleTab] = useState<ConsoleTab>('issues');
   const [log, setLog] = useState<LogEntry[]>([]);
   const [newChecklistItem, setNewChecklistItem] = useState('');
@@ -269,17 +300,25 @@ export function StudioSurface({
   const errors = issues?.issues.filter((issue) => issue.severity === 'error') ?? [];
   const warnings = issues?.issues.filter((issue) => issue.severity === 'warning') ?? [];
 
+  // Structured issue ownership: the kernel attaches a stable `code` and a
+  // precise locator (`stageId`, `transitionId`, `fieldPath`) to every issue.
+  // We branch on those fields — never on `message` — so the console and the
+  // canvas flag the same source the engine actually checked.
   const issuesByStage = useMemo(() => {
     const map: Record<string, 'error' | 'warning'> = {};
     for (const issue of issues?.issues ?? []) {
-      const text = issue.message.toLowerCase();
-      for (const stage of draft?.stages ?? []) {
-        if (!text.includes(stage.id.toLowerCase()) && !text.includes(stage.label.toLowerCase())) continue;
-        if (map[stage.id] !== 'error') map[stage.id] = issue.severity;
+      const locate = issue.stageId ?? (issue.transitionId ? issue.transitionId : null);
+      if (locate) {
+        if (map[locate] !== 'error') map[locate] = issue.severity;
+      }
+      // A guard issue sits on the transition's `from` stage; flag it there too.
+      if (issue.transitionId && !issue.stageId && issue.fieldPath === 'guardExpression') {
+        const trans = draft?.transitions.find((t) => t.id === issue.transitionId);
+        if (trans && map[trans.from] !== 'error') map[trans.from] = issue.severity;
       }
     }
     return map;
-  }, [issues, draft?.stages]);
+  }, [issues, draft?.transitions]);
 
   function markDirty(next: DraftState) {
     setDraft(next);
@@ -477,8 +516,13 @@ export function StudioSurface({
       const assay = await api.simulateWorkflow({
         workflowId: draft.workflowId,
         testActorId: data.currentActor.id,
-        artifactCount: Math.max(1, ...draft.stages.map((stage) => stage.minEvidenceArtifacts)),
-        sameSubmitterAsVerifier: true,
+        artifactCount: assayScenario.artifactCount,
+        sameSubmitterAsVerifier: assayScenario.sameSubmitterAsVerifier,
+        scenario: {
+          guardHolds: assayScenario.guardHolds,
+          slaWithinLimit: assayScenario.slaWithinLimit,
+          resourceFree: assayScenario.resourceFree,
+        },
       });
       setSimulation(assay);
       setConsoleTab('assay');
@@ -490,6 +534,16 @@ export function StudioSurface({
     } finally {
       setBusy(null);
     }
+  }
+
+  // Pick a named preset: it loads the scenario's conditions into the editor
+  // and marks the active one. The reader still has to press RUN ASSAY — a
+  // preset only fills the form, it never fires the run itself.
+  function pickPreset(preset: (typeof ASSAY_PRESETS)[number]) {
+    setAssayScenario(preset.draft);
+    setActivePreset(preset.key);
+    setSimulation(null);
+    pushLog('info', `Preset ${preset.label} loaded into the scenario editor.`);
   }
 
   async function handlePublish() {
@@ -929,28 +983,114 @@ export function StudioSurface({
               ) : null}
 
               {consoleTab === 'assay' ? (
-                simulation ? (
-                  <div className="st-assay">
-                    <p className="st-assay-summary">
-                      <span className="mono">{simulation.workflowVersion}</span>
-                      {simulation.summary}
-                    </p>
-                    <ul className="st-assay-steps">
-                      {simulation.steps.map((step) => (
-                        <li key={step.stageId} data-passed={step.passed}>
-                          <span className="mono">{step.stageId}</span>
-                          <span>{step.stageLabel}</span>
-                          <span className="mono">{step.requiredAuthority}</span>
-                          <span className="mono">{step.slaHours}h</span>
-                          <span className="st-assay-verdict mono">{step.passed ? 'PASS' : 'REFUSED'}</span>
-                          <span className="st-assay-why">{step.reasons.join(' · ') || '—'}</span>
-                        </li>
-                      ))}
-                    </ul>
+                <div className="st-assay-lab">
+                  <div className="st-assay-presets" role="list" aria-label="Scenario presets">
+                    {ASSAY_PRESETS.map((preset) => (
+                      <button
+                        key={preset.key}
+                        type="button"
+                        role="listitem"
+                        className="st-preset"
+                        data-active={activePreset === preset.key}
+                        onClick={() => pickPreset(preset)}
+                        disabled={busy !== null}
+                      >
+                        <span className="mono st-preset-key">{preset.key}</span>
+                        <span className="st-preset-label">{preset.label}</span>
+                        <span className="st-preset-note">{preset.note}</span>
+                      </button>
+                    ))}
                   </div>
-                ) : (
-                  <p className="st-console-empty mono">run the assay to test a submitter who is also the verifier</p>
-                )
+                  <div className="st-scenario-editor" aria-label="Scenario conditions">
+                    <span className="st-scenario-title mono">SCENARIO CONDITIONS</span>
+                    <label className="st-scenario-field">
+                      <span>Artifacts supplied</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={assayScenario.artifactCount}
+                        disabled={busy !== null}
+                        onChange={(event) => {
+                          const value = Math.max(0, Number(event.target.value) || 0);
+                          setAssayScenario((prev) => ({ ...prev, artifactCount: value }));
+                          setActivePreset(null);
+                        }}
+                      />
+                    </label>
+                    <label className="st-scenario-field">
+                      <span>Submitter = verifier (SOD)</span>
+                      <input
+                        type="checkbox"
+                        checked={assayScenario.sameSubmitterAsVerifier}
+                        disabled={busy !== null}
+                        onChange={(event) => {
+                          setAssayScenario((prev) => ({ ...prev, sameSubmitterAsVerifier: event.target.checked }));
+                          setActivePreset(null);
+                        }}
+                      />
+                    </label>
+                    <label className="st-scenario-field">
+                      <span>Guard holds</span>
+                      <input
+                        type="checkbox"
+                        checked={assayScenario.guardHolds}
+                        disabled={busy !== null}
+                        onChange={(event) => {
+                          setAssayScenario((prev) => ({ ...prev, guardHolds: event.target.checked }));
+                          setActivePreset(null);
+                        }}
+                      />
+                    </label>
+                    <label className="st-scenario-field">
+                      <span>SLA within limit</span>
+                      <input
+                        type="checkbox"
+                        checked={assayScenario.slaWithinLimit}
+                        disabled={busy !== null}
+                        onChange={(event) => {
+                          setAssayScenario((prev) => ({ ...prev, slaWithinLimit: event.target.checked }));
+                          setActivePreset(null);
+                        }}
+                      />
+                    </label>
+                    <label className="st-scenario-field">
+                      <span>Resource available</span>
+                      <input
+                        type="checkbox"
+                        checked={assayScenario.resourceFree}
+                        disabled={busy !== null}
+                        onChange={(event) => {
+                          setAssayScenario((prev) => ({ ...prev, resourceFree: event.target.checked }));
+                          setActivePreset(null);
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {simulation ? (
+                    <div className="st-assay" data-sim={true}>
+                      <p className="st-assay-summary">
+                        <span className="mono">{simulation.workflowVersion}</span>
+                        {simulation.summary}
+                      </p>
+                      <p className="st-assay-sim-note mono">
+                        SIMULATED ASSAY — no undertaking created, no SLA clock advanced, no evidence written.
+                      </p>
+                      <ul className="st-assay-steps">
+                        {simulation.steps.map((step) => (
+                          <li key={step.stageId} data-passed={step.passed}>
+                            <span className="mono">{step.stageId}</span>
+                            <span>{step.stageLabel}</span>
+                            <span className="mono">{step.requiredAuthority}</span>
+                            <span className="mono">E{step.minEvidence}</span>
+                            <span className="mono">{step.slaHours}h</span>
+                            <span className="st-assay-verdict mono">{step.passed ? 'PASS' : 'REFUSED'}</span>
+                            <span className="st-assay-why">{step.reasons.join(' · ') || '—'}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </div>
               ) : null}
 
               {consoleTab === 'log' ? (
