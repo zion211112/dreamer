@@ -39,7 +39,7 @@ import '../styles/workflow-studio.css';
    studio_publish_workflow. Nothing here invents a second truth.
    ========================================================================== */
 
-type StudioView = 'machine' | 'ledger' | 'observe' | 'packs';
+type StudioView = 'machine' | 'ledger' | 'observe' | 'release' | 'packs';
 type ConsoleTab = 'issues' | 'assay' | 'log';
 type Busy = 'validate' | 'assay' | 'save' | 'publish' | null;
 
@@ -720,7 +720,8 @@ export function StudioSurface({
               { key: 'machine', index: '01', label: 'Machine', icon: <LayoutGrid size={12} aria-hidden="true" /> },
               { key: 'ledger', index: '02', label: 'Ledger', icon: <Table2 size={12} aria-hidden="true" /> },
               { key: 'observe', index: '03', label: 'Observe', icon: <Activity size={12} aria-hidden="true" /> },
-              { key: 'packs', index: '04', label: 'Packs', icon: <GitBranch size={12} aria-hidden="true" /> },
+              { key: 'release', index: '04', label: 'Release', icon: <GitBranch size={12} aria-hidden="true" /> },
+              { key: 'packs', index: '05', label: 'Packs', icon: <GitBranch size={12} aria-hidden="true" /> },
             ] as const
           ).map((tab) => (
             <button
@@ -963,6 +964,16 @@ export function StudioSurface({
               busy={runtimeBusy}
               onFilter={(next) => setRuntimeFilters(next)}
               onRefresh={() => void loadRuntime(runtimeFilters)}
+            />
+          ) : null}
+          {view === 'release' ? (
+            <ReleaseView
+              workflows={workflows}
+              initialCode={workflow?.code ?? null}
+              canAuthor={canAuthor}
+              canPublish={canPublish}
+              notify={notify}
+              onRefresh={onRefresh}
             />
           ) : null}
           {view === 'packs' ? <PacksView extensions={data.studioExtensions} /> : null}
@@ -1895,6 +1906,390 @@ function ObserveView({
             Next
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/* -- Release view: version comparison, migration preview, archival --------- */
+
+type VersionDiff = Awaited<ReturnType<typeof api.compareWorkflowVersions>>;
+type MigrationPreview = Awaited<ReturnType<typeof api.migrateWorkflowPreview>>;
+
+function changedFields(changes: Record<string, boolean>): string {
+  return Object.entries(changes)
+    .filter(([, changed]) => changed)
+    .map(([field]) => field)
+    .join(', ');
+}
+
+function ReleaseView({
+  workflows,
+  initialCode,
+  canAuthor,
+  canPublish,
+  notify,
+  onRefresh,
+}: {
+  workflows: WorkflowDefinition[];
+  initialCode: string | null;
+  canAuthor: boolean;
+  canPublish: boolean;
+  notify: (message: string, tone?: 'ok' | 'error') => void;
+  onRefresh?: () => Promise<unknown>;
+}) {
+  const codes = useMemo(
+    () => [...new Set(workflows.map((item) => item.code))].sort(),
+    [workflows]
+  );
+  const [code, setCode] = useState<string>(() =>
+    initialCode && workflows.some((item) => item.code === initialCode) ? initialCode : codes[0] ?? ''
+  );
+  const versions = useMemo(
+    () =>
+      workflows
+        .filter((item) => item.code === code)
+        .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true })),
+    [workflows, code]
+  );
+  const versionsKey = versions.map((v) => `${v.id}:${v.version}:${v.status}`).join('|');
+  const [fromId, setFromId] = useState('');
+  const [toId, setToId] = useState('');
+  const [diff, setDiff] = useState<VersionDiff | null>(null);
+  const [diffBusy, setDiffBusy] = useState(false);
+  const [diffError, setDiffError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<MigrationPreview | null>(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
+
+  // A code change picks the oldest and newest version of that code. The two
+  // selects stay editable so any pair can be compared.
+  useEffect(() => {
+    setFromId(versions[0]?.id ?? '');
+    setToId(versions.length > 1 ? versions[versions.length - 1].id : versions[0]?.id ?? '');
+    setDiff(null);
+    setPreview(null);
+    setDiffError(null);
+    setPreviewError(null);
+  }, [code, versionsKey]);
+
+  const fromVersion = versions.find((item) => item.id === fromId) ?? null;
+  const toVersion = versions.find((item) => item.id === toId) ?? null;
+  const canCompare = canAuthor && !!fromVersion && !!toVersion && fromVersion.id !== toVersion.id;
+  const canPreview = canAuthor && !!toVersion && toVersion.status === 'published';
+
+  const runCompare = async () => {
+    if (!canCompare || !fromVersion || !toVersion) return;
+    setDiffBusy(true);
+    setDiffError(null);
+    try {
+      const result = await api.compareWorkflowVersions({
+        workflowIdFrom: fromVersion.id,
+        workflowIdTo: toVersion.id,
+      });
+      setDiff(result);
+    } catch (error) {
+      setDiff(null);
+      setDiffError(errorMessage(error));
+    } finally {
+      setDiffBusy(false);
+    }
+  };
+
+  const runPreview = async () => {
+    if (!canPreview || !toVersion) return;
+    setPreviewBusy(true);
+    setPreviewError(null);
+    try {
+      const result = await api.migrateWorkflowPreview({ targetWorkflowId: toVersion.id });
+      setPreview(result);
+    } catch (error) {
+      setPreview(null);
+      setPreviewError(errorMessage(error));
+    } finally {
+      setPreviewBusy(false);
+    }
+  };
+
+  const runArchive = async (version: WorkflowDefinition) => {
+    setArchiveBusy(version.id);
+    try {
+      const result = await api.archiveWorkflow({ workflowId: version.id });
+      notify(`Archived ${result.code}@${result.version}. New undertakings no longer use it.`);
+      setDiff(null);
+      setPreview(null);
+      await onRefresh?.();
+    } catch (error) {
+      notify(errorMessage(error), 'error');
+    } finally {
+      setArchiveBusy(null);
+    }
+  };
+
+  return (
+    <div className="st-release" role="region" aria-label="Workflow release comparison and migration">
+      <div className="st-observe-head">
+        <div className="st-observe-meta">
+          <span className="st-observe-wf mono">Release · version comparison and migration</span>
+          <span className="st-observe-count">
+            {versions.length} version(s) of {code || '—'}
+          </span>
+        </div>
+      </div>
+
+      {codes.length === 0 ? (
+        <Empty
+          title="No workflow definitions"
+          hint="Publish a workflow version before you compare releases."
+        />
+      ) : (
+        <>
+          <div className="st-release-pickers">
+            <label className="st-field">
+              <span>Workflow code</span>
+              <select
+                className="st-input"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+              >
+                {codes.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+            <label className="st-field">
+              <span>From version</span>
+              <select
+                className="st-input"
+                value={fromId}
+                onChange={(event) => setFromId(event.target.value)}
+              >
+                {versions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    v{item.version} · {item.status}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="st-field">
+              <span>To version</span>
+              <select
+                className="st-input"
+                value={toId}
+                onChange={(event) => setToId(event.target.value)}
+              >
+                {versions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    v{item.version} · {item.status}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="st-release-actions">
+            <button
+              type="button"
+              className="st-btn"
+              data-variant="primary"
+              onClick={() => void runCompare()}
+              disabled={!canCompare || diffBusy}
+              title={canAuthor ? 'Diff the two selected versions' : 'studio_author is required'}
+            >
+              {diffBusy ? 'Comparing…' : 'Compare versions'}
+            </button>
+            <button
+              type="button"
+              className="st-btn"
+              onClick={() => void runPreview()}
+              disabled={!canPreview || previewBusy}
+              title={
+                !canAuthor
+                  ? 'studio_author is required'
+                  : toVersion?.status !== 'published'
+                    ? 'Pick a published target version'
+                    : 'Show which active undertakings this target version affects'
+              }
+            >
+              {previewBusy ? 'Checking…' : 'Migration preview'}
+            </button>
+            {!canAuthor && <span className="st-release-note mono">READ ONLY · studio_author not held</span>}
+          </div>
+
+          {diffError && (
+            <p className="st-release-error mono" role="alert">{diffError}</p>
+          )}
+
+          {diff && (
+            <div className="st-release-block">
+              <div className="st-form-head">
+                <span>Diff · {diff.from.code} v{diff.from.version} → v{diff.to.version}</span>
+                <span className="st-observe-badge" data-tone={diff.consequential ? 'warn' : 'ok'}>
+                  {diff.consequential ? 'consequential' : 'no consequential change'}
+                </span>
+              </div>
+              <p className="st-release-note">{diff.note}</p>
+              <dl className="st-release-diff">
+                {diff.addedStages.length > 0 && (
+                  <div>
+                    <dt>Added stages</dt>
+                    <dd>{diff.addedStages.map((s) => `${s.id} — ${s.label}`).join('; ')}</dd>
+                  </div>
+                )}
+                {diff.removedStages.length > 0 && (
+                  <div>
+                    <dt>Removed stages</dt>
+                    <dd>{diff.removedStages.map((s) => `${s.id} — ${s.label}`).join('; ')}</dd>
+                  </div>
+                )}
+                {diff.changedStages.length > 0 && (
+                  <div>
+                    <dt>Changed stages</dt>
+                    <dd>
+                      {diff.changedStages.map((s) => `${s.label} (${changedFields(s.changes)})`).join('; ')}
+                    </dd>
+                  </div>
+                )}
+                {diff.addedTransitions.length > 0 && (
+                  <div>
+                    <dt>Added transitions</dt>
+                    <dd>
+                      {diff.addedTransitions.map((t) => `${t.from} → ${t.to} (${t.command})`).join('; ')}
+                    </dd>
+                  </div>
+                )}
+                {diff.removedTransitions.length > 0 && (
+                  <div>
+                    <dt>Removed transitions</dt>
+                    <dd>
+                      {diff.removedTransitions.map((t) => `${t.from} → ${t.to} (${t.command})`).join('; ')}
+                    </dd>
+                  </div>
+                )}
+                {diff.changedTransitions.length > 0 && (
+                  <div>
+                    <dt>Changed transitions</dt>
+                    <dd>
+                      {diff.changedTransitions
+                        .map((t) => `${t.from} → ${t.to} (${changedFields(t.changes)})`)
+                        .join('; ')}
+                    </dd>
+                  </div>
+                )}
+                {diff.addedEvidence.length > 0 && (
+                  <div>
+                    <dt>Added evidence</dt>
+                    <dd>{diff.addedEvidence.join('; ')}</dd>
+                  </div>
+                )}
+                {diff.removedEvidence.length > 0 && (
+                  <div>
+                    <dt>Removed evidence</dt>
+                    <dd>{diff.removedEvidence.join('; ')}</dd>
+                  </div>
+                )}
+                {!diff.consequential && (
+                  <div>
+                    <dt>Changes</dt>
+                    <dd>No differences detected between these versions.</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          )}
+
+          {previewError && (
+            <p className="st-release-error mono" role="alert">{previewError}</p>
+          )}
+
+          {preview && (
+            <div className="st-release-block">
+              <div className="st-form-head">
+                <span>
+                  Migration preview · target {preview.targetWorkflow.code} v{preview.targetWorkflow.version}
+                </span>
+                <span className="st-observe-badge" data-tone={preview.allSafe ? 'ok' : 'bad'}>
+                  {preview.allSafe ? 'all safe' : 'manual intervention'}
+                </span>
+              </div>
+              <p className="st-release-note">{preview.note}</p>
+              <p className="st-release-count mono">
+                {preview.activeUndertakings} active undertaking(s) outside this version
+              </p>
+              {preview.affected.length > 0 && (
+                <table className="st-observe-table">
+                  <thead>
+                    <tr>
+                      <th>Undertaking</th>
+                      <th>Current version</th>
+                      <th>Current stage</th>
+                      <th>Stage safe</th>
+                      <th>Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.affected.map((row) => (
+                      <tr key={row.undertakingId} data-tone={row.stageSafe ? undefined : 'bad'}>
+                        <td className="mono">{row.undertakingCode}</td>
+                        <td className="mono">v{row.currentVersion}</td>
+                        <td className="mono">{row.currentStage}</td>
+                        <td>{row.stageSafe ? 'yes' : 'no'}</td>
+                        <td>{row.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          <div className="st-release-block">
+            <div className="st-form-head">
+              <span>Versions · {code}</span>
+              <span className="mono">{versions.length}</span>
+            </div>
+            <table className="st-observe-table">
+              <thead>
+                <tr>
+                  <th>Version</th>
+                  <th>Status</th>
+                  <th>Published</th>
+                  <th aria-hidden="true" />
+                </tr>
+              </thead>
+              <tbody>
+                {versions.map((item) => (
+                  <tr key={item.id}>
+                    <td className="mono">{item.id}</td>
+                    <td>{item.status}</td>
+                    <td className="mono">{item.publishedAt ? item.publishedAt.slice(0, 10) : '—'}</td>
+                    <td>
+                      {item.status === 'published' && (
+                        <button
+                          type="button"
+                          className="st-btn"
+                          onClick={() => void runArchive(item)}
+                          disabled={!canPublish || archiveBusy !== null}
+                          title={
+                            canPublish
+                              ? 'Stop this version from being used by new undertakings'
+                              : 'studio_publish is required'
+                          }
+                        >
+                          {archiveBusy === item.id ? 'Archiving…' : 'Archive'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="st-ledger-note mono">
+              <AlertTriangle size={11} aria-hidden="true" /> Archiving changes which version new undertakings use. Existing work stays pinned to the version it started on.
+            </p>
+          </div>
+        </>
       )}
     </div>
   );
