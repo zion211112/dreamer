@@ -13,9 +13,12 @@ import {
   PackError,
   buildPack,
   ensurePackSchema,
+  exportPackJson,
   installPack,
+  installPackComposition,
   packContentHash,
   packHashable,
+  planPackComposition,
   satisfiesVersion,
   verifyPack,
   type Pack,
@@ -735,3 +738,143 @@ describe('operating pack — exclusions are checked, not merely asserted', () =>
   });
 });
 
+describe('operating pack — manifest, credentials and composition', () => {
+  it('exports deterministically: same content gives the same hash and canonical bytes', async () => {
+    const at = '2026-06-01T00:00:00.000Z';
+    const first = await buildPack(source.db, {
+      domainId: FACILITIES_DOMAIN,
+      packId: FACILITIES_PACK,
+      version: '1.4.0',
+      builtAt: at,
+    });
+    const second = await buildPack(source.db, {
+      domainId: FACILITIES_DOMAIN,
+      packId: FACILITIES_PACK,
+      version: '1.4.0',
+      builtAt: at,
+    });
+    expect(second.manifest.integrity.manifestHash).toBe(first.manifest.integrity.manifestHash);
+    expect(second.manifest.integrity.contentHash).toBe(first.manifest.integrity.contentHash);
+    expect(exportPackJson(second)).toBe(exportPackJson(first));
+
+    // A later export of the same content keeps the same manifest hash: the
+    // built time is metadata, not content.
+    const later = await buildPack(source.db, {
+      domainId: FACILITIES_DOMAIN,
+      packId: FACILITIES_PACK,
+      version: '1.4.0',
+      builtAt: '2026-07-01T00:00:00.000Z',
+    });
+    expect(later.manifest.integrity.manifestHash).toBe(first.manifest.integrity.manifestHash);
+    expect(verifyPack(exportPack(later)).hashesMatch).toBe(true);
+  });
+
+  it('PACK_MALFORMED: a malformed manifest is refused, not crashed on', async () => {
+    const broken = { manifest: { schemaVersion: PACK_SCHEMA_VERSION, pack: { id: 'x', version: '1.0.0' } }, workflows: 'no' };
+    const verdict = verifyPack(broken as unknown as Pack);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.failures.every((failure) => failure.code === 'PACK_MALFORMED')).toBe(true);
+
+    const importer = await cleanImporter(PACK_AUTHORITIES);
+    const noPermissions = transported(facilities) as unknown as { manifest: Record<string, unknown> };
+    delete noPermissions.manifest.permissions;
+    await expect(
+      installPack(importer.db, noPermissions as unknown as Pack, {
+        organisationId: importer.organisationId,
+        mandateId: importer.mandateId,
+        actorId: importer.actorId,
+        personId: importer.personId,
+      }),
+    ).rejects.toMatchObject({ code: 'PACK_MALFORMED' });
+    expect(await countRows(importer, 'workflow_definitions')).toBe(0);
+    importer.raw.close();
+  });
+
+  it('CREDENTIAL_PAYLOAD: a pack carrying a secret key or password is refused', async () => {
+    const withKey = transported(facilities);
+    (withKey.manifest as unknown as Record<string, unknown>).apiKey = 'not-a-real-key';
+    await reseal(withKey);
+    const keyVerdict = verifyPack(withKey);
+    expect(keyVerdict.ok).toBe(false);
+    expect(keyVerdict.credentialsClean).toBe(false);
+    expect(keyVerdict.failures.map((failure) => failure.code)).toContain('CREDENTIAL_PAYLOAD');
+
+    const withValue = transported(facilities);
+    withValue.workflows[0].stages[0].label = 'Submit with password=hunter2';
+    await reseal(withValue);
+    const valueVerdict = verifyPack(withValue);
+    expect(valueVerdict.credentialsClean).toBe(false);
+    expect(valueVerdict.failures.map((failure) => failure.code)).toContain('CREDENTIAL_PAYLOAD');
+
+    const importer = await cleanImporter(PACK_AUTHORITIES);
+    await expect(
+      installPack(importer.db, withValue, {
+        organisationId: importer.organisationId,
+        mandateId: importer.mandateId,
+        actorId: importer.actorId,
+        personId: importer.personId,
+      }),
+    ).rejects.toMatchObject({ code: 'CREDENTIAL_PAYLOAD' });
+    expect(await countRows(importer, 'workflow_definitions')).toBe(0);
+    importer.raw.close();
+  });
+
+  it('composes compatible packs: dependency inside the set resolves and both install', async () => {
+    // Second pack plays the role of safety-standards@1.0.0 and carries the
+    // same workflow body, so the two coexist without a conflict.
+    const standards = await buildPack(source.db, {
+      domainId: FACILITIES_DOMAIN,
+      packId: 'safety-standards',
+      name: 'Safety Standards',
+      version: '1.0.0',
+      workflowSelection: 'pinned',
+      workflows: [{ code: facilities.workflows[0].ref.code, version: '2.1' }],
+    });
+    const facilitiesWithDep = await buildPack(source.db, {
+      domainId: FACILITIES_DOMAIN,
+      packId: FACILITIES_PACK,
+      version: '1.4.0',
+      dependencies: [{ packId: 'safety-standards', versionRange: '^1.0.0' }],
+    });
+
+    const importer = await cleanImporter(PACK_AUTHORITIES);
+    const alone = await planPackComposition(importer.db, [facilitiesWithDep]);
+    expect(alone.ok).toBe(false);
+    expect(alone.blockers.map((blocker) => blocker.code)).toContain('DEPENDENCY_MISSING');
+
+    const plan = await planPackComposition(importer.db, [facilitiesWithDep, standards]);
+    expect(plan.ok).toBe(true);
+    expect(plan.order).toEqual(['safety-standards', FACILITIES_PACK]);
+    expect(plan.dependencies).toEqual([
+      { packId: 'safety-standards', versionRange: '^1.0.0', satisfiedBy: 'pack:safety-standards@1.0.0' },
+    ]);
+    expect(plan.conflicts).toEqual([]);
+
+    const installed = await installPackComposition(importer.db, [facilitiesWithDep, standards], {
+      organisationId: importer.organisationId,
+      mandateId: importer.mandateId,
+      actorId: importer.actorId,
+      personId: importer.personId,
+    });
+    expect(installed.reports).toHaveLength(2);
+    const registry = await importer.db.all<{ pack_id: string }>('SELECT pack_id FROM pack_registry ORDER BY pack_id');
+    expect(registry.map((row) => row.pack_id)).toEqual(['facilities-maintenance', 'safety-standards']);
+    importer.raw.close();
+  });
+
+  it('composition refuses two packs that claim one workflow code@version with different bodies', async () => {
+    const other = transported(facilities);
+    other.manifest.pack.id = 'other-pack';
+    other.manifest.pack.version = '1.0.0';
+    other.workflows[0].stages[0].label = 'Changed by another pack';
+    await reseal(other);
+    const plan = await planPackComposition(source.db, [transported(facilities), other]);
+    expect(plan.ok).toBe(false);
+    expect(plan.conflicts.some((conflict) => conflict.code === 'wf/fac-maint')).toBe(true);
+    expect(plan.blockers.some((blocker) => blocker.code === 'DEPENDENCY_CONFLICT')).toBe(true);
+  });
+});
+
+function exportPack(pack: Pack): Pack {
+  return JSON.parse(exportPackJson(pack)) as Pack;
+}

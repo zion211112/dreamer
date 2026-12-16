@@ -318,8 +318,16 @@ export interface Pack {
  * with `integrity.manifestHash`.
  */
 export function packHashable(manifest: PackManifest): unknown {
-  const { integrity: _integrity, signature: _signature, ...rest } = manifest;
+  // `integrity` and `signature` cannot be inside their own digest. `builtAt`
+  // is excluded too: it records when the export ran, and two exports of the
+  // same content at two times must hash the same so the hash is deterministic.
+  const { integrity: _integrity, signature: _signature, builtAt: _builtAt, ...rest } = manifest;
   return rest;
+}
+
+/** Stable canonical JSON for an exported pack: the same content gives the same bytes. */
+export function exportPackJson(pack: Pack): string {
+  return canonicalJson(pack);
 }
 
 export function packContentHash(workflows: PackWorkflowPayload[]): string {
@@ -526,6 +534,7 @@ export type PackErrorCode =
   | 'DEPENDENCY_MISSING'
   | 'DEPENDENCY_CONFLICT'
   | 'EXCLUSIONS_BREACHED'
+  | 'CREDENTIAL_PAYLOAD'
   | 'ORGANISATION_NOT_FOUND'
   | 'MANDATE_REQUIRED'
   | 'IMPORT_REFUSED'
@@ -1130,7 +1139,98 @@ export interface PackVerification {
   schemaCompatible: boolean;
   commandsKnown: boolean;
   exclusionsEnforced: boolean;
+  /** No credential-shaped key or value anywhere in the manifest or workflows. */
+  credentialsClean: boolean;
   failures: Array<{ code: PackErrorCode; detail: string }>;
+}
+
+/* ---------------------------------------------- shape and credential scan -- */
+
+/** Structural problems that would make a pack unsafe to read. Empty means well-formed. */
+export function packShapeProblems(pack: unknown): string[] {
+  const problems: string[] = [];
+  if (!pack || typeof pack !== 'object') return ['The pack is not an object.'];
+  const p = pack as Partial<Pack>;
+  const m = p.manifest as Partial<PackManifest> | undefined;
+  if (!m || typeof m !== 'object') return ['The pack carries no manifest.'];
+  if (typeof m.schemaVersion !== 'string') problems.push('manifest.schemaVersion is missing.');
+  if (!m.pack || typeof m.pack !== 'object' || typeof m.pack.id !== 'string' || typeof m.pack.version !== 'string') {
+    problems.push('manifest.pack id/version is missing.');
+  }
+  if (!Array.isArray(m.permissions)) problems.push('manifest.permissions is not a list.');
+  if (!Array.isArray(m.dependencies)) problems.push('manifest.dependencies is not a list.');
+  if (!Array.isArray(m.commands)) problems.push('manifest.commands is not a list.');
+  if (!m.integrity || typeof m.integrity !== 'object' || typeof m.integrity.manifestHash !== 'string') {
+    problems.push('manifest.integrity.manifestHash is missing.');
+  }
+  if (!Array.isArray(p.workflows)) {
+    problems.push('workflows is not a list.');
+  } else {
+    for (const [index, raw] of (p.workflows as unknown[]).entries()) {
+      if (!raw || typeof raw !== 'object') {
+        problems.push(`workflows[${index}] is not an object.`);
+        continue;
+      }
+      const wf = raw as Partial<PackWorkflowPayload>;
+      if (!wf.ref || typeof wf.ref.code !== 'string' || typeof wf.ref.version !== 'string') {
+        problems.push(`workflows[${index}].ref code/version is missing.`);
+      }
+      if (!Array.isArray(wf.stages)) problems.push(`workflows[${index}].stages is not a list.`);
+      if (!Array.isArray(wf.transitions)) problems.push(`workflows[${index}].transitions is not a list.`);
+      if (!Array.isArray(wf.evidenceChecklist)) problems.push(`workflows[${index}].evidenceChecklist is not a list.`);
+      if (!Array.isArray(wf.requiredCommands)) problems.push(`workflows[${index}].requiredCommands is not a list.`);
+    }
+  }
+  return problems;
+}
+
+// A key that names credential material. Checked on every object in the pack,
+// except the fields that legitimately describe what a pack excludes.
+const CREDENTIAL_KEY = /(secret|password|passwd|credential|private_?key|api_?key|access_?token|refresh_?token|auth_?token|authorization|bearer|csrf_?token|token_?hash)/i;
+const CREDENTIAL_VALUE =
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*["']?[^\s"']{3,}|bearer\s+[A-Za-z0-9._-]{12,}|(?:AKIA|ASIA)[A-Z0-9]{16}|sk-[A-Za-z0-9]{20,}/i;
+
+function scanCredentialValue(value: unknown, path: string, found: string[]): void {
+  if (found.length > 0) return;
+  if (typeof value === 'string') {
+    if (CREDENTIAL_VALUE.test(value)) found.push(`${path} carries what reads as a credential.`);
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => scanCredentialValue(item, `${path}[${index}]`, found));
+    return;
+  }
+  if (!value || typeof value !== 'object') return;
+  for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+    if (CREDENTIAL_KEY.test(key)) {
+      found.push(`${path}.${key} names credential material.`);
+      return;
+    }
+    scanCredentialValue(inner, `${path}.${key}`, found);
+    if (found.length > 0) return;
+  }
+}
+
+/**
+ * The first credential-shaped key or value in a pack, or null when clean.
+ * This check always runs: a pack must never carry a password, token, private
+ * key or API key, whether or not the caller asked for the full exclusion scan.
+ */
+export function credentialViolation(pack: Pack): string | null {
+  const found: string[] = [];
+  const manifest = pack?.manifest;
+  if (manifest && typeof manifest === 'object') {
+    const m = { ...(manifest as unknown as Record<string, unknown>) };
+    // These fields legitimately name credential terms (the exclusions block
+    // lists forbidden columns; a signature bundles a public key only).
+    delete m.exclusions;
+    delete m.signature;
+    scanCredentialValue(m, 'manifest', found);
+  }
+  if (found.length === 0 && Array.isArray(pack?.workflows)) {
+    scanCredentialValue(pack.workflows, 'workflows', found);
+  }
+  return found[0] ?? null;
 }
 
 export interface VerifyPackOptions {
@@ -1153,9 +1253,9 @@ export interface VerifyPackOptions {
  */
 export function verifyPack(pack: Pack, options: VerifyPackOptions = {}): PackVerification {
   const failures: PackVerification['failures'] = [];
-  const manifest = pack?.manifest;
-  if (!manifest || typeof manifest !== 'object' || !manifest.integrity || !manifest.pack) {
-    failures.push({ code: 'PACK_MALFORMED', detail: 'The pack carries no manifest.' });
+  const shapeProblems = packShapeProblems(pack);
+  if (shapeProblems.length > 0) {
+    for (const problem of shapeProblems) failures.push({ code: 'PACK_MALFORMED', detail: problem });
     return {
       ok: false,
       signatureValid: false,
@@ -1163,10 +1263,11 @@ export function verifyPack(pack: Pack, options: VerifyPackOptions = {}): PackVer
       schemaCompatible: false,
       commandsKnown: false,
       exclusionsEnforced: false,
+      credentialsClean: false,
       failures,
     };
   }
-
+  const manifest = pack.manifest;
   if (manifest.schemaVersion !== PACK_SCHEMA_VERSION) {
     failures.push({
       code: 'SCHEMA_INCOMPATIBLE',
@@ -1179,8 +1280,16 @@ export function verifyPack(pack: Pack, options: VerifyPackOptions = {}): PackVer
       schemaCompatible: false,
       commandsKnown: false,
       exclusionsEnforced: false,
+      credentialsClean: true,
       failures,
     };
+  }
+
+  // Credential payloads are refused on every pack, without opt-in.
+  const credentialIssue = credentialViolation(pack);
+  const credentialsClean = credentialIssue === null;
+  if (credentialIssue) {
+    failures.push({ code: 'CREDENTIAL_PAYLOAD', detail: credentialIssue });
   }
 
   let hashesMatch = true;
@@ -1245,12 +1354,18 @@ export function verifyPack(pack: Pack, options: VerifyPackOptions = {}): PackVer
 
   const schemaCompatible = true;
   return {
-    ok: hashesMatch && (manifest.signature ? signatureValid && signerKnown : true) && commandsKnown && exclusionsEnforced,
+    ok:
+      hashesMatch &&
+      (manifest.signature ? signatureValid && signerKnown : true) &&
+      commandsKnown &&
+      exclusionsEnforced &&
+      credentialsClean,
     signatureValid,
     hashesMatch,
     schemaCompatible,
     commandsKnown,
     exclusionsEnforced,
+    credentialsClean,
     failures,
   };
 }
@@ -1364,6 +1479,17 @@ export async function installPack(
   options: InstallPackOptions,
 ): Promise<InstallReport> {
   await ensurePackSchema(db);
+
+  // 0. Shape first: a malformed manifest is refused before anything reads it.
+  const shapeProblems = packShapeProblems(pack);
+  if (shapeProblems.length > 0) {
+    throw new PackError('PACK_MALFORMED', 422, shapeProblems[0], { problems: shapeProblems });
+  }
+  // Credential material is refused before anything is read or written.
+  const credentialIssue = credentialViolation(pack);
+  if (credentialIssue) {
+    throw new PackError('CREDENTIAL_PAYLOAD', 422, credentialIssue, { packId: pack?.manifest?.pack?.id ?? null });
+  }
 
   // 1. The pack's schema against this kernel's.
   if (pack?.manifest?.schemaVersion !== PACK_SCHEMA_VERSION) {
@@ -1665,6 +1791,190 @@ async function workflowsCover(db: KernelStore, domainId: string, range: string):
   return rows.some((row) => satisfiesVersion(semverish(row.version), range));
 }
 
+/* ----------------------------------------------------------- composition -- */
+
+export interface PackCompositionPlan {
+  ok: boolean;
+  /** One entry per refusal that blocks the composition. */
+  blockers: Array<{ code: PackErrorCode; detail: string }>;
+  /** Pack ids in install order (dependencies before dependants). */
+  order: string[];
+  packs: Array<{ packId: string; version: string; manifestHash: string; contentHash: string }>;
+  dependencies: Array<{ packId: string; versionRange: string; satisfiedBy: string }>;
+  conflicts: Array<{ packId: string; code: string; version: string; detail: string }>;
+}
+
+/**
+ * Check whether a set of packs can coexist in one kernel.
+ *
+ * An organisation may use more than one pack — group governance, project
+ * delivery, asset maintenance. They compose only when every pack verifies, no
+ * two packs claim the same workflow code@version with different content, and
+ * every declared dependency is satisfied by the database or by another pack
+ * in the same set. Nothing is written.
+ */
+export async function planPackComposition(db: KernelStore, packs: Pack[]): Promise<PackCompositionPlan> {
+  await ensurePackSchema(db);
+  const blockers: PackCompositionPlan['blockers'] = [];
+  const conflicts: PackCompositionPlan['conflicts'] = [];
+  const dependencies: PackCompositionPlan['dependencies'] = [];
+  const summaries: PackCompositionPlan['packs'] = [];
+
+  if (!Array.isArray(packs) || packs.length === 0) {
+    return {
+      ok: false,
+      blockers: [{ code: 'PACK_MALFORMED', detail: 'A composition names at least one pack.' }],
+      order: [],
+      packs: [],
+      dependencies: [],
+      conflicts: [],
+    };
+  }
+
+  const byId = new Map<string, Pack>();
+  for (const pack of packs) {
+    const verification = verifyPack(pack);
+    if (!verification.ok) {
+      for (const failure of verification.failures) blockers.push({ code: failure.code, detail: failure.detail });
+      continue;
+    }
+    const id = pack.manifest.pack.id;
+    const previous = byId.get(id);
+    if (previous && previous.manifest.integrity.manifestHash !== pack.manifest.integrity.manifestHash) {
+      blockers.push({
+        code: 'DEPENDENCY_CONFLICT',
+        detail: `Two packs carry id "${id}" with different content; a composition can include one version of each pack.`,
+      });
+      continue;
+    }
+    byId.set(id, pack);
+    summaries.push({
+      packId: id,
+      version: pack.manifest.pack.version,
+      manifestHash: pack.manifest.integrity.manifestHash,
+      contentHash: pack.manifest.integrity.contentHash,
+    });
+  }
+
+  // Cross-pack workflow claims: two packs carrying the same code@version with
+  // different bodies would fight over one kernel row.
+  const claims = new Map<string, { packId: string; content: string }>();
+  for (const pack of byId.values()) {
+    for (const workflow of pack.workflows) {
+      const key = `${workflow.ref.code}@${normaliseVersion(workflow.ref.version)}`;
+      const content = packContentHash([workflow]);
+      const existing = claims.get(key);
+      if (existing && existing.content !== content) {
+        conflicts.push({
+          packId: pack.manifest.pack.id,
+          code: workflow.ref.code,
+          version: workflow.ref.version,
+          detail: `Workflow ${key} is claimed by both ${existing.packId} and ${pack.manifest.pack.id} with different content.`,
+        });
+        blockers.push({
+          code: 'DEPENDENCY_CONFLICT',
+          detail: `Workflow ${key} is claimed by both ${existing.packId} and ${pack.manifest.pack.id} with different content.`,
+        });
+      } else if (!existing) {
+        claims.set(key, { packId: pack.manifest.pack.id, content });
+      }
+    }
+  }
+
+  // Dependencies: satisfied by a pack in this set or by this database.
+  for (const pack of byId.values()) {
+    for (const dependency of pack.manifest.dependencies ?? []) {
+      const inSet = byId.get(dependency.packId);
+      let satisfiedBy: string | null = null;
+      if (
+        inSet &&
+        inSet.manifest.pack.id !== pack.manifest.pack.id &&
+        satisfiesVersion(normaliseVersion(inSet.manifest.pack.version), dependency.versionRange)
+      ) {
+        satisfiedBy = `pack:${inSet.manifest.pack.id}@${inSet.manifest.pack.version}`;
+      } else if (await dependencySatisfied(db, dependency.packId, dependency.versionRange)) {
+        satisfiedBy = 'database';
+      } else if (await workflowsCover(db, dependency.packId, dependency.versionRange)) {
+        satisfiedBy = 'database';
+      }
+      if (satisfiedBy) {
+        dependencies.push({ packId: dependency.packId, versionRange: dependency.versionRange, satisfiedBy });
+      } else {
+        blockers.push({
+          code: 'DEPENDENCY_MISSING',
+          detail: `${pack.manifest.pack.id} requires ${dependency.packId} ${dependency.versionRange}, which is neither installed nor in this composition.`,
+        });
+      }
+    }
+  }
+
+  // Install order: dependencies inside the set first. A cycle is refused.
+  const order: string[] = [];
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  let cycle = false;
+  const visit = (packId: string) => {
+    if (visited.has(packId)) return;
+    if (visiting.has(packId)) {
+      cycle = true;
+      return;
+    }
+    visiting.add(packId);
+    const pack = byId.get(packId)!;
+    for (const dependency of pack.manifest.dependencies ?? []) {
+      if (byId.has(dependency.packId) && dependency.packId !== packId) visit(dependency.packId);
+    }
+    visiting.delete(packId);
+    visited.add(packId);
+    order.push(packId);
+  };
+  for (const id of byId.keys()) visit(id);
+  if (cycle) {
+    blockers.push({ code: 'DEPENDENCY_CONFLICT', detail: 'The packs declare a dependency cycle; no install order exists.' });
+    order.length = 0;
+  }
+
+  return {
+    ok: blockers.length === 0,
+    blockers,
+    order,
+    packs: summaries,
+    dependencies,
+    conflicts,
+  };
+}
+
+export interface InstallCompositionResult {
+  plan: PackCompositionPlan;
+  reports: InstallReport[];
+}
+
+/**
+ * Plan then install a set of packs. Refuses before writing if the plan has any
+ * blocker; otherwise installs in dependency order under the same mandate.
+ */
+export async function installPackComposition(
+  db: KernelStore,
+  packs: Pack[],
+  options: InstallPackOptions,
+): Promise<InstallCompositionResult> {
+  const plan = await planPackComposition(db, packs);
+  if (!plan.ok) {
+    const first = plan.blockers[0];
+    throw new PackError(first.code, first.code === 'HASH_MISMATCH' ? 409 : first.code === 'DEPENDENCY_MISSING' ? 409 : 422, first.detail, {
+      blockers: plan.blockers,
+      conflicts: plan.conflicts,
+    });
+  }
+  const byId = new Map(packs.map((pack) => [pack.manifest.pack.id, pack]));
+  const reports: InstallReport[] = [];
+  for (const packId of plan.order) {
+    const pack = byId.get(packId)!;
+    reports.push(await installPack(db, pack, options));
+  }
+  return { plan, reports };
+}
+
 /* --------------------------------------------------------------- routes -- */
 
 /**
@@ -1702,7 +2012,19 @@ export function packsRouter(db: KernelStore): Router {
           { domains: projection.map((entry) => entry.domainId) },
         );
       }
-      const built = await buildPack(db, await projectionBuildOptions(db, packId, projection[0], organisationId));
+      const buildOptions = await projectionBuildOptions(db, packId, projection[0], organisationId);
+      const builtAt = String(req.query.builtAt ?? '').trim();
+      if (builtAt) {
+        if (Number.isNaN(Date.parse(builtAt))) {
+          throw new PackError('PACK_MALFORMED', 400, 'builtAt must be an ISO date when supplied.');
+        }
+        buildOptions.builtAt = new Date(builtAt).toISOString();
+      }
+      const built = await buildPack(db, buildOptions);
+      if (String(req.query.format ?? '') === 'json') {
+        res.type('application/json').send(exportPackJson(built));
+        return;
+      }
       res.json(built);
     } catch (err) {
       failJson(res, err, 'The pack could not be built');
@@ -1749,6 +2071,42 @@ export function packsRouter(db: KernelStore): Router {
       res.status(201).json(report);
     } catch (err) {
       failJson(res, err, 'The pack could not be installed');
+    }
+  });
+
+  /**
+   * Compose several packs. Without `apply` this is a plan only; with
+   * `apply: true` each pack is installed in dependency order under the same
+   * mandate. Nothing is written during a plan.
+   */
+  router.post('/organisations/:organisationId/operating-packs/compose', async (req, res) => {
+    try {
+      const organisationId = String(req.params.organisationId);
+      const mandateId = String(req.header('x-packs-mandate') ?? '');
+      const identity = requireSessionIdentity(res);
+      await requirePackMandate(db, organisationId, mandateId || null, identity.personId);
+      const packs = req.body?.packs;
+      if (!Array.isArray(packs)) {
+        throw new PackError('PACK_MALFORMED', 400, 'Composition takes a packs list.');
+      }
+      if (req.body?.apply === true) {
+        if (!mandateId) {
+          throw new PackError('MANDATE_REQUIRED', 403, 'Installing a composition presents the mandate it acts under (x-packs-mandate).');
+        }
+        const result = await installPackComposition(db, packs as Pack[], {
+          organisationId,
+          mandateId,
+          actorId: identity.actorId,
+          personId: identity.personId,
+          mode: req.body?.mode === 'merge' ? 'merge' : 'reject',
+        });
+        res.status(201).json(result);
+        return;
+      }
+      const plan = await planPackComposition(db, packs as Pack[]);
+      res.status(plan.ok ? 200 : 409).json(plan);
+    } catch (err) {
+      failJson(res, err, 'The composition could not be planned');
     }
   });
 
