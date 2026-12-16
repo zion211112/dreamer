@@ -904,7 +904,7 @@ export function App() {
           actorId={actorId}
           theme={theme === 'slate' ? 'slate' : 'light'}
           onClose={() => setProfileOpen(false)}
-          onToggleTheme={() => setTheme((t) => (t === 'slate' ? 'mineral' : 'slate'))}
+          onSetTheme={(next) => setTheme(next === 'slate' ? 'slate' : 'mineral')}
         />
       )}
 
