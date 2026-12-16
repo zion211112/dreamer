@@ -10,7 +10,7 @@
  * bought or converted, and there is no control on this page that pretends
  * otherwise — no balance to settle, no payout, no exchange.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BootstrapPayload } from '../../shared/types';
 import { api, type WalletPayload } from '../api';
 import { Empty, ErrorNote, Loading, Section, Surface, shortDate } from './ui';
@@ -19,21 +19,43 @@ export default function WalletSurface({ data }: { data: BootstrapPayload }) {
   const [wallet, setWallet] = useState<WalletPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // Only the newest read may settle the page; an older answer is dropped.
+  const request = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++request.current;
     setLoading(true);
     setError(null);
     try {
-      setWallet(await api.wallet());
+      const payload = await api.wallet();
+      if (seq !== request.current) return;
+      setWallet(payload);
     } catch (err) {
+      if (seq !== request.current) return;
       setError(err instanceof Error ? err.message : 'The wallet could not be read.');
     } finally {
-      setLoading(false);
+      if (seq === request.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  // Liveness: re-read on return and every 30s; the last read stays visible.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+      request.current += 1;
+    };
   }, [load]);
 
   const tokens = wallet ? wallet.pilotTokens.toLocaleString('en-GB') : '0';
@@ -45,7 +67,7 @@ export default function WalletSurface({ data }: { data: BootstrapPayload }) {
     <Surface
       eyebrow={<span>{data.currentInstitution.name}</span>}
       title="Wallet"
-      lead="Everything held against your name: the pilot tokens counted for work you finished, the rules that count them, and the soulbound tokens other people minted for you. None of it is money."
+      lead="Pilot tokens counted for finished work, the rules that count them, and soulbound tokens minted to you. None of it is money."
       aside={
         <>
           <span className="op-aside-line">{data.currentActor.name}</span>
@@ -98,10 +120,7 @@ export default function WalletSurface({ data }: { data: BootstrapPayload }) {
               // The holdings block above already says nothing is on record and
               // this section's meta says Empty. A third boxed repetition of the
               // same sentence is clutter, not an empty state.
-              <p className="wl-quiet">
-                The day the kernel accepts a piece of your work — a published lesson, a finished
-                claim — its entry lands here with that day. It never arrives by editing a balance.
-              </p>
+              <p className="wl-quiet">Accepted work lands here on the day the kernel records it.</p>
             ) : (
               <ol className="wl-list">
                 {wallet.ledger.map((entry) => (
@@ -130,7 +149,7 @@ export default function WalletSurface({ data }: { data: BootstrapPayload }) {
             {wallet.sbts.length === 0 ? (
               <Empty
                 title="You hold no soulbound tokens yet."
-                hint="A token is minted by an issuer who vouches for a specific piece of your work. It belongs to you and cannot be sold or handed on; it can only be revoked, and a revoked token stays here, struck through."
+                hint="Minted by an issuer for verified work. Bound to you; revoked tokens stay here, struck through."
               />
             ) : (
               <ol className="wl-list">
@@ -158,11 +177,6 @@ export default function WalletSurface({ data }: { data: BootstrapPayload }) {
             )}
           </Section>
 
-          <p className="op-note">
-            There is no withdrawal, transfer, purchase or conversion on this page, and none is
-            planned for the pilot. The cash ledger is a separate record: it is not changed by
-            anything counted above, and nothing counted here can be moved into it.
-          </p>
         </>
       ) : null}
     </Surface>

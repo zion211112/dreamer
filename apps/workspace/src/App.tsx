@@ -185,6 +185,27 @@ export function App() {
     [actorId]
   );
 
+  // Liveness for every module that reads the bootstrap payload: re-read on
+  // return and every 30s, throttled so a focus storm cannot storm the kernel.
+  useEffect(() => {
+    if (entryStage !== 'workspace') return;
+    let last = Date.now();
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - last < 15_000) return;
+      last = Date.now();
+      void refreshAll().catch(() => undefined);
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [entryStage, refreshAll]);
+
   // Agent deck: a working assistant thread that grounds replies in the live session.
   const [agentDockOpen, setAgentDockOpen] = useState(true);
   interface AgentMsg {

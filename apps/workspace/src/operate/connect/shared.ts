@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiFetch, type OrganisationContext } from '../../api';
 
 /**
@@ -23,6 +23,8 @@ export function useRead<T>(
   const { timeoutMs = 10_000, enabled = true } = options;
   const [live, setLive] = useState<Live<T>>({ state: 'reading' });
   const [round, setRound] = useState(0);
+  const lastGood = useRef<{ path: string; data: T; at: number } | null>(null);
+  const lastRun = useRef(0);
 
   useEffect(() => {
     if (!enabled) {
@@ -32,12 +34,24 @@ export function useRead<T>(
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     let active = true;
-    setLive({ state: 'reading' });
+    lastRun.current = Date.now();
+    // A refresh keeps the last good payload on screen; only a first read (or
+    // a changed path) shows the skeleton. No blank flash between polls.
+    const held = lastGood.current;
+    if (held && held.path === path) {
+      setLive({ state: 'ok', data: held.data, at: held.at });
+    } else {
+      lastGood.current = null;
+      setLive({ state: 'reading' });
+    }
     // One transport for every view: bearer token, CSRF, abort and the shared
     // 401 session-expired event all come from apiFetch, never a raw fetch.
     apiFetch<T>(path, { signal: controller.signal })
       .then((data) => {
-        if (active) setLive({ state: 'ok', data, at: Date.now() });
+        if (!active) return;
+        const at = Date.now();
+        lastGood.current = { path, data, at };
+        setLive({ state: 'ok', data, at });
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -54,6 +68,24 @@ export function useRead<T>(
       window.clearTimeout(timer);
     };
   }, [path, round, timeoutMs, enabled]);
+
+  // Liveness: re-read on focus and every 30s while the tab is visible.
+  useEffect(() => {
+    if (!enabled) return;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastRun.current < 10_000) return;
+      setRound((n) => n + 1);
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [enabled]);
 
   return [live, () => setRound((n) => n + 1)];
 }

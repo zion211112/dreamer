@@ -197,15 +197,13 @@ export function MyWorkSurface({
 
   const lead =
     data.undertakings.length +
-    (data.undertakings.length === 1 ? ' undertaking is' : ' undertakings are') +
-    ' in your scope, holding ' + money(envelope) + ' in authorised envelopes. ' +
+    (data.undertakings.length === 1 ? ' undertaking in scope' : ' undertakings in scope') +
+    ', holding ' + money(envelope) + ' in authorised envelopes. ' +
     (attention.length > 0
       ? attention.length === 1
-        ? 'One of them needs attention before it can close.'
-        : attention.length + ' of them need attention before they can close.'
-      : data.undertakings.length === 1
-        ? 'It is not blocked.'
-        : 'None of them are blocked.');
+        ? 'One needs attention.'
+        : attention.length + ' need attention.'
+      : 'None blocked.');
 
   return (
     <Surface
@@ -361,10 +359,7 @@ function NewWorkForm({
     <div className="op-new-work">
       <div className="op-new-work-head">
         <h2 className="op-section-title">Open work in your own name</h2>
-        <p className="op-empty-hint">
-          Pick how you are setting about it. The template's acceptance criteria become the bar the work must
-          clear, and its first action is the very next thing you do.
-        </p>
+        <p className="op-empty-hint">Pick a template. Its criteria become the bar; its first step is next.</p>
       </div>
 
       <div className="op-template-grid">
@@ -446,8 +441,7 @@ function NewWorkForm({
         <div className="op-new-work-actions">
           <span className="op-section-meta">
             {selectedTemplate
-              ? 'Opens at Declare · ' + (selectedTemplate.acceptanceCriteria.length + ' criteria') +
-                ' · first step: ' + selectedTemplate.firstAction
+              ? 'Opens at Declare · ' + selectedTemplate.acceptanceCriteria.length + ' criteria'
               : 'Opens at Declare · no template criteria'}
           </span>
           <button className="op-btn" type="button" onClick={onCancel}>

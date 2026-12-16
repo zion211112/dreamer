@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { BootstrapPayload } from '../../shared/types';
 import { ChevronRight } from '../components/icons';
 import type { EpistemicTone } from '../components/EpistemicUI';
-import { Chip, Empty, Flash, SearchField, Section, Surface, money, shortDate } from './ui';
+import { Chip, Empty, Flash, SearchField, Surface, money, shortDate } from './ui';
 
 type Lens = 'opportunities' | 'people' | 'knowledge' | 'ideas';
 
@@ -437,13 +437,13 @@ export function CommunitySurface({
       lead={
         openWork +
         (openWork === 1 ? ' piece of paid work is' : ' pieces of paid work are') +
-        ' open to the network, ' +
+        ' open to the network; ' +
         data.actors.length +
-        (data.actors.length === 1 ? ' person is' : ' people are') +
-        ' visible to you, and ' +
+        (data.actors.length === 1 ? ' person' : ' people') +
+        ' and ' +
         data.knowledge.length +
-        (data.knowledge.length === 1 ? ' lesson is' : ' lessons are') +
-        ' in the commons. Nothing here is a feed for its own sake.'
+        (data.knowledge.length === 1 ? ' lesson' : ' lessons') +
+        ' are in scope.'
       }
       aside={
         <>
@@ -479,7 +479,7 @@ export function CommunitySurface({
 
       {!canPublish ? (
         <p className="op-note op-community-refusal" role="status">
-          Publishing is refused for this account: it does not hold <code>publish_knowledge</code>. The commons stays readable.
+          Read-only: this account lacks <code>publish_knowledge</code>.
         </p>
       ) : null}
 
@@ -717,26 +717,13 @@ export function CommunitySurface({
             </div>
           ) : (
             <div className="op-inspector-empty">
-              <p className="op-inspector-empty-title">Select an entry</p>
-              <p className="op-inspector-empty-hint">
-                Choose a card to read its full record. The list keeps its place while the inspector changes.
-              </p>
+              <p className="op-inspector-empty-title">No entry selected</p>
+              <p className="op-inspector-empty-hint">Choose a card to read its record.</p>
             </div>
           )}
         </aside>
       </div>
 
-      <Section title="What you hold" meta="authorities on this account">
-        <div className="op-entry-chips" style={{ marginTop: 14 }}>
-          {data.currentActor.permissions.map((permission) => (
-            <Chip key={permission} label={permission.replace(/_/g, ' ')} tone="authority" plain />
-          ))}
-        </div>
-        <p className="op-note">
-          Authority is per action, not per rank. Holding one does not imply another, and no single
-          party may both submit and verify the same claim.
-        </p>
-      </Section>
     </Surface>
   );
 }

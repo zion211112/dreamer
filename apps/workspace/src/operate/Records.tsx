@@ -197,7 +197,7 @@ export function RecordsSurface({
     <Surface
       eyebrow={<span>{data.currentInstitution.name}</span>}
       title="Records"
-      lead="Every governed action is appended with a hash that names its predecessor. Nothing here can be edited, only superseded — which is what makes the rest of the workspace arguable."
+      lead="Every governed action appends with the hash of its predecessor. Nothing here can be edited, only superseded."
       aside={
         <>
           <span className="op-aside-line">
@@ -212,12 +212,10 @@ export function RecordsSurface({
           {
             label: 'Entries',
             value: ledger.length,
-            hint: windowed
-              ? `${ledgerTotal.toLocaleString('en-KE')} in the ledger`
-              : 'Newest first in this view',
+            hint: windowed ? `${ledgerTotal.toLocaleString('en-KE')} in the ledger` : undefined,
           },
-          { label: 'Settled claims', value: settled, hint: 'Independently verified' },
-          { label: 'Undelivered', value: pending, hint: 'Outbox events awaiting dispatch' },
+          { label: 'Settled claims', value: settled },
+          { label: 'Undelivered', value: pending },
         ]}
       />
 
@@ -521,7 +519,7 @@ export function RecordsSurface({
           {movements.length === 0 ? (
             <Empty
               title="No movements yet."
-              hint="A deposit, an investment and a payout each append a line here. A balance with no lines is not a balance — it is a claim."
+              hint="Every deposit, investment and payout appends a line here."
               action={
                 query ? (
                   <button className="op-btn" type="button" onClick={() => setQuery('')}>
@@ -578,11 +576,6 @@ export function RecordsSurface({
         </Section>
       ) : null}
 
-      <p className="op-note">
-        <strong>Verify chain</strong> rechecks the entries in view: each one carries the hash of the
-        entry before it, so a rewritten history would have to be rewritten forwards from the change.
-        Order and continuity are what this proves — not the payload, which is stored only as a hash.
-      </p>
     </Surface>
   );
 }
