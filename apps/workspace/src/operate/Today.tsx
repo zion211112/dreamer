@@ -1,6 +1,6 @@
 import type { TodayPayload, TodayItem } from '../../shared/types';
 import { ArrowRight } from '../components/icons';
-import { Empty, ErrorNote, Loading, Row, Section, Stats, Surface, shortDate } from './ui';
+import { ErrorNote, Loading, Row, Section, Stats, Surface, clockTime, shortDate } from './ui';
 
 /**
  * Today is not a dashboard. It is the short list of things that will not move
@@ -14,12 +14,12 @@ function leadFor(today: TodayPayload): string {
   if (critical > 0) {
     const opening =
       critical === 1 ? 'One item needs your decision' : critical + ' items need your decision';
-    return attention > 0 ? opening + '; a further ' + attention + ' are waiting on you.' : opening + '.';
+    return attention > 0 ? opening + '. ' + attention + ' more waiting.' : opening + '.';
   }
   if (attention > 0) {
-    return attention === 1 ? 'One item is waiting on you. Nothing is blocked.' : attention + ' items are waiting on you. Nothing is blocked.';
+    return attention === 1 ? 'One item is waiting on you.' : attention + ' items are waiting on you.';
   }
-  return 'Nothing needs you. The portfolio is holding.';
+  return 'Nothing needs you.';
 }
 
 function metaFor(item: TodayItem): string {
@@ -61,7 +61,9 @@ export function TodaySurface({
       aside={
         today ? (
           <>
-            <span className="op-aside-line">{shortDate(today.generatedAt)}</span>
+            <span className="op-aside-line">
+              {shortDate(today.generatedAt)} · {clockTime(today.generatedAt)}
+            </span>
             <span className="op-aside-line">
               {today.scope.visibleUndertakings} of {today.scope.totalUndertakings} undertakings in scope
             </span>
@@ -79,43 +81,31 @@ export function TodaySurface({
               {
                 label: 'Critical',
                 value: today.counts.critical,
-                hint: 'Cannot settle without you',
-                tone: 'critical',
+                tone: today.counts.critical > 0 ? 'critical' : 'neutral',
               },
               {
                 label: 'Attention',
                 value: today.counts.attention,
-                hint: 'Waiting, not blocking',
-                tone: 'attention',
+                tone: today.counts.attention > 0 ? 'attention' : 'neutral',
               },
               {
                 label: 'Context',
                 value: today.counts.info,
-                hint: 'Scope and sync notes',
-                tone: 'info',
+                tone: 'neutral',
               },
             ]}
           />
 
           {items.length === 0 ? (
-            <Empty
-              title="Nothing needs you right now."
-              hint="Every claim in your scope has evidence, every commitment is inside its window, and no resource is double-booked."
-              action={
-                <>
-                  <button className="op-btn" data-variant="primary" type="button" onClick={onStartNew}>
-                    Start something new
-                  </button>
-                  {/* Nuance, not a second primary: this is a real exit from the
-                      empty state, so it carries the same Forest mark as the
-                      My work control, one step quieter in weight. */}
-                  <button className="op-btn" data-variant="forest-quiet" type="button" onClick={onBrowse}>
-                    Browse the portfolio
-                    <ArrowRight size={12} aria-hidden="true" />
-                  </button>
-                </>
-              }
-            />
+            <div className="op-actions">
+              <button className="op-btn" data-variant="primary" type="button" onClick={onStartNew}>
+                Start something new
+              </button>
+              <button className="op-btn" data-variant="forest-quiet" type="button" onClick={onBrowse}>
+                Browse the portfolio
+                <ArrowRight size={12} aria-hidden="true" />
+              </button>
+            </div>
           ) : null}
 
           {critical.length > 0 ? (
@@ -171,12 +161,6 @@ export function TodaySurface({
               </div>
             </Section>
           ) : null}
-
-          <p className="op-note">
-            A claim settles only on evidence a second party can check. Nothing on this page is a
-            reputation score, and nothing can be cleared by editing it — only by recording what
-            happened.
-          </p>
         </>
       ) : null}
     </Surface>

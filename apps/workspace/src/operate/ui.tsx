@@ -100,7 +100,7 @@ export function Surface({
 export function Stats({
   items,
 }: {
-  items: { label: string; value: ReactNode; hint?: string; tone?: 'critical' | 'attention' | 'info' }[];
+  items: { label: string; value: ReactNode; hint?: string; tone?: 'critical' | 'attention' | 'info' | 'neutral' }[];
 }) {
   return (
     <div className="op-stats">

@@ -28,7 +28,7 @@
 /* ---------- Surface head ---------- */
 
 .op-head {
-  padding-bottom: 20px;
+  padding-bottom: 24px;
   border-bottom: 1px solid var(--border-strong);
 }
 
@@ -62,18 +62,18 @@
 .op-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: var(--text-base);
+  font-size: clamp(2.5rem, 5vw, 3.5rem);
   font-weight: 400;
-  line-height: 1.02;
-  letter-spacing: 0;
+  line-height: 0.96;
+  letter-spacing: -0.035em;
   color: var(--ink-primary);
 }
 
 .op-lead {
-  margin: 12px 0 0;
-  max-width: 62ch;
+  margin: 14px 0 0;
+  max-width: 52ch;
   font-size: var(--text-md);
-  line-height: 1.62;
+  line-height: 1.5;
   color: var(--ink-secondary);
 }
 
@@ -101,7 +101,7 @@
 
 .op-stats {
   display: flex;
-  margin: 28px 0 0;
+  margin: 32px 0 0;
   border-top: 1px solid var(--border-hairline);
   border-bottom: 1px solid var(--border-hairline);
 }
@@ -109,7 +109,7 @@
 .op-stat {
   flex: 1 1 0;
   min-width: 0;
-  padding: 16px 20px 16px;
+  padding: 20px 24px 18px;
   border-left: 1px solid var(--border-hairline);
 }
 
@@ -118,8 +118,11 @@
 .op-stat-value {
   display: block;
   font-family: var(--font-serif);
-  font-size: var(--text-base);
-  line-height: 1;
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-primary);
 }
 
@@ -128,7 +131,7 @@
 
 .op-stat-label {
   display: block;
-  margin-top: 8px;
+  margin-top: 12px;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.14em;
@@ -203,7 +206,7 @@
   gap: 20px;
   align-items: start;
   width: 100%;
-  padding: 16px 12px 16px;
+  padding: 18px 12px 18px;
   border: 0;
   border-bottom: 1px solid var(--border-hairline);
   border-radius: 0;
@@ -212,7 +215,9 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background var(--transition-fast);
+  /* The press settles in one hit before the route changes: the click is seen,
+     not swallowed by navigation. */
+  transition: background var(--dur-hit) var(--ease-out);
 }
 
 .op-row:hover { background: var(--bg-hover); }
@@ -1252,7 +1257,7 @@
   .op-head { flex-direction: column; align-items: flex-start; gap: 16px; }
   /* The aside repeats counts the page already states; on a phone it only overflows. */
   .op-head-aside { display: none; }
-  .op-title { font-size: var(--text-base); }
+  .op-title { font-size: var(--text-2xl); }
   .op-row { grid-template-columns: 1fr; gap: 8px; padding-left: 4px; padding-right: 4px; }
   .op-row-action { justify-self: start; }
   .op-und { grid-template-columns: 1fr; gap: 12px; }
@@ -1261,7 +1266,7 @@
 }
 
 @media (max-width: 620px) {
-  .op-title { font-size: var(--text-base); }
+  .op-title { font-size: var(--text-2xl); }
   .op-stats { flex-direction: column; }
   /* Stacked counts should read as one line each, not three centred blocks. */
   .op-stat {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Actor,
   BootstrapPayload,
@@ -50,6 +50,9 @@ export function OperateSurface({
   const [today, setToday] = useState<TodayPayload | null>(null);
   const [todayLoading, setTodayLoading] = useState(true);
   const [todayError, setTodayError] = useState<string | null>(null);
+  // Only the newest read may settle the surface. A slower earlier answer is
+  // dropped, so a refresh racing a retry can never overwrite newer records.
+  const todayRequest = useRef(0);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusStrata, setFocusStrata] = useState<Strata | undefined>(undefined);
@@ -70,14 +73,18 @@ export function OperateSurface({
   const [flashTone, setFlashTone] = useState<'ok' | 'error'>('ok');
 
   const loadToday = useCallback(async () => {
+    const seq = ++todayRequest.current;
     setTodayLoading(true);
     setTodayError(null);
     try {
-      setToday(await api.today());
+      const payload = await api.today();
+      if (seq !== todayRequest.current) return;
+      setToday(payload);
     } catch (error) {
+      if (seq !== todayRequest.current) return;
       setTodayError(error instanceof Error ? error.message : 'Could not read the register.');
     } finally {
-      setTodayLoading(false);
+      if (seq === todayRequest.current) setTodayLoading(false);
     }
   }, []);
 
@@ -96,6 +103,28 @@ export function OperateSurface({
   useEffect(() => {
     void loadToday();
   }, [loadToday, data]);
+
+  // Liveness: while Today is on screen, re-read on return and every 30s. The
+  // last good payload stays visible during a refresh and survives a failure.
+  useEffect(() => {
+    if (module !== 'today') return;
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void loadToday();
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [module, loadToday]);
+
+  // A read still in flight at unmount must not set state afterwards.
+  useEffect(() => () => {
+    todayRequest.current += 1;
+  }, []);
 
   useEffect(() => {
     if (selectedId) void loadDossier(selectedId);
