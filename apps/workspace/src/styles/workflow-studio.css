@@ -1,3 +1,169 @@
+/* -- Observe view: runtime observation table over real kernel state -------- */
+
+.st-observe {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: var(--s-4) var(--s-5) var(--s-8);
+  background: var(--bg-canvas);
+}
+
+.st-observe-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--st-rule);
+  margin-bottom: var(--s-3);
+}
+
+.st-observe-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.st-observe-wf {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.st-observe-count {
+  font-size: 10px;
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.st-observe-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--s-3);
+}
+
+.st-observe-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--st-rule);
+  background: var(--bg-surface);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.st-observe-chip[data-on="true"] {
+  background: color-mix(in srgb, var(--ink-primary) 10%, var(--bg-surface));
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.st-observe-chip.st-observe-clear {
+  border-style: dashed;
+}
+
+.st-observe-table-wrap {
+  overflow-x: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.st-observe-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.st-observe-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-canvas);
+  padding: 6px 8px 8px;
+  border-bottom: 1px solid var(--st-rule);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  text-align: left;
+}
+
+.st-observe-table tbody td {
+  padding: 8px;
+  border-bottom: 1px solid var(--st-rule);
+  vertical-align: top;
+  color: var(--ink-primary);
+}
+
+.st-observe-table tr[data-tone="bad"] td {
+  background: color-mix(in srgb, var(--ep-breach) 4%, transparent);
+}
+
+.st-observe-table tr[data-tone="warn"] td {
+  background: color-mix(in srgb, var(--ep-contested) 5%, transparent);
+}
+
+.st-observe-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.st-observe-shortfall {
+  color: var(--ep-breach);
+  font-weight: 600;
+}
+
+.st-observe-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid var(--st-rule);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.st-observe-badge[data-tone="ok"]   { border-color: var(--ep-verified); color: var(--ep-verified); }
+.st-observe-badge[data-tone="warn"]  { border-color: var(--ep-contested); color: var(--ep-contested); }
+.st-observe-badge[data-tone="bad"]   { border-color: var(--ep-breach);   color: var(--ep-breach); }
+
+.st-observe-table span[data-sla="overdue"] { color: var(--ep-breach); font-weight: 600; }
+
+.st-observe-empty {
+  padding: var(--s-6);
+  border: 1px solid var(--st-rule);
+  background: var(--bg-surface);
+}
+
+.st-observe-pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--st-rule);
+  margin-top: var(--s-2);
+}
+
 /* ==========================================================================
    STUDIO — industrial print control surface for the stage machine.
 

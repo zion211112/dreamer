@@ -756,6 +756,36 @@ export const api = {
     );
   },
 
+  // Studio runtime observation — the live execution of a published workflow
+  // version. Server-side pagination and status filters keep the browser from
+  // loading the whole operational set; rows the reader may not see are not
+  // in the result, not redacted in place.
+  getWorkflowRuntime(body: {
+    workflowId?: string;
+    status?: Array<'active' | 'awaiting_action' | 'blocked' | 'overdue' | 'completed' | 'failed'>;
+    page?: number;
+    pageSize?: number;
+  } = {}) {
+    const params = new URLSearchParams();
+    if (body.workflowId) params.set('workflowId', body.workflowId);
+    if (body.status?.length) params.set('status', body.status.join(','));
+    if (body.page) params.set('page', String(body.page));
+    if (body.pageSize) params.set('pageSize', String(body.pageSize));
+    const query = params.toString();
+    return apiFetch<import('../shared/types').WorkflowRuntimeList>(
+      `/api/studio/runtime${query ? `?${query}` : ''}`
+    );
+  },
+
+  // Operational metrics for one published workflow version: only real
+  // aggregates over the kernel's own records for that workflow. A stage with
+  // no observations is reported with samples: 0, never filled in.
+  getWorkflowRuntimeMetrics(body: { workflowId: string }) {
+    return apiFetch<import('../shared/types').WorkflowRuntimeMetrics>(
+      `/api/studio/runtime/metrics?workflowId=${encodeURIComponent(body.workflowId)}`
+    );
+  },
+
   simulateWorkflow(body: {
     workflowId: string;
     testActorId: string;

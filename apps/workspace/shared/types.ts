@@ -367,6 +367,80 @@ export interface WorkflowDefinition {
   createdAt: string;
 }
 
+/**
+ * One row in the Studio runtime observation list. Every field is derived from
+ * kernel state; a value that cannot be determined from the records is null,
+ * never a default. The row is scoped to the reader's visibility: rows the
+ * reader may not see are not in the result, not redacted in place.
+ */
+export interface WorkflowRuntimeRow {
+  undertaking: Undertaking;
+  workflowCode: string;
+  workflowVersion: string;
+  /** The responsible actor in the current stage, or null when unassigned. */
+  currentStageActor: Actor | null;
+  /** The latest kernel event that moved this undertaking, or null when none. */
+  lastEvent: {
+    commandName: string;
+    actorId: string;
+    at: string;
+  } | null;
+  /** Evidence artifacts attached to claims, and the minimum the workflow requires. */
+  evidenceCount: number;
+  minEvidenceRequired: number;
+  evidenceShortfall: number;
+  /** SLA state of the current stage, when the workflow defines it. */
+  sla: {
+    slaHours: number;
+    hoursInStage: number;
+    withinLimit: boolean;
+    overdueByHours: number;
+  } | null;
+  /** A guard or collision that is currently blocking a transition, or null. */
+  blockingCondition: string | null;
+  status: 'active' | 'awaiting_action' | 'blocked' | 'overdue' | 'completed' | 'failed';
+}
+
+export interface WorkflowRuntimeFilters {
+  workflowId?: string;
+  /** Filter by status; multiple values are OR-ed. */
+  status?: Array<WorkflowRuntimeRow['status']>;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface WorkflowRuntimeList {
+  rows: WorkflowRuntimeRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * Operational metrics over a published workflow version. Every value is a
+ * real aggregate over the kernel's own records for that workflow; a metric
+ * with zero observations is reported as such, not filled in.
+ */
+export interface WorkflowRuntimeMetrics {
+  workflowId: string;
+  workflowVersion: string;
+  /** The workflow definition the numbers were computed against. */
+  workflow: WorkflowDefinition | null;
+  totalUndertakings: number;
+  byStatus: Record<WorkflowRuntimeRow['status'], number>;
+  /** Median time spent in each stage, over undertakings that left it. */
+  stageDurations: Array<{
+    stageId: string;
+    stageLabel: string;
+    medianHours: number;
+    p90Hours: number;
+    samples: number;
+  }>;
+  completionRate: number | null;
+  /** The stage holding the most active undertakings now. */
+  topBottleneck: { stageId: string; stageLabel: string; activeCount: number } | null;
+}
+
 export interface StudioExtension {
   id: string;
   kind:

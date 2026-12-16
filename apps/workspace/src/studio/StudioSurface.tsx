@@ -11,6 +11,7 @@ import { api } from '../api';
 import { Chip, Empty } from '../operate/ui';
 import { toneForState } from '../components/EpistemicUI';
 import {
+  Activity,
   AlertTriangle,
   Check,
   Download,
@@ -38,7 +39,7 @@ import '../styles/workflow-studio.css';
    studio_publish_workflow. Nothing here invents a second truth.
    ========================================================================== */
 
-type StudioView = 'machine' | 'ledger' | 'packs';
+type StudioView = 'machine' | 'ledger' | 'observe' | 'packs';
 type ConsoleTab = 'issues' | 'assay' | 'log';
 type Busy = 'validate' | 'assay' | 'save' | 'publish' | null;
 
@@ -170,6 +171,37 @@ export function StudioSurface({
     );
     return (consistent.find((item) => item.status === 'published') ?? consistent[0] ?? workflows[0])?.id ?? null;
   });
+  // Runtime observation: the live undertakings of the active workflow. Rows
+  // the reader may not see are not in the result, not redacted in place.
+  const [runtime, setRuntime] = useState<import('../../shared/types').WorkflowRuntimeList | null>(null);
+  const [runtimeFilters, setRuntimeFilters] = useState<{
+    workflowId?: string;
+    status?: Array<'active' | 'awaiting_action' | 'blocked' | 'overdue' | 'completed' | 'failed'>;
+    page?: number;
+    pageSize?: number;
+  }>({});
+  const [runtimeBusy, setRuntimeBusy] = useState(false);
+
+  const loadRuntime = useCallback(
+    async (overrides: typeof runtimeFilters = {}) => {
+      setRuntimeBusy(true);
+      try {
+        const workflowId = overrides.workflowId ?? activeId ?? undefined;
+        const result = await api.getWorkflowRuntime({ workflowId, ...overrides });
+        setRuntime(result);
+      } catch {
+        setRuntime({ rows: [], total: 0, page: 1, pageSize: 40 });
+      } finally {
+        setRuntimeBusy(false);
+      }
+    },
+    [activeId]
+  );
+
+  // Load the runtime list when entering OBSERVE, and refresh on filter change.
+  useEffect(() => {
+    if (view === 'observe') void loadRuntime(runtimeFilters);
+  }, [view, runtimeFilters]);
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [positions, setPositions] = useState<Record<string, Point>>({});
   const [selection, setSelection] = useState<CanvasSelection | null>(null);
@@ -687,7 +719,8 @@ export function StudioSurface({
             [
               { key: 'machine', index: '01', label: 'Machine', icon: <LayoutGrid size={12} aria-hidden="true" /> },
               { key: 'ledger', index: '02', label: 'Ledger', icon: <Table2 size={12} aria-hidden="true" /> },
-              { key: 'packs', index: '03', label: 'Packs', icon: <GitBranch size={12} aria-hidden="true" /> },
+              { key: 'observe', index: '03', label: 'Observe', icon: <Activity size={12} aria-hidden="true" /> },
+              { key: 'packs', index: '04', label: 'Packs', icon: <GitBranch size={12} aria-hidden="true" /> },
             ] as const
           ).map((tab) => (
             <button
@@ -918,11 +951,20 @@ export function StudioSurface({
             </>
           ) : null}
 
-          {view === 'ledger' && draft ? <LedgerView draft={draft} onInspect={(next) => {
+                    {view === 'ledger' && draft ? <LedgerView draft={draft} onInspect={(next) => {
             setSelection(next);
             setView('machine');
           }} /> : null}
-
+          {view === 'observe' && workflow ? (
+            <ObserveView
+              workflow={workflow}
+              runtime={runtime}
+              filters={runtimeFilters}
+              busy={runtimeBusy}
+              onFilter={(next) => setRuntimeFilters(next)}
+              onRefresh={() => void loadRuntime(runtimeFilters)}
+            />
+          ) : null}
           {view === 'packs' ? <PacksView extensions={data.studioExtensions} /> : null}
 
           <div className="st-console">
@@ -1636,6 +1678,224 @@ function LedgerView({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/* -- Observe view — runtime observation over real kernel state ------------- */
+
+type RuntimeStatus = 'active' | 'awaiting_action' | 'blocked' | 'overdue' | 'completed' | 'failed';
+
+type RuntimeFilter = {
+  workflowId?: string;
+  status?: RuntimeStatus[];
+  page?: number;
+  pageSize?: number;
+};
+
+function statusTone(status: string): 'ok' | 'warn' | 'bad' | 'muted' {
+  switch (status) {
+    case 'active':
+      return 'ok';
+    case 'awaiting_action':
+    case 'overdue':
+      return 'warn';
+    case 'blocked':
+    case 'failed':
+      return 'bad';
+    default:
+      return 'muted';
+  }
+}
+
+function ObserveView({
+  workflow,
+  runtime,
+  filters,
+  busy,
+  onFilter,
+  onRefresh,
+}: {
+  workflow: WorkflowDefinition;
+  runtime: import('../../shared/types').WorkflowRuntimeList | null;
+  filters: RuntimeFilter;
+  busy: boolean;
+  onFilter: (next: RuntimeFilter) => void;
+  onRefresh: () => void;
+}) {
+  const statuses: RuntimeFilter['status'] = useMemo(
+    () => (filters.status ?? []),
+    [filters.status]
+  );
+
+  const toggleStatus = (s: RuntimeStatus) => {
+    const next = statuses.includes(s) ? statuses.filter((x) => x !== s) : [...statuses, s];
+    onFilter({ ...filters, status: next.length ? next : undefined, page: 1 });
+  };
+
+  const openDossier = (undertakingId: string) => {
+    window.location.hash = `#/undertakings/${encodeURIComponent(undertakingId)}`;
+  };
+
+  const rows = runtime?.rows ?? [];
+  const total = runtime?.total ?? 0;
+  const page = runtime?.page ?? 1;
+  const pageSize = runtime?.pageSize ?? 40;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  return (
+    <div className="st-observe" role="region" aria-label="Workflow runtime observation">
+      <div className="st-observe-head">
+        <div className="st-observe-meta">
+          <span className="st-observe-wf mono">
+            {workflow.code} / {workflow.version}
+          </span>
+          <span className="st-observe-count">
+            {busy ? 'loading…' : `${total} undertaking(s) · page ${page} / ${totalPages}`}
+          </span>
+        </div>
+        <button type="button" className="st-btn" onClick={onRefresh} disabled={busy}>
+          <Activity size={12} aria-hidden="true" />
+          {busy ? 'Refreshing…' : 'Refresh'}
+        </button>
+      </div>
+
+      <div className="st-observe-filters" role="group" aria-label="Status filters">
+        {(['active', 'awaiting_action', 'blocked', 'overdue', 'completed', 'failed'] as const).map(
+          (s) => (
+            <button
+              key={s}
+              type="button"
+              className="st-observe-chip"
+              data-on={statuses.includes(s)}
+              onClick={() => toggleStatus(s)}
+            >
+              {s.replace(/_/g, ' ')}
+            </button>
+          )
+        )}
+        {statuses.length > 0 && (
+          <button
+            type="button"
+            className="st-observe-chip st-observe-clear"
+            onClick={() => onFilter({ ...filters, status: undefined, page: 1 })}
+          >
+            clear
+          </button>
+        )}
+      </div>
+
+      <div className="st-observe-table-wrap">
+        {rows.length === 0 && !busy ? (
+          <div className="st-observe-empty">
+            <Empty
+              title={total === 0 ? 'No undertakings visible' : 'No rows match the current filters'}
+              hint={
+                total === 0
+                  ? 'The kernel records no running undertakings for this workflow version that you may see. Publish one and start work to populate this view.'
+                  : 'Remove a filter or widen the page to see rows. Rows the reader may not access are not in the result, not redacted in place.'
+              }
+              action={
+                total > 0 ? (
+                  <button type="button" className="st-btn" onClick={() => onFilter({ ...filters, status: undefined, page: 1 })}>
+                    Clear filters
+                  </button>
+                ) : undefined
+              }
+            />
+          </div>
+        ) : (
+          <table className="st-observe-table">
+            <thead>
+              <tr>
+                <th>Undertaking</th>
+                <th>Stage</th>
+                <th>Actor</th>
+                <th>Evidence</th>
+                <th>SLA</th>
+                <th>Status</th>
+                <th>Last event</th>
+                <th aria-hidden="true" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const u = row.undertaking;
+                const tone = statusTone(row.status);
+                return (
+                  <tr key={u.id} data-tone={tone}>
+                    <td className="mono">
+                      <button
+                        type="button"
+                        className="st-observe-link"
+                        onClick={() => openDossier(u.id)}
+                        title="Open execution dossier"
+                      >
+                        {u.code}
+                      </button>
+                    </td>
+                    <td>{u.currentStage}</td>
+                    <td className="mono">{row.currentStageActor?.name ?? '—'}</td>
+                    <td className="mono">
+                      {row.evidenceCount}/{row.minEvidenceRequired}
+                      {row.evidenceShortfall > 0 && (
+                        <span className="st-observe-shortfall"> ({row.evidenceShortfall} short)</span>
+                      )}
+                    </td>
+                    <td className="mono">
+                      {row.sla ? (
+                        <span data-sla={row.sla.withinLimit ? 'ok' : 'overdue'}>
+                          {row.sla.hoursInStage}h / {row.sla.slaHours}h
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>
+                      <span className="st-observe-badge" data-tone={tone}>{row.status.replace(/_/g, ' ')}</span>
+                    </td>
+                    <td className="mono" title={row.lastEvent ? `${row.lastEvent.commandName} @ ${new Date(row.lastEvent.at).toLocaleString()}` : undefined}>
+                      {row.lastEvent ? row.lastEvent.commandName : '—'}
+                    </td>
+                    <td className="mono">
+                      <button
+                        type="button"
+                        className="st-observe-link"
+                        onClick={() => openDossier(u.id)}
+                        aria-label={`Open dossier for ${u.code}`}
+                      >
+                        →
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {totalPages > 1 && (
+        <div className="st-observe-pager" role="navigation" aria-label="Page navigation">
+          <button
+            type="button"
+            className="st-btn"
+            onClick={() => onFilter({ ...filters, page: Math.max(1, page - 1) })}
+            disabled={page <= 1}
+          >
+            Prev
+          </button>
+          <span className="mono">{page} / {totalPages}</span>
+          <button
+            type="button"
+            className="st-btn"
+            onClick={() => onFilter({ ...filters, page: Math.min(totalPages, page + 1) })}
+            disabled={page >= totalPages}
+          >
+            Next
+          </button>
+        </div>
+      )}
     </div>
   );
 }

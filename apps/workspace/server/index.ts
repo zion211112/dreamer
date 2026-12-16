@@ -124,6 +124,8 @@ import {
   getLedgerScope,
   getProvenancePage,
   getUndertakingDossier,
+  getWorkflowRuntimeMetrics,
+  listWorkflowRuntime,
   verifyProvenanceChain,
   queryNetworkReadiness,
   runIntelligenceQuery,
@@ -131,6 +133,7 @@ import {
   validateWorkflowDefinition,
   verifyBundleAgainstRegistry,
 } from './engine.js';
+import type { WorkflowRuntimeRow } from '../shared/types.js';
 
 const db = getDb();
 const BOOTED_AT = Date.now();
@@ -1838,6 +1841,55 @@ app.post('/api/studio/simulate', async (req, res) => {
         { guardHolds, slaWithinLimit, resourceFree }
       )
     );
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Studio runtime observation — the live execution of a published workflow.
+// Scoped to the reader's visibility: rows they may not see are not in the
+// result, not redacted in place. Pagination and status filters are server-
+// side, so the browser never loads the whole operational set.
+app.get('/api/studio/runtime', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    const requested = req.query.actorId ? String(req.query.actorId) : '';
+    const viewAs = requested && identity.isOperator ? requested : identity.actorId;
+    const workflowId = req.query.workflowId ? String(req.query.workflowId) : undefined;
+    const status = req.query.status
+      ? (String(req.query.status).split(',').filter(Boolean) as WorkflowRuntimeRow['status'][])
+      : undefined;
+    const page = req.query.page ? Number(req.query.page) : undefined;
+    const pageSize = req.query.pageSize ? Number(req.query.pageSize) : undefined;
+    res.json(
+      await listWorkflowRuntime(db, viewAs, {
+        workflowId,
+        status,
+        page,
+        pageSize,
+      })
+    );
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Operational metrics for one published workflow version. Only real
+// aggregates over the kernel's own records; a stage with no observations is
+// reported with samples: 0, never filled in.
+app.get('/api/studio/runtime/metrics', async (req, res) => {
+  try {
+    const identity = await requireIdentity(req, res);
+    if (!identity) return;
+    const requested = req.query.actorId ? String(req.query.actorId) : '';
+    const viewAs = requested && identity.isOperator ? requested : identity.actorId;
+    const workflowId = req.query.workflowId ? String(req.query.workflowId) : '';
+    if (!workflowId) {
+      res.status(400).json({ code: 'WORKFLOW_REQUIRED', message: 'workflowId is required.' });
+      return;
+    }
+    res.json(await getWorkflowRuntimeMetrics(db, viewAs, workflowId));
   } catch (err) {
     handleError(res, err);
   }

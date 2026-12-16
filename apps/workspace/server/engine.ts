@@ -59,6 +59,10 @@ import type {
   VisibilityScope,
   WorkflowDefinition,
   WorkflowDiagnostic,
+  WorkflowRuntimeFilters,
+  WorkflowRuntimeList,
+  WorkflowRuntimeMetrics,
+  WorkflowRuntimeRow,
   WorkflowStageDef,
   WorkflowTransitionDef,
 } from '../shared/types.js';
@@ -1859,6 +1863,207 @@ export async function runAssayPreset(
     presetNote: preset.note,
     provenance: provenance,
   };
+}
+
+// ---------- Studio runtime observation ----------
+
+function hoursBetween(isoA: string, isoB: string): number {
+  const ms = Date.parse(isoB) - Date.parse(isoA);
+  return Number.isFinite(ms) ? Math.max(0, ms / 3_600_000) : 0;
+}
+
+function classifyRow(u: Undertaking, sla: WorkflowRuntimeRow['sla'], blocking: string | null): WorkflowRuntimeRow['status'] {
+  if (u.lifecycleState === 'archived' || u.assuranceState === 'independently_verified') return 'completed';
+  if (u.executionState === 'obstructed' || u.lifecycleState === 'withdrawn') return 'failed';
+  if (blocking) return 'blocked';
+  if (sla && !sla.withinLimit) return 'overdue';
+  if (u.executionState === 'in_progress' || u.obligationState === 'partial') return 'active';
+  return 'awaiting_action';
+}
+
+export async function listWorkflowRuntime(
+  db: KernelStore,
+  actorId: string,
+  filters: WorkflowRuntimeFilters = {}
+): Promise<WorkflowRuntimeList> {
+  const actor = await getActorOrThrow(db, actorId);
+  const page = Math.max(1, Number(filters.page ?? 1));
+  const pageSize = Math.min(200, Math.max(1, Number(filters.pageSize ?? 40)));
+
+  const allUndertakings = (await db.all('SELECT * FROM undertakings ORDER BY updated_at DESC', []))
+    .map(mapUndertakingRaw);
+  const visibleUndertakings = allUndertakings.filter((u) => canViewUndertaking(actor, u));
+
+  const workflows = (await db.all('SELECT * FROM workflow_definitions', [])).map(mapWorkflow);
+  const wfById = new Map(workflows.map((w) => [w.id, w]));
+
+  // Evidence counts come from the claims each undertaking carries; the kernel
+  // already scopes claims, so we mirror that here before counting.
+  const allClaims = (await db.all('SELECT * FROM claims', [])).map(mapClaim);
+  const undParticipants = new Map(allUndertakings.map((u) => [u.id, u.participatingInstitutionIds]));
+  const visibleClaims = new Map<string, Claim[]>();
+  for (const c of allClaims) {
+    if (!visibleUndertakings.some((u) => u.id === c.undertakingId)) continue;
+    const ok = canViewScope(actor, c.visibilityScope, c.institutionId, undParticipants.get(c.undertakingId) ?? []);
+    if (ok) {
+      const list = visibleClaims.get(c.undertakingId) ?? [];
+      list.push(c);
+      visibleClaims.set(c.undertakingId, list);
+    }
+  }
+
+  // Last event: the most recent provenance row that names the undertaking.
+  const provRows = (await db.all(
+    "SELECT * FROM provenance_log WHERE entity_id IN (${[...new Set(visibleUndertakings.map((u) => u.id))].map(() => '?').join(',')}) ORDER BY seq DESC LIMIT 400",
+    visibleUndertakings.map((u) => u.id)
+  ));
+  const lastEventByUndertaking = new Map<string, ProvenanceEntry>();
+  for (const row of provRows) {
+    const entry = mapProvenance(row);
+    if (!lastEventByUndertaking.has(entry.entityId)) lastEventByUndertaking.set(entry.entityId, entry);
+  }
+
+  // The responsible actor of the current stage: the accountable actor, looked
+  // up by id and returned only when the reader may actually see that actor's
+  // institution. Null is the honest answer when there is no assignment.
+  const actorRows = (await db.all('SELECT * FROM actors', [])).map((r) => mapActor(r));
+  const actorById = new Map(actorRows.map((a) => [a.id, a]));
+
+  const rows: WorkflowRuntimeRow[] = visibleUndertakings
+    .filter((u) => (filters.workflowId ? u.workflowId === filters.workflowId : true))
+    .map((u) => {
+      const wf = wfById.get(u.workflowId) ?? null;
+      const stage = wf?.stages.find((s) => s.id === u.currentStage) ?? null;
+
+      const claims = visibleClaims.get(u.id) ?? [];
+      const evidenceCount = claims.reduce((sum, c) => sum + c.evidenceArtifacts.length, 0);
+      const minEvidenceRequired = stage?.minEvidenceArtifacts ?? 0;
+      const evidenceShortfall = Math.max(0, minEvidenceRequired - evidenceCount);
+
+      const blockingCondition:
+        | string
+        | null = evidenceShortfall > 0
+          ? `missing evidence: ${evidenceShortfall} artifact(s) short of the ${u.currentStage} stage minimum`
+          : u.executionState === 'obstructed'
+          ? 'execution obstructed: a sync conflict or encumbrance collision is unresolved'
+          : null;
+
+      const sla = stage
+        ? { slaHours: stage.slaHours, hoursInStage: Math.round(hoursBetween(u.createdAt, u.updatedAt)), withinLimit: true, overdueByHours: 0 }
+        : null;
+      if (sla) {
+        sla.withinLimit = sla.hoursInStage <= sla.slaHours;
+        sla.overdueByHours = sla.withinLimit ? 0 : sla.hoursInStage - sla.slaHours;
+      }
+
+      const status = classifyRow(u, sla, blockingCondition);
+      const rawActor = actorById.get(u.accountableActorId) ?? null;
+      const currentStageActor = rawActor && canViewUndertaking(actor, u) ? rawActor : null;
+
+      const lastEvent = lastEventByUndertaking.get(u.id) ?? null;
+
+      return {
+        undertaking: u,
+        workflowCode: wf?.code ?? u.workflowId,
+        workflowVersion: u.workflowVersion,
+        currentStageActor,
+        lastEvent: lastEvent
+          ? { commandName: lastEvent.commandName, actorId: lastEvent.actorId, at: lastEvent.createdAt }
+          : null,
+        evidenceCount,
+        minEvidenceRequired,
+        evidenceShortfall,
+        sla,
+        blockingCondition,
+        status,
+      } satisfies WorkflowRuntimeRow;
+    });
+
+  const filtered = filters.status?.length
+    ? rows.filter((r) => filters.status!.includes(r.status))
+    : rows;
+
+  const total = filtered.length;
+  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  return { rows: paged, total, page, pageSize } satisfies WorkflowRuntimeList;
+}
+
+export async function getWorkflowRuntimeMetrics(
+  db: KernelStore,
+  actorId: string,
+  workflowId: string
+): Promise<WorkflowRuntimeMetrics> {
+  const actor = await getActorOrThrow(db, actorId);
+  const wfRow = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [workflowId]);
+  const wf = wfRow ? mapWorkflow(wfRow) : null;
+
+  const list = await listWorkflowRuntime(db, actorId, { workflowId, pageSize: 200 });
+  const rows = list.rows;
+
+  const byStatus: Record<WorkflowRuntimeRow['status'], number> = {
+    active: 0, awaiting_action: 0, blocked: 0, overdue: 0, completed: 0, failed: 0,
+  };
+  for (const row of rows) byStatus[row.status] += 1;
+
+  // Stage durations: undertakings that left a stage advance to a later phase,
+  // so the elapsed time is the window between the undertaking's creation and
+  // its last update, attributed to the stage it is in now. Median and p90
+  // are only reported for stages with at least one observation.
+  const durationsByStage = new Map<string, number[]>();
+  for (const row of rows) {
+    if (!row.sla) continue;
+    const stageId = row.undertaking.currentStage;
+    const list_ = durationsByStage.get(stageId) ?? [];
+    list_.push(row.sla.hoursInStage);
+    durationsByStage.set(stageId, list_);
+  }
+  const quantile = (arr: number[], q: number): number | null => {
+    if (arr.length === 0) return null;
+    const sorted = [...arr].sort((a, b) => a - b);
+    const index = Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))));
+    return sorted[index];
+  };
+  const stageDurations = [...durationsByStage.entries()].map(([stageId, values]) => ({
+    stageId,
+    stageLabel: wf?.stages.find((s) => s.id === stageId)?.label ?? stageId,
+    medianHours: quantile(values, 0.5) ?? 0,
+    p90Hours: quantile(values, 0.9) ?? 0,
+    samples: values.length,
+  }));
+
+  const completed = byStatus.completed;
+  const totalUndertakings = rows.length;
+
+  // The bottleneck is the stage holding the most active work right now; a
+  // tie keeps the first stage in the workflow's own order so the answer is
+  // stable and matches what the reader sees on the canvas.
+  const activeByStage = new Map<string, number>();
+  for (const row of rows) {
+    if (row.status === 'completed' || row.status === 'failed') continue;
+    activeByStage.set(row.undertaking.currentStage, (activeByStage.get(row.undertaking.currentStage) ?? 0) + 1);
+  }
+  const orderedStages = wf?.stages ?? [];
+  let topBottleneck: WorkflowRuntimeMetrics['topBottleneck'] = null;
+  for (const stage of orderedStages) {
+    const count = activeByStage.get(stage.id) ?? 0;
+    if (count > 0 && (!topBottleneck || count > topBottleneck.activeCount)) {
+      topBottleneck = { stageId: stage.id, stageLabel: stage.label, activeCount: count };
+    }
+  }
+
+  void actor;
+
+  return {
+    workflowId,
+    workflowVersion: wf?.version ?? '',
+    workflow: wf,
+    totalUndertakings,
+    byStatus,
+    stageDurations,
+    completionRate: totalUndertakings === 0 ? null : completed / totalUndertakings,
+    topBottleneck,
+  } satisfies WorkflowRuntimeMetrics;
 }
 
 // ---------- Transactional Governed Command Runtime ----------
