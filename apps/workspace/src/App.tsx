@@ -421,6 +421,15 @@ export function App() {
   useLayoutEffect(() => {
     if (entryStage !== 'workspace' || !hasData) return;
     const apply = () => {
+      // Two address families share one hash space: the Operate surfaces
+      // (`#/today`, `#/work/<id>`) and the whole-workspace modules
+      // (`#/studio`, `#/connect`). The module routes used to be missing, so a
+      // reload or a typed address dropped the reader back onto Today while the
+      // URL still said Studio.
+      if (/^#\/(studio|connect)$/.test(window.location.hash)) {
+        setModuleId(window.location.hash.slice(2) as ModuleId);
+        return;
+      }
       const match = window.location.hash.match(
         // Dossier addresses are written with whatever id the record has:
         // PWL-042, SOV-F580C47A, UND-PER-F580C47A-042, UND-2026-0422. The
@@ -444,14 +453,31 @@ export function App() {
   }, [entryStage, hasData, handleOpenUndertaking]);
 
   useEffect(() => {
-    if (!hashReady.current || entryStage !== 'workspace' || moduleId !== 'operate' || !data) return;
+    if (!hashReady.current || entryStage !== 'workspace' || !data) return;
+    // The writer must mirror whichever module is actually rendered; otherwise
+    // the URL drifts and the next hashchange hands the reader the wrong screen.
     const next =
-      operateModule === 'work' && openDossierId
-        ? '#/work/' + openDossierId
-        : '#/' + operateModule;
+      moduleId === 'studio' || moduleId === 'connect'
+        ? '#/' + moduleId
+        : operateModule === 'work' && openDossierId
+          ? '#/work/' + openDossierId
+          : '#/' + operateModule;
     if (window.location.hash === next) return;
     window.history.replaceState(null, '', next);
   }, [entryStage, moduleId, operateModule, openDossierId, data]);
+
+  // Studio carries its own definition rail; the workspace navigator would only
+  // repeat it and take width from the canvas. Bind that to the module rather
+  // than to the click, so a deep link to #/studio opens the same way a click
+  // does. Leaving Studio restores the navigator on desktop.
+  useEffect(() => {
+    if (entryStage !== 'workspace') return;
+    if (moduleId === 'studio') {
+      setNavOpen(false);
+    } else if (!window.matchMedia('(max-width: 880px)').matches) {
+      setNavOpen(true);
+    }
+  }, [moduleId, entryStage]);
 
   const handleOpenPilotWorkbench = useCallback(() => {
     setModuleId('operate');
@@ -572,7 +598,6 @@ export function App() {
             className={`rail-module-btn ${moduleId === 'operate' ? 'active' : ''}`}
             onClick={() => {
               setModuleId('operate');
-              setNavOpen(true);
             }}
             title="Operate — Today · My work · Community · Records"
           >
@@ -586,7 +611,6 @@ export function App() {
             className={`rail-module-btn ${moduleId === 'connect' ? 'active' : ''}`}
             onClick={() => {
               setModuleId('connect');
-              setNavOpen(true);
             }}
             title="Connect — Integrations · Events · API keys · Protocol"
           >
@@ -600,9 +624,6 @@ export function App() {
             className={`rail-module-btn ${moduleId === 'studio' ? 'active' : ''}`}
             onClick={() => {
               setModuleId('studio');
-              // Studio carries its own definition rail; the workspace navigator
-              // would only repeat it and take width from the canvas.
-              setNavOpen(false);
             }}
             title="Studio — Workflow compiler"
           >
@@ -821,6 +842,7 @@ export function App() {
                   className="agent-rail-input"
                   aria-label="Message assistant"
                   placeholder="Ask about work, records, people…"
+                  title="Ask about your work, records, or people"
                   value={agentDraft}
                   onChange={(e) => setAgentDraft(e.target.value)}
                   onKeyDown={(e) => {
@@ -861,7 +883,6 @@ export function App() {
         onOpenUndertaking={(id: string) => handleOpenUndertaking(id)}
         onNavigateSurface={(s, tab) => {
           setModuleId(s as ModuleId);
-          setNavOpen(true);
           if (s === 'operate') setOperateModule(normalizeOperateSlug(tab));
         }}
       />

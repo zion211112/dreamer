@@ -284,8 +284,31 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr) 312px;
+  grid-template-columns: 208px minmax(0, 1fr) 280px;
   overflow: hidden;
+}
+
+/* The inspector is reference material; the canvas is the work. A narrow view
+   drops the inspector to a full-width strip under the machine so the stage
+   graph keeps a readable width instead of scaling to illegibility. */
+@media (max-width: 1320px) {
+  .studio-deck {
+    grid-template-columns: 200px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 172px;
+  }
+
+  .st-inspector {
+    grid-column: 1 / -1;
+    border-left: 0;
+    border-top: 1px solid var(--st-rule-strong);
+    overflow: auto;
+  }
+
+  /* The machine's console is a status strip, not a destination: give the
+     canvas the height and let the kernel log scroll inside 120px. */
+  .st-console {
+    flex-basis: 120px;
+  }
 }
 
 /* Index ------------------------------------------------------------------ */
@@ -497,6 +520,11 @@
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--bg-canvas);
+}
+
+.st-canvas:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: -2px;
 }
 
 .st-canvas-origin {

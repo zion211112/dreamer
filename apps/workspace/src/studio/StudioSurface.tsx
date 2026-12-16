@@ -182,12 +182,21 @@ export function StudioSurface({
     setLog((prev) => [{ id: logSeq.current, at: stamp(), kind, text }, ...prev].slice(0, 40));
   }, []);
 
+  // Fit chooses the largest scale that shows the whole machine inside the
+  // canvas without shrinking the stage labels past legibility. A machine too
+  // wide for that floor scrolls rather than becoming unreadable: 40% nodes
+  // were 86px wide and nobody could read them. FIT is therefore two values —
+  // the floor below which the canvas refuses to fit, and the ceiling above
+  // which the view stops growing.
+  const ZOOM_FLOOR = 0.62;
+  const ZOOM_CEIL = 1.15;
   const fitWidth = useCallback((layout: Record<string, Point>) => {
-    const width = stageWrap.current?.clientWidth ?? 0;
+    const element = stageWrap.current;
+    const width = element?.clientWidth ?? 0;
     if (!width) return;
     const size = worldSize(layout);
-    const next = Math.max(0.4, Math.min(1.15, (width - 32) / size.width));
-    setZoom(Number(next.toFixed(2)));
+    const next = (width - 32) / size.width;
+    setZoom(Number(Math.max(ZOOM_FLOOR, Math.min(ZOOM_CEIL, next)).toFixed(2)));
   }, []);
 
   useEffect(() => {
@@ -555,6 +564,10 @@ export function StudioSurface({
     if (!draft) return;
     manualZoom.current = false;
     fitWidth(positions);
+    // Fit is a view command, not just a scale: the reader expects the whole
+    // machine centred, not the corner they last panned to.
+    const element = stageWrap.current?.querySelector<HTMLElement>('.st-canvas');
+    if (element) element.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
   }
 
   if (workflows.length === 0) {
@@ -809,25 +822,36 @@ export function StudioSurface({
                   type="button"
                   onClick={() => {
                     manualZoom.current = true;
-                    setZoom((value) => Math.max(0.4, Number((value - 0.1).toFixed(2))));
+                    setZoom((value) =>
+                      Math.max(0.25, Number((value - 0.1).toFixed(2)))
+                    );
                   }}
                   aria-label="Zoom out"
                 >
                   <Minus size={12} aria-hidden="true" />
                 </button>
-                <output className="mono">{Math.round(zoom * 100)}%</output>
+                <output className="mono" aria-live="polite">
+                  {Math.round(zoom * 100)}%
+                </output>
                 <button
                   type="button"
                   onClick={() => {
                     manualZoom.current = true;
-                    setZoom((value) => Math.min(1.4, Number((value + 0.1).toFixed(2))));
+                    setZoom((value) =>
+                      Math.min(1.6, Number((value + 0.1).toFixed(2)))
+                    );
                   }}
                   aria-label="Zoom in"
                 >
                   <Plus size={12} aria-hidden="true" />
                 </button>
-                <button type="button" className="st-zoom-fit mono" onClick={fitCanvas}>
-                  FIT
+                <button
+                  type="button"
+                  className="st-zoom-fit mono"
+                  onClick={fitCanvas}
+                  title="Fit the whole stage machine in view at a readable scale"
+                >
+                  FIT VIEW
                 </button>
               </div>
               {linkFrom ? (

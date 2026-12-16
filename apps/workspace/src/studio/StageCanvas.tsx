@@ -9,11 +9,14 @@ import type { WorkflowStageDef, WorkflowTransitionDef } from '../../shared/types
    authoring state only; the definition is what saves, validates and publishes.
    ========================================================================== */
 
-export const NODE_W = 216;
+// Node geometry is tuned so a typical 5-stage machine fits a standard desktop
+// canvas at a legible scale instead of shrinking to 40%. Width is the only
+// lever that matters: height follows the content.
+export const NODE_W = 188;
 export const NODE_H = 116;
 
-const PAD = 56;
-const COL_GAP = 92;
+const PAD = 40;
+const COL_GAP = 48;
 const ROW_GAP = 44;
 
 export interface Point {
@@ -158,7 +161,29 @@ export function StageCanvas({
   }
 
   return (
-    <div className="st-canvas" aria-label="Stage machine canvas">
+    <div
+      className="st-canvas"
+      role="group"
+      aria-label="Stage machine canvas"
+      tabIndex={0}
+      onKeyDown={(event) => {
+        // Pan the viewport when the canvas itself has focus. Nodes keep their
+        // own arrow-key nudging; this only fires when no node is focused.
+        if (event.target !== event.currentTarget) return;
+        const step = event.shiftKey ? 240 : 80;
+        const moves: Record<string, [number, number]> = {
+          ArrowLeft: [-step, 0],
+          ArrowRight: [step, 0],
+          ArrowUp: [0, -step],
+          ArrowDown: [0, step],
+        };
+        const move = moves[event.key];
+        if (!move) return;
+        event.preventDefault();
+        const el = event.currentTarget.querySelector<HTMLElement>('.st-canvas') ?? event.currentTarget;
+        el.scrollBy({ left: move[0], top: move[1] });
+      }}
+    >
       <div className="st-canvas-origin mono" aria-hidden="true">
         ORIGIN 000/000 · NODES {String(stages.length).padStart(2, '0')} · WIRES{' '}
         {String(transitions.length).padStart(2, '0')}

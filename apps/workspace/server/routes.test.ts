@@ -233,6 +233,35 @@ describe('read scope', () => {
     expect(payload.currentActor.id).toBe(builder.actorId);
   });
 
+  it('answers bootstrap read-only: repeated reads create no records or ledger entries', async () => {
+    // A GET must never seed, heal or otherwise write. Snapshot the ledger and
+    // the undertaking set, call bootstrap five times, and prove nothing moved.
+    // A previous defect seeded the kernel during the first bootstrap request.
+    const beforeProvenance = (await (
+      await fetch(base + '/api/provenance?limit=200', { headers: { cookie: builder.cookie } })
+    ).json()) as { count: number; entries: Array<{ seq: number }> };
+    const beforeBootstrap = (await (
+      await fetch(base + '/api/bootstrap', { headers: { cookie: builder.cookie } })
+    ).json()) as { undertakings: Array<{ id: string }> };
+
+    for (let i = 0; i < 5; i += 1) {
+      const res = await fetch(base + '/api/bootstrap', { headers: { cookie: builder.cookie } });
+      expect(res.status).toBe(200);
+    }
+
+    const afterProvenance = (await (
+      await fetch(base + '/api/provenance?limit=200', { headers: { cookie: builder.cookie } })
+    ).json()) as { count: number; entries: Array<{ seq: number }> };
+    const afterBootstrap = (await (
+      await fetch(base + '/api/bootstrap', { headers: { cookie: builder.cookie } })
+    ).json()) as { undertakings: Array<{ id: string }> };
+
+    expect(afterProvenance.count).toBe(beforeProvenance.count);
+    expect(afterBootstrap.undertakings.map((u) => u.id)).toEqual(
+      beforeBootstrap.undertakings.map((u) => u.id)
+    );
+  });
+
   it('serves Today at the session scope', async () => {
     const response = await fetch(base + '/api/today', { headers: { cookie: builder.cookie } });
     expect(response.status).toBe(200);

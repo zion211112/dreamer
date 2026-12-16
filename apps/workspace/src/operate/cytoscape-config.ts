@@ -267,7 +267,12 @@ export function toElement(node: GNode, palette: GraphPalette) {
     group: 'nodes' as const,
     data: {
       id: node.id,
-      label: node.label,
+      // A graph label is an identifier, not a paragraph: two wrapped lines at
+      // text-max-width is the whole budget. A long institution name used to
+      // overflow its node box and clip mid-word. Truncating at a word boundary
+      // with an ellipsis keeps the node legible; the full name is one click
+      // away in the inspector, which reads the record, not the label.
+      label: graphLabel(node.label),
       size: kindSize(node.kind),
       shape: node.kind === 'institution' || node.kind === 'collective' ? 'round-rectangle' : 'ellipse',
       fill,
@@ -278,6 +283,27 @@ export function toElement(node: GNode, palette: GraphPalette) {
     selectable: true,
     locked: false,
   };
+}
+
+/**
+ * Fits a node label into a bounded few-line budget. These are identifier
+ * labels, not prose: an institution name gets its first two or three words and
+ * an ellipsis, never a character-level cut.
+ */
+export function graphLabel(name: string, limit = 34): string {
+  const text = name.replace(/\s+/g, ' ').trim();
+  if (text.length <= limit) return text;
+  const words = text.split(' ');
+  const kept: string[] = [];
+  let length = 0;
+  for (const word of words) {
+    const next = length + word.length + (kept.length ? 1 : 0);
+    if (next > limit - 1) break;
+    kept.push(word);
+    length = next;
+  }
+  if (kept.length === 0) return text.slice(0, limit - 1) + '…';
+  return kept.join(' ') + '…';
 }
 
 export function toEdgeElement(edge: GEdge, palette: GraphPalette) {

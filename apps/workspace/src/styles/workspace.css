@@ -4948,8 +4948,14 @@ progress {
     left: 8px;
     right: 8px;
     width: auto;
-    max-height: calc(100dvh - 76px);
+    /* The mobile shell puts the module rail on the bottom edge at 56px. A
+       sheet anchored to bottom:0 used to cover it. Sit above the bar and cap
+       the height to the remaining viewport, scrolling its own content. */
+    bottom: calc(56px + 8px);
+    max-height: calc(100dvh - 56px - 16px);
     flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   /* A two-row tab strip beats a 132px rail that squeezes every value. */
   .profile-tab-rail {
@@ -5129,4 +5135,101 @@ progress {
   letter-spacing: 0.04em;
   color: var(--ink-tertiary);
   margin-top: 3.0px;
+}
+
+/* ==========================================================================
+   Mobile shell (<= 620px): the rail becomes a bottom bar.
+
+   The vertical rail is a desktop instrument: 62px of permanent chrome on a
+   390px screen is 16% of the width given to nothing. At phone width the same
+   controls move to a 56px bar along the bottom — thumb reachable, full width
+   for content, no fixed element covering the page.
+   ========================================================================== */
+@media (max-width: 620px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .module-rail {
+    order: 2;
+    width: 100%;
+    min-width: 0;
+    height: 56px;
+    min-height: 56px;
+    flex-direction: row;
+    align-items: stretch;
+    border-right: 0;
+    border-top: 1px solid var(--border-hairline);
+    background: var(--bg-panel);
+    z-index: 45;
+  }
+
+  .rail-brand {
+    width: 52px;
+    height: 100%;
+    border-bottom: 0;
+    border-right: 1px solid var(--border-hairline);
+  }
+
+  .rail-modules {
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: stretch;
+    padding: 0;
+    gap: 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .rail-module-btn {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    padding: 6px 2px;
+    gap: 3px;
+  }
+
+  /* The active marker sits on the top edge of the bar instead of the left. */
+  .rail-module-btn::before {
+    left: 8px;
+    right: 8px;
+    top: 0;
+    bottom: auto;
+    width: auto;
+    height: 2px;
+  }
+
+  .rail-module-label {
+    font-size: 8.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .rail-spacer,
+  .rail-context {
+    display: none;
+  }
+
+  .rail-dock {
+    flex: 0 0 auto;
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 6px;
+    gap: 2px;
+    border-top: 0;
+    border-left: 1px solid var(--border-hairline);
+  }
+
+  /* The agent deck trigger and profile live in the dock; keep their hit area
+     at 44px even though the bar is 56px tall. */
+  .rail-icon-btn {
+    width: 40px;
+    height: 44px;
+  }
+
+  /* The shell's content column must be the scroll container, not the page. */
+  .workspace-content,
+  .main-column {
+    min-width: 0;
+  }
 }
