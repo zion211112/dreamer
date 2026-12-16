@@ -39,9 +39,9 @@ function shortHash(hash: string): string {
   return hash.length > 16 ? `${hash.slice(0, 12)}…${hash.slice(-4)}` : hash;
 }
 
-const THEMES: { id: ThemeChoice; name: string; note: string }[] = [
-  { id: 'light', name: 'Daylight mineral', note: 'Warm paper, dark ink. The default workspace theme.' },
-  { id: 'slate', name: 'Dark instrument', note: 'Matte obsidian for long sessions.' },
+const THEMES: { id: ThemeChoice; name: string }[] = [
+  { id: 'light', name: 'Daylight mineral' },
+  { id: 'slate', name: 'Dark instrument' },
 ];
 
 export function ProfilePanel({
@@ -143,8 +143,7 @@ export function ProfilePanel({
           <span className="profile-plate" aria-hidden="true">{initials}</span>
           <div className="profile-rail-id-text">
             <p className="profile-name">{actorName}</p>
-            <p className="profile-role">{actor?.role ?? 'No role recorded'}</p>
-            <p className="profile-inst">{institution?.name ?? 'Demo workspace'}</p>
+            <p className="profile-role">{actor?.role ?? 'No role'}</p>
           </div>
         </div>
 
@@ -188,7 +187,6 @@ export function ProfilePanel({
         </div>
 
         <div className="profile-rail-foot">
-          <span className="profile-rail-foot-label">Actor record</span>
           <span className="profile-rail-foot-id mono" title={actorId}>{actorId || '—'}</span>
         </div>
       </div>
@@ -197,11 +195,6 @@ export function ProfilePanel({
       <div className="profile-main">
         <header className="profile-head">
           <h2 className="profile-title">{tab === 'account' ? 'Account' : 'Settings'}</h2>
-          <p className="profile-lede">
-            {tab === 'account'
-              ? 'The record this session holds for you, and the tokens minted to it.'
-              : 'Appearance and keys for this browser.'}
-          </p>
         </header>
 
         <div
@@ -217,7 +210,7 @@ export function ProfilePanel({
                   <div className="profile-fact">
                     <dt>Institution</dt>
                     <dd>
-                      {institution?.name ?? 'Demo workspace'}
+                      {institution?.name ?? '—'}
                       {institution && (
                         <span className="profile-fact-sub">
                           {humanLabel(institution.kind)} · {institution.code}
@@ -237,11 +230,11 @@ export function ProfilePanel({
                     </dd>
                   </div>
                   <div className="profile-fact">
-                    <dt>Actor record</dt>
+                    <dt>Actor</dt>
                     <dd className="mono">{actorId || '—'}</dd>
                   </div>
                   <div className="profile-fact wide">
-                    <dt>Institution public key fingerprint</dt>
+                    <dt>Key fingerprint</dt>
                     <dd
                       className="mono"
                       title={institution?.publicKeyFingerprint ?? ''}
@@ -257,7 +250,7 @@ export function ProfilePanel({
               <section className="profile-block" aria-label="Authority">
                 <h3 className="profile-h">Authority</h3>
                 {permissions.length === 0 ? (
-                  <p className="profile-note">No permissions are recorded for this actor.</p>
+                  <p className="profile-note">None</p>
                 ) : (
                   <ul className="profile-chips">
                     {permissions.map((p) => (
@@ -286,21 +279,12 @@ export function ProfilePanel({
                   )}
                 </div>
 
-                {tokenState === 'loading' && (
-                  <p className="profile-note">Reading tokens from the kernel…</p>
-                )}
+                {tokenState === 'loading' && <p className="profile-note">Loading…</p>}
 
-                {tokenState === 'error' && (
-                  <p className="profile-note">
-                    The kernel did not answer the token list. Reopen this panel to try again.
-                  </p>
-                )}
+                {tokenState === 'error' && <p className="profile-note">Unavailable</p>}
 
                 {tokenState === 'ready' && sbts.length === 0 && (
-                  <p className="profile-note">
-                    No tokens yet. A verified skill or completed piece of work is minted here,
-                    bound to you and non-transferable.
-                  </p>
+                  <p className="profile-note">None minted yet</p>
                 )}
 
                 {tokenState === 'ready' && sbts.length > 0 && (
@@ -316,14 +300,11 @@ export function ProfilePanel({
                             </span>
                           </div>
                           <p className="profile-token-title">{t.title}</p>
-                          <p className="profile-token-meta mono">
-                            {t.tokenCode} · {t.issuerName || t.issuer} · {formatDate(t.mintedAt)}
-                          </p>
                           <p
-                            className="profile-token-hash mono"
+                            className="profile-token-meta mono"
                             title={`Evidence hash ${t.evidenceHash}`}
                           >
-                            evidence {shortHash(t.evidenceHash)}
+                            {t.tokenCode} · {t.issuerName || t.issuer} · {formatDate(t.mintedAt)}
                           </p>
                         </li>
                       );
@@ -354,13 +335,7 @@ export function ProfilePanel({
                           <span />
                           <span />
                         </span>
-                        <span className="profile-option-text">
-                          <span className="profile-option-name">
-                            {option.name}
-                            {active && <span className="profile-option-mark" aria-hidden="true" />}
-                          </span>
-                          <span className="profile-option-note">{option.note}</span>
-                        </span>
+                        <span className="profile-option-name">{option.name}</span>
                       </button>
                     );
                   })}
@@ -369,7 +344,7 @@ export function ProfilePanel({
 
               <section className="profile-block" aria-label="Keyboard">
                 <h3 className="profile-h">
-                  <Keyboard size={13} />
+                  <Keyboard size={12} />
                   <span>Keyboard</span>
                 </h3>
                 <ul className="profile-keys">
@@ -384,13 +359,13 @@ export function ProfilePanel({
                     </span>
                   </li>
                   <li>
-                    <span>Toggle navigation pane</span>
+                    <span>Toggle navigator</span>
                     <span className="profile-keys-combo">
                       <kbd>[</kbd>
                     </span>
                   </li>
                   <li>
-                    <span>Close this panel</span>
+                    <span>Close panel</span>
                     <span className="profile-keys-combo">
                       <kbd>Esc</kbd>
                     </span>
@@ -402,7 +377,6 @@ export function ProfilePanel({
         </div>
 
         <footer className="profile-foot">
-          <span className="profile-foot-note mono">{institution?.code ?? 'LOCAL'} · {theme === 'slate' ? 'dark' : 'light'}</span>
           <button
             type="button"
             className="profile-signout"
