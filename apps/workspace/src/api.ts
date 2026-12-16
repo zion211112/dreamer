@@ -817,6 +817,62 @@ export const api = {
     }>('/api/studio/simulate', { method: 'POST', body: JSON.stringify(body) });
   },
 
+  // Compare two published workflow versions: which stages, transitions,
+  // evidence and authority rules changed. No mutation — the diff is a
+  // read-only view over two immutable records.
+  compareWorkflowVersions(body: { workflowIdFrom: string; workflowIdTo: string }) {
+    return apiFetch<{
+      from: { id: string; code: string; version: string; status: string };
+      to:   { id: string; code: string; version: string; status: string };
+      addedStages: Array<{ id: string; label: string }>;
+      removedStages: Array<{ id: string; label: string }>;
+      changedStages: Array<{ id: string; label: string; changes: Record<string, boolean> }>;
+      addedTransitions: Array<{ id: string; from: string; to: string; command: string }>;
+      removedTransitions: Array<{ id: string; from: string; to: string; command: string }>;
+      changedTransitions: Array<{ id: string; from: string; to: string; changes: Record<string, boolean> }>;
+      addedEvidence: string[];
+      removedEvidence: string[];
+      consequential: boolean;
+      note: string;
+    }>('/api/commands/execute', {
+      method: 'POST',
+      body: JSON.stringify({ command: 'studio_compare_versions', payload: body }),
+    });
+  },
+
+  // Migration preview: which active undertakings would be affected by moving
+  // to the target published version, and whether each maps safely. Read-only;
+  // no migration is performed.
+  migrateWorkflowPreview(body: { targetWorkflowId: string }) {
+    return apiFetch<{
+      targetWorkflow: { id: string; code: string; version: string };
+      activeUndertakings: number;
+      affected: Array<{
+        undertakingId: string;
+        undertakingCode: string;
+        currentVersion: string;
+        currentStage: string;
+        stageSafe: boolean;
+        reason: string;
+      }>;
+      allSafe: boolean;
+      note: string;
+    }>('/api/commands/execute', {
+      method: 'POST',
+      body: JSON.stringify({ command: 'studio_migrate_preview', payload: body }),
+    });
+  },
+
+  // Archive a published workflow version: it stops being eligible for new
+  // undertakings. Existing work remains pinned to its version. Requires that
+  // at least one other published version of the same code remains.
+  archiveWorkflow(body: { workflowId: string }) {
+    return apiFetch<{ workflowId: string; code: string; version: string; status: string }>('/api/commands/execute', {
+      method: 'POST',
+      body: JSON.stringify({ command: 'studio_archive_workflow', payload: body }),
+    });
+  },
+
   // A governed named-preset assay run. The preset's actor is a seeded fixture
   // and the run writes no undertaking: it records only the verdict in the
   // provenance log. No SLA clock advances, no work is claimed.

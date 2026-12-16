@@ -3107,6 +3107,130 @@ export async function executeCommand(
         return { undertakingId, workflowVersion: wf.version, decisionId: decId };
       }
 
+      case 'studio_compare_versions': {
+        await requirePerm('studio_author');
+        const fromId = String(payload.workflowIdFrom ?? '');
+        const toId = String(payload.workflowIdTo ?? '');
+        const fromRow = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [fromId]);
+        const toRow = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [toId]);
+        if (!fromRow || !toRow) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', 'Both workflow versions must exist.');
+        const fromWf = mapWorkflow(fromRow);
+        const toWf = mapWorkflow(toRow);
+        if (fromWf.code !== toWf.code) throw new EngineError(400, 'MISMATCHED_CODES', 'Can only compare two versions of the same workflow code.');
+
+        const stageIdsFrom = new Set(fromWf.stages.map((s) => s.id));
+        const stageIdsTo = new Set(toWf.stages.map((s) => s.id));
+        const addedStages = toWf.stages.filter((s) => !stageIdsFrom.has(s.id)).map((s) => ({ id: s.id, label: s.label }));
+        const removedStages = fromWf.stages.filter((s) => !stageIdsTo.has(s.id)).map((s) => ({ id: s.id, label: s.label }));
+
+        const transKey = (t: WorkflowTransitionDef) => `${t.from}→${t.to}`;
+        const transFrom = new Map(fromWf.transitions.map((t) => [transKey(t), t]));
+        const transTo = new Map(toWf.transitions.map((t) => [transKey(t), t]));
+        const addedTransitions = toWf.transitions.filter((t) => !transFrom.has(transKey(t))).map((t) => ({ id: t.id, from: t.from, to: t.to, command: t.command }));
+        const removedTransitions = fromWf.transitions.filter((t) => !transTo.has(transKey(t))).map((t) => ({ id: t.id, from: t.from, to: t.to, command: t.command }));
+        const changedTransitions = toWf.transitions.filter((t) => {
+          const prev = transFrom.get(transKey(t));
+          if (!prev) return false;
+          return prev.guardExpression !== t.guardExpression || prev.requiredPermission !== t.requiredPermission;
+        }).map((t) => ({ id: t.id, from: t.from, to: t.to, changes: { guardExpression: t.guardExpression !== transFrom.get(transKey(t))!.guardExpression, requiredPermission: t.requiredPermission !== transFrom.get(transKey(t))!.requiredPermission } }));
+        const addedEvidence = toWf.mandatoryEvidenceChecklist.filter((e) => !fromWf.mandatoryEvidenceChecklist.includes(e));
+        const removedEvidence = fromWf.mandatoryEvidenceChecklist.filter((e) => !toWf.mandatoryEvidenceChecklist.includes(e));
+
+        const changedStages = toWf.stages.filter((s) => {
+          const prev = fromWf.stages.find((ps) => ps.id === s.id);
+          if (!prev) return false;
+          return prev.requiredAuthority !== s.requiredAuthority || prev.minEvidenceArtifacts !== s.minEvidenceArtifacts || prev.slaHours !== s.slaHours || prev.enforceSeparationOfDuties !== s.enforceSeparationOfDuties;
+        }).map((s) => ({ id: s.id, label: s.label, changes: { requiredAuthority: fromWf.stages.find((ps) => ps.id === s.id)!.requiredAuthority !== s.requiredAuthority, minEvidenceArtifacts: fromWf.stages.find((ps) => ps.id === s.id)!.minEvidenceArtifacts !== s.minEvidenceArtifacts, slaHours: fromWf.stages.find((ps) => ps.id === s.id)!.slaHours !== s.slaHours, enforceSeparationOfDuties: fromWf.stages.find((ps) => ps.id === s.id)!.enforceSeparationOfDuties !== s.enforceSeparationOfDuties } }));
+
+        const consequential = addedStages.length > 0 || removedStages.length > 0 || changedStages.length > 0 || changedTransitions.length > 0 || addedEvidence.length > 0 || removedEvidence.length > 0;
+
+        return {
+          from: { id: fromWf.id, code: fromWf.code, version: fromWf.version, status: fromWf.status },
+          to:   { id: toWf.id, code: toWf.code, version: toWf.version, status: toWf.status },
+          addedStages, removedStages, changedStages,
+          addedTransitions, removedTransitions, changedTransitions,
+          addedEvidence, removedEvidence,
+          consequential,
+          note: consequential
+            ? 'This version change is consequential: running undertakings pinned to the source version are not affected, but new undertakings will use the target version.'
+            : 'No consequential differences detected between these versions.',
+        };
+      }
+
+      case 'studio_migrate_preview': {
+        await requirePerm('studio_author');
+        const targetWorkflowId = String(payload.targetWorkflowId ?? '');
+        const targetRow = await db.one("SELECT * FROM workflow_definitions WHERE id = $1 AND status = 'published'", [targetWorkflowId]);
+        if (!targetRow) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', 'Target workflow version must be published.');
+        const targetWf = mapWorkflow(targetRow);
+
+        // Find all active undertakings whose current stage does not exist in the target version
+        const activeUndertakings = (await db.all(
+          "SELECT * FROM undertakings WHERE lifecycle_state = 'active' ORDER BY created_at DESC", []
+        )).map(mapUndertakingRaw).filter((u) => canViewUndertaking(actor, u));
+
+        const targetStageIds = new Set(targetWf.stages.map((s) => s.id));
+        const affected = activeUndertakings.filter((u) => u.workflowId !== targetWorkflowId);
+
+        const preview = affected.map((u) => {
+          const safe = targetStageIds.has(u.currentStage);
+          return {
+            undertakingId: u.id,
+            undertakingCode: u.code,
+            currentVersion: u.workflowVersion,
+            currentStage: u.currentStage,
+            stageSafe: safe,
+            reason: safe
+              ? 'Current stage exists in target version; migration is safe.'
+              : `Stage ${u.currentStage} does not exist in target version ${targetWf.version}. Manual intervention required.`,
+          };
+        });
+
+        return {
+          targetWorkflow: { id: targetWf.id, code: targetWf.code, version: targetWf.version },
+          activeUndertakings: affected.length,
+          affected: preview,
+          allSafe: preview.every((p) => p.stageSafe),
+          note: preview.length === 0
+            ? 'No active undertakings are affected by this migration.'
+            : preview.every((p) => p.stageSafe)
+              ? 'All affected undertakings map safely to the target version. Authorised migration may proceed.'
+              : `One or more undertakings have stages that do not exist in the target version. Manual intervention is required before migrating those instances.`,
+        };
+      }
+
+      case 'studio_archive_workflow': {
+        await requirePerm('studio_publish');
+        const workflowId = String(payload.workflowId ?? '');
+        const row = await db.one('SELECT * FROM workflow_definitions WHERE id = $1', [workflowId]);
+        if (!row) throw new EngineError(404, 'WORKFLOW_NOT_FOUND', `Workflow ${workflowId} not found.`);
+        const wf = mapWorkflow(row);
+        if (wf.status !== 'published') throw new EngineError(400, 'NOT_PUBLISHED', 'Only published workflow versions can be archived.');
+
+        // Check that at least one other published version of the same code remains active
+        const otherPublished = (await db.all(
+          "SELECT id FROM workflow_definitions WHERE code = $1 AND status = 'published' AND id != $2",
+          [wf.code, wf.id]
+        )) as Array<{ id: string }>;
+        if (otherPublished.length === 0) {
+          throw new EngineError(400, 'LAST_PUBLISHED_VERSION', 'Cannot archive the only published version of a workflow code. Archive a replacement version first.');
+        }
+
+        await db.run("UPDATE workflow_definitions SET status = 'archived' WHERE id = $1", [wf.id]);
+
+        await appendProvenance(db, {
+          entityType: 'workflow_definition',
+          entityId: wf.id,
+          commandName: command,
+          actor,
+          rationale: `Archived workflow ${wf.code}@${wf.version} — no longer eligible for new undertakings; existing work remains pinned to this version.`,
+          payload: { workflowId: wf.id, version: wf.version, code: wf.code },
+          representation: input.representation,
+        });
+
+        return { workflowId: wf.id, code: wf.code, version: wf.version, status: 'archived' };
+      }
+
       case 'studio_save_extension': {
         await requirePerm('studio_author');
         const extId = String(payload.id ?? `EXT-${Date.now().toString(36).toUpperCase()}`);
