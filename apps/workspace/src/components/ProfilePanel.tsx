@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import type { BootstrapPayload } from '../../shared/types';
-import { User, Gear, Moon, Sun, Lock, SignOut, Globe, Medal, Keyboard } from '@phosphor-icons/react';
+// Inlined glyph paths (scripts/gen-icons.mjs), not the @phosphor barrel: the
+// package evaluates ~36s on this host and is a build-time-only dependency.
+import { User, Gear, Moon, Sun, Lock, SignOut, Globe, Medal, Keyboard } from './icons';
 import { api, type SbTToken } from '../api';
 import '../styles/profile.css';
 
@@ -180,7 +182,9 @@ export function ProfilePanel({
                   ?.focus();
               }}
             >
-              <Icon size={15} weight={tab === id ? 'fill' : 'regular'} />
+              {/* Inlined glyphs are single-weight; the active tab reads through
+                  the rail's own active styling, not a weight swap. */}
+              <Icon size={15} />
               <span>{label}</span>
             </button>
           ))}

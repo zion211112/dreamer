@@ -13,6 +13,20 @@ const SCOPES = [
   { value: 'institutional_private', label: 'Institution private' },
 ] as const;
 
+/**
+ * What each visibility choice actually does to the record. A scope decides
+ * who is withheld from by the kernel; the form says so at the moment of the
+ * choice instead of leaving three labels to guess.
+ */
+const SCOPE_CONSEQUENCE: Record<string, string> = {
+  public_commons:
+    'Every reader on the network can see this record. Choose it when the lesson outlives the undertaking.',
+  undertaking_scoped:
+    'Only participants of the linked undertaking can see this record. Everyone else is withheld from it.',
+  institutional_private:
+    'Withheld from every reader outside your institution. Choose it for anything an outsider must not see.',
+};
+
 const LENS_LABEL: Record<Lens, string> = {
   opportunities: 'Work',
   people: 'People',
@@ -550,6 +564,9 @@ export function CommunitySurface({
               />
             </label>
           </div>
+          <p className="op-section-meta op-scope-consequence" role="note">
+            {SCOPE_CONSEQUENCE[scope]}
+          </p>
           <div className="op-form-actions">
             <button className="op-btn" data-variant="primary" type="submit" disabled={publishing}>
               {publishing ? 'Recording…' : 'Publish as knowledge'}

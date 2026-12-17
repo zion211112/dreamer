@@ -175,6 +175,18 @@
   color: var(--ink-tertiary);
 }
 
+/* A scope consequence is a sentence, not metadata: readable sans, sitting
+   between the field it explains and the act that commits it. */
+.op-scope-consequence {
+  margin: 0 0 4px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  max-width: 62ch;
+}
+
 /* A chain check is a receipt, not a control: one line under the section head. */
 .op-chain {
   margin: 0;

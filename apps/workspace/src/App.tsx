@@ -37,6 +37,7 @@ import './operate/operate.css';
 import './styles/connect.css';
 import './styles/unlocked.css';
 import { CommandPalette } from './components/InspectorAndPalette';
+import { AgentDock } from './components/AgentDock';
 import { ProfilePanel } from './components/ProfilePanel';
 import { ContextStrip } from './operate/ContextStrip';
 
@@ -206,129 +207,9 @@ export function App() {
     };
   }, [entryStage, refreshAll]);
 
-  // Agent deck: a working assistant thread that grounds replies in the live session.
+  // Agent deck visibility lives in the shell (its trigger sits in the rail);
+  // the deck itself — thread, provider check, grounded replies — is AgentDock.
   const [agentDockOpen, setAgentDockOpen] = useState(true);
-  interface AgentMsg {
-    id: number;
-    from: 'user' | 'agent';
-    text: string;
-  }
-  const [agentMessages, setAgentMessages] = useState<AgentMsg[]>([
-    {
-      id: 1,
-      from: 'agent',
-      text: 'Ask about your work, records, or people — or tell me what to do next.',
-    },
-  ]);
-  const [agentDraft, setAgentDraft] = useState('');
-  const agentMsgSeq = useRef(1);
-
-  const replyFromAgent = useCallback(
-    (input: string, ctx: { actor: string; module: string; openWork: number; records: number; openOpps: number }) => {
-      const t = input.toLowerCase();
-      const nav = (m: OperateModule, steer = '') => {
-        setModuleId('operate');
-        setOperateModule(m);
-        return steer;
-      };
-      if (/\b(work|undertak|task|open|queue|desk|today)\b/.test(t)) {
-        return nav(
-          'work',
-          `You have ${ctx.openWork} open item${ctx.openWork === 1 ? '' : 's'} on your desk right now. I've switched to My work — press J/K to step through them, or tell me which one to open.`
-        );
-      }
-      if (/\b(record|note|knowledge|learn|entry|capture)\b/.test(t)) {
-        return nav(
-          'records',
-          `Records holds ${ctx.records} captured item${ctx.records === 1 ? '' : 's'} for you. I've opened Records — you can add a new record there.`
-        );
-      }
-      if (/\b(network|graph|capacity|connect|relationship|who knows|supplier|facility|workshop)\b/.test(t)) {
-        return nav(
-          'network',
-          'Network is the relationship and capacity lens. I have opened it on Explore — pick an entity to read its standing, its connections and what you may do next. A capability match there means possibly relevant, nothing stronger.'
-        );
-      }
-      if (/\b(people|team|member|who|partner|community|opportunity|idea)\b/.test(t)) {
-        return nav(
-          'community',
-          `Community surfaces ${ctx.openOpps} open opportunit${ctx.openOpps === 1 ? 'y' : 'ies'} across your organisations. I've opened it — switch between People, Opportunities and Knowledge with the tabs.`
-        );
-      }
-      if (/\b(what|who|status|where|how)\b/.test(t)) {
-        return `As ${ctx.actor}, you're in ${ctx.module}. ${ctx.openWork} open item${ctx.openWork === 1 ? '' : 's'} on your desk and ${ctx.records} record${ctx.records === 1 ? '' : 's'} in Records. Tell me where to focus and I'll move there.`;
-      }
-      return `Got it. I can steer you across Today, My work, Community and Records, or open a specific item. Say "my open work" to see your desk, "add a record" to capture something, or "who's in the network" for people.`;
-    },
-    []
-  );
-
-  // Whether a model provider is configured for this deployment. Until it is,
-  // the deck answers from the payload it already holds and says so — it never
-  // pretends to have asked a model.
-  const [agentOnline, setAgentOnline] = useState<boolean | null>(null);
-  const [agentThinking, setAgentThinking] = useState(false);
-
-  // Asked only once a session exists. The route requires one, and its 401 was
-  // otherwise read as an expired session — which sent every first-time visitor
-  // straight from the landing to the sign-in door, and made the door untestable.
-  useEffect(() => {
-    if (entryStage !== 'workspace') return;
-    api
-      .agentConfig()
-      .then((config) => setAgentOnline(config.configured))
-      .catch(() => setAgentOnline(false));
-  }, [entryStage]);
-
-  const sendAgentMessage = useCallback(async () => {
-    const text = agentDraft.trim();
-    if (!text || agentThinking) return;
-    const seq = () => {
-      agentMsgSeq.current += 1;
-      return agentMsgSeq.current;
-    };
-    const userMsg: AgentMsg = { id: seq(), from: 'user', text };
-    setAgentMessages((m) => [...m, userMsg].slice(-24));
-    setAgentDraft('');
-
-    const ctx = {
-      actor: data?.currentActor?.name ?? 'you',
-      module: MODULE_META[moduleId].title,
-      openWork: data?.undertakings?.length ?? 0,
-      records: data?.knowledge?.length ?? 0,
-      openOpps: data?.human?.opportunities?.filter((o) => o.status === 'open').length ?? 0,
-    };
-
-    if (!agentOnline) {
-      const reply = replyFromAgent(text, ctx);
-      setAgentMessages((m) => [...m, { id: seq(), from: 'agent' as const, text: reply }].slice(-24));
-      return;
-    }
-
-    setAgentThinking(true);
-    try {
-      const history = agentMessages
-        .filter((m) => m.id !== 1)
-        .slice(-8)
-        .map((m) => ({ role: m.from === 'user' ? ('user' as const) : ('assistant' as const), text: m.text }));
-      const reply = await api.agentAsk(text, history);
-      if (reply.navigateTo) {
-        setModuleId('operate');
-        setOperateModule(reply.navigateTo as OperateModule);
-      }
-      const touched = reply.toolsUsed.length ? `  ·  read ${reply.toolsUsed.join(', ')}` : '';
-      setAgentMessages((m) =>
-        [...m, { id: seq(), from: 'agent' as const, text: reply.text + touched }].slice(-24)
-      );
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : 'the provider did not answer';
-      setAgentMessages((m) =>
-        [...m, { id: seq(), from: 'agent' as const, text: `I could not reach the model. ${reason}` }].slice(-24)
-      );
-    } finally {
-      setAgentThinking(false);
-    }
-  }, [agentDraft, agentThinking, agentOnline, agentMessages, data, moduleId, replyFromAgent]);
 
   // Resume a signed-in session on load; the workspace is not shown without one.
   useEffect(() => {
@@ -544,21 +425,9 @@ export function App() {
 
   if (!data) {
     return (
-      <div
-        style={{
-          height: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'var(--bg-canvas)',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 11,
-          letterSpacing: '0.12em',
-          color: 'var(--ink-tertiary)',
-        }}
-      >
+      <div className="workspace-boot">
         {loadError ? (
-          <div role="alert" style={{ textAlign: 'center', padding: 24 }}>
+          <div className="workspace-boot-error" role="alert">
             <p>Could not load the workspace: {loadError}</p>
             <button
               className="btn"
@@ -574,8 +443,8 @@ export function App() {
           <div className="loading-skeleton" aria-busy="true">
             <span className="skeleton skeleton-title" />
             <span className="skeleton skeleton-card" />
-            <span className="skeleton skeleton-card" style={{ height: 96 }} />
-            <span role="status" className="mono" style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            <span className="skeleton skeleton-card skeleton-card-tall" />
+            <span role="status" className="mono workspace-boot-status">
               Loading workspace…
             </span>
           </div>
@@ -855,44 +724,15 @@ export function App() {
 
         {/* BOTTOM LANE — slim agent rail spanning the canvas, persistent across all modules */}
         {agentDockOpen && (
-          <div className="agent-rail" role="region" aria-label="Assistant">
-            <div className="agent-rail-row">
-              <Cpu size={13} strokeWidth={1.6} className="agent-rail-icon" />
-              <div className="agent-rail-composer">
-                <input
-                  className="agent-rail-input"
-                  aria-label="Message assistant"
-                  placeholder="Ask about work, records, people…"
-                  title="Ask about your work, records, or people"
-                  value={agentDraft}
-                  onChange={(e) => setAgentDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      sendAgentMessage();
-                    }
-                  }}
-                />
-                <button
-                  className="agent-rail-send"
-                  aria-label="Send"
-                  title="Send"
-                  onClick={sendAgentMessage}
-                  disabled={!agentDraft.trim()}
-                >
-                  <ArrowRight size={13} strokeWidth={2} />
-                </button>
-              </div>
-              <button
-                className="agent-rail-close"
-                onClick={() => setAgentDockOpen(false)}
-                aria-label="Close Assistant"
-                title="Close"
-              >
-                <X size={12} />
-              </button>
-            </div>
-          </div>
+          <AgentDock
+            data={data}
+            moduleTitle={MODULE_META[moduleId].title}
+            onNavigate={(module) => {
+              setModuleId('operate');
+              setOperateModule(module);
+            }}
+            onClose={() => setAgentDockOpen(false)}
+          />
         )}
       </main>
 

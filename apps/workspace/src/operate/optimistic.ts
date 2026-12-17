@@ -1,4 +1,4 @@
-import type { BootstrapPayload, KnowledgeRecord, WorkOpportunity } from '../../shared/types.js';
+import type { BootstrapPayload, KnowledgeRecord, VisibilityScope, WorkOpportunity } from '../../shared/types.js';
 
 /**
  * Optimistic commit — a pure, honest preview of a governed write.
@@ -27,6 +27,10 @@ export function applyOptimistic(
     if (!title) return null;
     const kinds: KnowledgeRecord['kind'][] = ['method', 'standard', 'asset_history', 'lesson', 'preventive_trigger'];
     const requested = String(payload.kind ?? 'lesson') as KnowledgeRecord['kind'];
+    // The preview must show the scope the reader chose, not a default: a lesson
+    // marked institution-private must not appear public while it waits.
+    const scopes: VisibilityScope[] = ['public_commons', 'undertaking_scoped', 'institutional_private', 'bilateral'];
+    const requestedScope = String(payload.visibilityScope ?? 'public_commons') as VisibilityScope;
     const provisionalId = `PENDING-KNW-${nowIso}`;
     const record: KnowledgeRecord = {
       id: provisionalId,
@@ -40,7 +44,7 @@ export function applyOptimistic(
       reusableTags: Array.isArray(payload.reusableTags) ? (payload.reusableTags as string[]) : [],
       authorId: actor.id,
       institutionId: actor.institutionId,
-      visibilityScope: 'public_commons',
+      visibilityScope: scopes.includes(requestedScope) ? requestedScope : 'public_commons',
       reuseCount: 0,
       createdAt: nowIso,
       pending: true,

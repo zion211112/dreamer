@@ -28,6 +28,29 @@ import { accessToken, bearerSession, hasBearerSession, signOut } from './auth';
 // addition to the SameSite session cookie.
 let csrfToken: string | null = null;
 
+// ── Idempotency ─────────────────────────────────────────────────────────────
+// Keys live in this registry while their intent is in flight; see
+// executeCommand below for the contract. Fingerprinting sorts object keys so
+// two constructions of the same payload are the same intent.
+const inFlightKeys = new Map<string, string>();
+
+function stableFingerprint(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return '[' + value.map(stableFingerprint).join(',') + ']';
+  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+    a.localeCompare(b)
+  );
+  return '{' + entries.map(([k, v]) => JSON.stringify(k) + ':' + stableFingerprint(v)).join(',') + '}';
+}
+
+function newIdempotencyKey(): string {
+  const uuid =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return uuid;
+}
+
 export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -704,23 +727,37 @@ export const api = {
   /**
    * The actor is whoever holds the session cookie — the body carries no actor
    * id, so a caller cannot write as somebody else by editing the request.
+   *
+   * An idempotency key belongs to an intent, not to a request. While one
+   * (command, payload) pair is in flight, every resend of that same intent
+   * reuses its key, so the kernel's dedupe can actually dedupe a double
+   * submit. The key dies when the request settles; the next genuine act of
+   * the same kind gets a fresh one. An explicit key from a caller that owns
+   * the intent across requests always wins.
    */
   executeCommand(
     command: string,
     payload: Record<string, unknown>,
     idempotencyKey?: string
   ) {
+    const fingerprint = command + '|' + stableFingerprint(payload);
+    let key = idempotencyKey;
+    if (!key) {
+      key = inFlightKeys.get(fingerprint);
+      if (!key) {
+        key = `${command}-${newIdempotencyKey()}`;
+        inFlightKeys.set(fingerprint, key);
+      }
+    }
     return apiFetch<{ ok: boolean; command: string; result: Record<string, any> }>(
       '/api/commands/execute',
       {
         method: 'POST',
-        body: JSON.stringify({
-          command,
-          payload,
-          idempotencyKey: idempotencyKey ?? `${command}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        }),
+        body: JSON.stringify({ command, payload, idempotencyKey: key }),
       }
-    );
+    ).finally(() => {
+      if (!idempotencyKey) inFlightKeys.delete(fingerprint);
+    });
   },
 
   /** Open personal work from one of the five starting templates. */
@@ -729,16 +766,10 @@ export const api = {
     title: string;
     description: string;
   }): Promise<{ code: string; templateId: string; undertaking: Undertaking }> {
-    return apiFetch<{ code: string; templateId: string; undertaking: Undertaking }>(
-      '/api/commands/execute',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          command: 'create_personal_undertaking',
-          payload,
-          idempotencyKey: `create-personal-undertaking-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        }),
-      }
+    // The kernel answers every command inside { ok, command, result }; the
+    // caller wants the result's own shape, not the envelope.
+    return this.executeCommand('create_personal_undertaking', payload).then(
+      (res) => res.result as { code: string; templateId: string; undertaking: Undertaking }
     );
   },
 
@@ -946,70 +977,6 @@ export const api = {
     });
   },
 };
-
-// Browser-native WebCrypto SHA-256 for genuine offline Field Mode evidence hashing!
-export async function browserSha256(text: string): Promise<string> {
-  if (typeof crypto !== 'undefined' && crypto.subtle) {
-    const bytes = new TextEncoder().encode(text);
-    const hashBuf = await crypto.subtle.digest('SHA-256', bytes);
-    return Array.from(new Uint8Array(hashBuf))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-  // Fallback deterministic hex when crypto.subtle is unavailable on plain HTTP
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(16).padStart(8, '0').repeat(8);
-}
-
-export interface OfflineFieldItem {
-  localId: string;
-  undertakingId: string;
-  workPackageTitle: string;
-  activityType: string;
-  summary: string;
-  locationCoords: string;
-  observedAt: string;
-  deviceId: string;
-  artifactFilename?: string;
-  artifactCaption?: string;
-  artifactSha256?: string;
-  simulateConflict: boolean;
-}
-
-const OFFLINE_KEY = 'aptlabs_offline_field_outbox_v1';
-
-/*
- * A device outbox belongs to the person who sealed it. Scoping the key to the
- * session actor keeps one operator's unsynced captures out of the next
- * operator's queue — otherwise a later sign-in would replay another person's
- * observations under its own authority.
- */
-function outboxKey(actorId: string): string {
-  return `${OFFLINE_KEY}:${actorId}`;
-}
-
-export function loadOfflineOutbox(actorId: string): OfflineFieldItem[] {
-  try {
-    const raw = localStorage.getItem(outboxKey(actorId));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveOfflineOutbox(actorId: string, items: OfflineFieldItem[]): void {
-  try {
-    localStorage.setItem(outboxKey(actorId), JSON.stringify(items));
-  } catch {
-    // ignore quota issues
-  }
-}
 
 // ── Wallet (pilot tokens · non-withdrawable) ────────────────────────────────
 // The pilot ledger records that work was counted. It is not money: there is no

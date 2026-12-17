@@ -13,21 +13,20 @@
     "backup": "tsx server/backup-cli.ts"
   },
   "dependencies": {
-    "@phosphor-icons/react": "^2.1.10",
     "cytoscape": "^3.35.0",
-    "lucide-react": "^1.84.0",
-    "motion": "^14.14.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
+    "@phosphor-icons/react": "^2.1.10",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.7.0",
-    "tailwindcss": "^4.3.5",
     "typescript": "^5.7.2",
     "vite": "^6.0.3",
     "vitest": "^4.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
   }
 }

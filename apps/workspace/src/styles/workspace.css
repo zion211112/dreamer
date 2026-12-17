@@ -304,16 +304,16 @@ textarea:focus-visible {
 /* ─── Agent Rail: slim single-row bottom lane across the canvas pane ─── */
 
 .agent-rail {
+  position: relative;
   flex: 0 0 auto;
   width: 100%;
   height: 40px;
   min-height: 40px;
-  background: #EAF4EC;
-  border-top: 1px solid rgba(0,0,0,0.06);
+  background: var(--ep-verified-bg);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
 }
 
 .agent-rail-row {
@@ -408,10 +408,88 @@ textarea:focus-visible {
   color: var(--ink-primary);
 }
 
+/* The thread is the only place a deck reply can be read. It floats above the
+   rail, one surface deep: paper, hairline, the standard popover shadow. */
+.agent-thread {
+  position: absolute;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 28px));
+  max-height: 260px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
+  overflow: hidden;
+  z-index: 40;
+}
+
+.agent-thread-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.agent-thread-title {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.agent-thread-close {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-tertiary);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.agent-thread-close:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+
+.agent-thread-list {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.agent-thread-list li {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  padding-left: 10px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.agent-thread-list .agent-thread-user {
+  color: var(--ink-primary);
+  border-left-color: var(--border-strong);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .agent-rail-send,
   .agent-rail-close,
-  .agent-rail-input {
+  .agent-rail-input,
+  .agent-thread-close {
     transition: none;
   }
 }
@@ -3587,6 +3665,40 @@ h1 {
 .skeleton-card {
   height: 132px;
   border-radius: var(--radius-lg);
+}
+
+.skeleton-card-tall {
+  height: 96px;
+}
+
+/* Boot screen: the one moment between the door and the workspace. Canvas,
+   mono status, the same skeleton language the surfaces use. */
+.workspace-boot {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-canvas);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--ink-tertiary);
+  padding: 0 24px;
+}
+
+.workspace-boot-status {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.workspace-boot-error {
+  text-align: center;
+  padding: 24px;
+}
+
+.workspace-boot-error .btn {
+  margin-top: 12px;
 }
 
 @media (prefers-reduced-motion: no-preference) {

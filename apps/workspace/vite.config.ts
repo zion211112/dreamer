@@ -1,7 +1,6 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import tailwindcss from '@tailwindcss/vite';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -23,7 +22,7 @@ const apiPort = Number(process.env.APT_API_PORT) || 3000;
 const apiTarget = process.env.APT_API_URL || `http://127.0.0.1:${apiPort}`;
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react()],
   // Two node_modules trees exist (repo root + this workspace). Without dedupe the
   // duplicate React copies get bundled and inflate the chunk by ~80 kB.
   resolve: {

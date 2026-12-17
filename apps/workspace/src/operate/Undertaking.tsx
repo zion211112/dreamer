@@ -221,7 +221,7 @@ function DeclareForm({
             value={capability}
             onChange={(event) => setCapability(event.target.value)}
             placeholder="e.g. Repair diesel generators, 12 years"
-            required
+            aria-required="true"
             autoComplete="off"
           />
           <StepTag step={1} of={STEPS} />
@@ -238,7 +238,7 @@ function DeclareForm({
             value={asset}
             onChange={(event) => setAsset(event.target.value)}
             placeholder="e.g. My workshop in Kariobangi, which I own"
-            required
+            aria-required="true"
             autoComplete="off"
           />
           <StepTag step={2} of={STEPS} />
@@ -255,7 +255,7 @@ function DeclareForm({
             value={need}
             onChange={(event) => setNeed(event.target.value)}
             placeholder="e.g. Steady work within cycling distance"
-            required
+            aria-required="true"
             autoComplete="off"
           />
           <StepTag step={3} of={STEPS} />
